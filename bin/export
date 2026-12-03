@@ -27,7 +27,7 @@ end
 
 parser.parse!(ARGV)
 
-all_sketches = Dir.glob(File.join(Studio::SKETCHES_DIR, "*", "sketch.rb")).sort
+all_sketches = Dir.glob(File.join(Studio::SKETCHES_DIR, "*", "sketch.rb"))
 
 targets =
   if ARGV.empty?

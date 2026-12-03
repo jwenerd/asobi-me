@@ -163,32 +163,30 @@ GRID_H = PAPER[1] - 2.0 * MARGIN_Y
 STEP_X = COLS > 1 ? GRID_W / (COLS - 1) : 0.0
 STEP_Y = ROWS > 1 ? GRID_H / (ROWS - 1) : 0.0
 
-GRID_POINTS = []
-ROWS.times do |row|
+GRID_POINTS = ROWS.times.flat_map do |row|
   y = -GRID_H / 2.0 + row * STEP_Y
   row_norm = ROWS > 1 ? row.to_f / (ROWS - 1) : 0.5
 
-  COLS.times do |col|
+  Array.new(COLS) do |col|
     x = -GRID_W / 2.0 + col * STEP_X
     col_norm = COLS > 1 ? col.to_f / (COLS - 1) : 0.5
 
     diag = (col_norm * 0.58 + row_norm * 0.42).clamp(0.0, 1.0)
     band = [(diag * PITCH_BANDS).floor, PITCH_BANDS - 1].min
 
-    GRID_POINTS << {
+    {
       idx: row * COLS + col,
-      row: row,
-      col: col,
-      x: x,
-      y: y,
-      diag: diag,
-      band: band,
+      row:,
+      col:,
+      x:,
+      y:,
+      diag:,
+      band:,
       shimmer_dir: (row + (col / 5)).even? ? 1.0 : -1.0,
       shimmer_phase: ((row * 0.45 + col * 0.18) % 1.0) * TAU
     }.freeze
   end
-end
-GRID_POINTS.freeze
+end.freeze
 
 # Group grid points by diagonal pitch band so each band shares one fill group
 BAND_POINTS = Array.new(PITCH_BANDS) { |b| GRID_POINTS.select { |pt| pt[:band] == b }.freeze }.freeze
@@ -236,13 +234,13 @@ SUPER_DOTS.each do |hero|
     delay  = 0.04 + (dist - 1.0) * 0.09 + hero[:jitter]
 
     existing = ember_by_idx[pt[:idx]]
-    if existing.nil? || weight > existing[:weight]
-      ember_by_idx[pt[:idx]] = pt.merge(
-        color: hero[:color],
-        weight: weight,
-        delay: delay
-      ).freeze
-    end
+    next unless existing.nil? || weight > existing[:weight]
+
+    ember_by_idx[pt[:idx]] = pt.merge(
+      color: hero[:color],
+      weight:,
+      delay:
+    ).freeze
   end
 end
 EMBER_NEIGHBORS = ember_by_idx.values.freeze
@@ -404,6 +402,8 @@ end.on_beat(AUDIO_SOURCE)
 # ============================================================================
 # 78 grid intersections firing across 4 staggered waves, anchored by Hero
 # Super-Dots on the beat and cascading through mid echoes, sparks & afterglow.
+PINPOINT_TIERS = %i[super mid].freeze
+
 firefly_echoes = nothing.animate(every: FIREFLY_DURATION) do |_picture, t|
   if t <= 0.0 || t >= 1.0
     nothing
@@ -424,17 +424,15 @@ firefly_echoes = nothing.animate(every: FIREFLY_DURATION) do |_picture, t|
         parts << circle(r * wave[:halo_mult]).colored(pt[:color]).opacity((wave[:tier] == :super ? 0.34 : 0.24) * env)
 
         # Extra luminous double-halo + crisp accent ring for Super-Dots & Mid Echoes
-        if wave[:tier] == :super
-          parts << circle(r * 1.65).colored("#ffffff").opacity(0.22 * env)
-        end
+        parts << circle(r * 1.65).colored("#ffffff").opacity(0.22 * env) if wave[:tier] == :super
         if wave[:ring_mult]
           thickness = wave[:tier] == :super ? 0.85 : 0.55
-          parts << ring(r * wave[:ring_mult], thickness: thickness).colored(pt[:color]).opacity(0.68 * env)
+          parts << ring(r * wave[:ring_mult], thickness:).colored(pt[:color]).opacity(0.68 * env)
         end
 
         # Vivid core + crisp bright pinpoint center
         parts << circle(r).colored(pt[:color]).opacity(0.98 * env)
-        if wave[:tier] == :super || wave[:tier] == :mid
+        if PINPOINT_TIERS.include?(wave[:tier])
           pin_mult = wave[:tier] == :super ? 0.48 : 0.36
           parts << circle(r * pin_mult).colored("#ffffff").opacity(0.88 * env)
         end

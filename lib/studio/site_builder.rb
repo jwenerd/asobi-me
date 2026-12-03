@@ -61,7 +61,7 @@ module Studio
       exports_dir: Studio::EXPORTS_DIR,
       templates_dir: File.join(Studio::TEMPLATES_DIR, "site")
     )
-      sketch_paths = Dir.glob(File.join(sketches_dir, "*", "sketch.rb")).sort
+      sketch_paths = Dir.glob(File.join(sketches_dir, "*", "sketch.rb"))
       entries = sketch_paths.map { |path| load_entry(path, exports_dir:) }
       entries.sort_by! { |e| [e.created || "", e.slug] }
       entries.reverse!
@@ -135,9 +135,7 @@ module Studio
       has_svg = File.file?(svg_path)
       has_html = File.file?(html_path)
 
-      unless has_svg || has_html
-        raise "Missing exported files for '#{slug}' in #{export_dir}. Run `bin/export` first."
-      end
+      raise "Missing exported files for '#{slug}' in #{export_dir}. Run `bin/export` first." unless has_svg || has_html
 
       SketchEntry.new(
         slug:,
@@ -163,9 +161,9 @@ module Studio
       created = spec_text[/^-\s+\*\*Created\*\*:\s*(\d{4}-\d{2}-\d{2})/i, 1]
       status = spec_text[/^-\s+\*\*Status\*\*:\s*`?([^`\n]+)`?/i, 1]&.strip
 
-      canvas_match = spec_text.match(/^-\s+\*\*Canvas(?:\s*\/\s*Paper)?\*\*:\s*.*?\[(\d+)\s*,\s*(\d+)\]/i)
-      canvas_width = canvas_match ? canvas_match[1].to_i : nil
-      canvas_height = canvas_match ? canvas_match[2].to_i : nil
+      canvas_match = spec_text.match(%r{^-\s+\*\*Canvas(?:\s*/\s*Paper)?\*\*:\s*.*?\[(\d+)\s*,\s*(\d+)\]}i)
+      canvas_width = canvas_match ? Integer(canvas_match[1], 10) : nil
+      canvas_height = canvas_match ? Integer(canvas_match[2], 10) : nil
 
       concept_block = spec_text[/^##\s+Concept\s*\n+(.+?)(?=\n##\s+|\z)/m, 1]&.strip || ""
       concept = strip_markdown(concept_block.split(/\n\s*\n/).first.to_s)
@@ -182,13 +180,12 @@ module Studio
     end
 
     PLAYER_MOUNT_PATTERN = 'AsobiPlayer.mount(document.getElementById("stage")).update('
-    PLAYER_MOUNT_GALLERY = 'AsobiPlayer.mount(document.getElementById("stage"), { controls: false, keys: false }).update('
+    PLAYER_MOUNT_GALLERY =
+      'AsobiPlayer.mount(document.getElementById("stage"), { controls: false, keys: false }).update('
 
     def write_gallery_html(src_path, dest_path)
       html = File.read(src_path, encoding: "UTF-8")
-      unless html.include?(PLAYER_MOUNT_PATTERN)
-        raise "Expected asobi player mount call not found in #{src_path}"
-      end
+      raise "Expected asobi player mount call not found in #{src_path}" unless html.include?(PLAYER_MOUNT_PATTERN)
 
       patched = html.sub(PLAYER_MOUNT_PATTERN, PLAYER_MOUNT_GALLERY)
       File.write(dest_path, patched, encoding: "UTF-8")
@@ -207,7 +204,7 @@ module Studio
     def render_template(template_path, **locals)
       context = TemplateContext.new(locals)
       template = File.read(template_path, encoding: "UTF-8")
-      ERB.new(template, trim_mode: "-").result(context.get_binding)
+      ERB.new(template, trim_mode: "-").result(context.template_binding)
     end
 
     # Clean binding scope for ERB templates with HTML escaping helper.
@@ -222,7 +219,7 @@ module Studio
         CGI.escapeHTML(value.to_s)
       end
 
-      def get_binding
+      def template_binding
         binding
       end
     end

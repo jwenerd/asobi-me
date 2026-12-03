@@ -34,7 +34,7 @@ end
 parser.parse!(ARGV)
 
 unless options[:skip_export]
-  sketch_paths = Dir.glob(File.join(Studio::SKETCHES_DIR, "*", "sketch.rb")).sort
+  sketch_paths = Dir.glob(File.join(Studio::SKETCHES_DIR, "*", "sketch.rb"))
   if options[:prune]
     valid_slugs = sketch_paths.map { |p| Studio::Exporter.slug_for(p) }
     removed = Studio::Exporter.prune!(valid_slugs:)

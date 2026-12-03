@@ -1,0 +1,36 @@
+# Normalize line endings across platforms
+* text=auto eol=lf
+
+# Ruby, templates, scripts, and docs
+*.rb text eol=lf
+*.erb text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.md text eol=lf
+*.svg text eol=lf
+*.sh text eol=lf
+Gemfile text eol=lf
+Gemfile.lock text eol=lf linguist-generated=true
+Rakefile text eol=lf
+bin/* text eol=lf
+
+# Binary media assets
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.flac binary
+*.m4a binary
+*.webm binary
+*.mp4 binary
+*.gif binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary

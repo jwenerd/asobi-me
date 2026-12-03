@@ -16,6 +16,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Live preview: `bin/live <slug>` (uses `bundle exec asobi`)
 - Headless export (SVG / HTML, cached per sketch): `bin/export <slug>` (or `bin/export` for all; supports `--force` and `--prune`)
 - Build static GitHub Pages gallery (`_site/`): `bin/build-site` (or `bundle exec rake site`)
+- Lint / format Ruby files: `bin/rubocop` (or `bundle exec rake lint` / `bundle exec rake format`)
 - Convert browser recordings: `bin/convert-video <input.webm> --mp4 --gif`
 
 ## Studio Rules

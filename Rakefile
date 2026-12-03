@@ -13,7 +13,7 @@ end
 
 desc "List all sketches in sketches/"
 task :list do
-  sketches = Dir.glob(File.join(Studio::SKETCHES_DIR, "*", "sketch.rb")).sort
+  sketches = Dir.glob(File.join(Studio::SKETCHES_DIR, "*", "sketch.rb"))
   if sketches.empty?
     puts "No sketches yet. Create one with: bin/new-sketch my-piece"
   else
@@ -76,6 +76,16 @@ namespace :media do
 
     sh(File.join(Studio::ROOT, "bin", "convert-video"), args[:input], "--gif")
   end
+end
+
+desc "Check Ruby formatting and lint rules with RuboCop"
+task :lint do
+  sh(File.join(Studio::ROOT, "bin", "rubocop"))
+end
+
+desc "Auto-format Ruby files with RuboCop (safe autocorrect)"
+task :format do
+  sh(File.join(Studio::ROOT, "bin", "rubocop"), "-a")
 end
 
 task default: :list

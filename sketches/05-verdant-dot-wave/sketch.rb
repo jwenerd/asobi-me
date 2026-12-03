@@ -73,8 +73,8 @@ ROWS.times do |row|
     x = -grid_w / 2.0 + col * SPACING
 
     raw_dots << {
-      x: x,
-      y: y,
+      x:,
+      y:,
       wave_raw: col_norm + WAVE_CURVE * Math.sin(row_norm * Math::PI),
       fx1: rng.rand(2..3),
       fx2: rng.rand(4..6),

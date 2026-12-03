@@ -1,0 +1,26 @@
+exclude: "^(_site|exports|vendor)/"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-yaml
+      - id: check-json
+      - id: check-merge-conflict
+      - id: check-executables-have-shebangs
+      - id: check-added-large-files
+        # Matches asobi's 20 MB embedded audio limit
+        args: [--maxkb=20480]
+
+  - repo: local
+    hooks:
+      - id: rubocop
+        name: rubocop (format & lint Ruby)
+        entry: bin/rubocop -a --force-exclusion
+        language: system
+        types: [ruby]

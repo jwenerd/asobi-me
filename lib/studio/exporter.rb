@@ -13,12 +13,15 @@ module Studio
     META_FILENAME = ".export-meta.json"
     CACHE_VERSION = "v1"
     ROOT = File.expand_path("../..", __dir__)
+    IGNORED_ASSET_FILES = %w[.gitkeep .DS_Store].freeze
+    IGNORED_SKETCH_FILES = %w[SPEC.md .DS_Store].freeze
 
     Result = Data.define(:slug, :sketch_path, :outputs, :cached)
 
     module_function
 
-    def export(sketch_path, out_root: File.expand_path("../../exports", __dir__), at: nil, svg_still: true, force: false)
+    def export(sketch_path, out_root: File.expand_path("../../exports", __dir__), at: nil, svg_still: true,
+               force: false)
       path = File.expand_path(sketch_path)
       raise ArgumentError, "Sketch not found: #{path}" unless File.file?(path)
 
@@ -33,13 +36,11 @@ module Studio
         return Result.new(slug:, sketch_path: path, outputs: cached_outputs, cached: true)
       end
 
-      previous_live = ENV["ASOBI_LIVE"]
+      previous_live = ENV.fetch("ASOBI_LIVE", nil)
       ENV["ASOBI_LIVE"] = "0"
 
       reel = Asobi::Sketch.evaluate(path)
-      if reel.is_a?(Hash) && reel["error"]
-        raise "Sketch error in #{path}: #{reel["error"]}"
-      end
+      raise "Sketch error in #{path}: #{reel['error']}" if reel.is_a?(Hash) && reel["error"]
 
       shown = Asobi::Sketch.shown
       raise "Sketch #{path} did not call `show`" unless shown
@@ -68,7 +69,7 @@ module Studio
         shown.thing.save(svg_path, **svg_opts)
         outputs << svg_path
       elsif svg_still || !at.nil?
-        frame_time = at.nil? ? 0 : at.to_f
+        frame_time = at.nil? ? 0 : Float(at)
         suffix = at.nil? ? "" : "_at_#{format('%.2f', frame_time)}s"
         svg_path = File.join(out_dir, "#{slug}#{suffix}.svg")
         shown.thing.at(frame_time).save(svg_path, **svg_opts)
@@ -104,7 +105,7 @@ module Studio
 
     def fingerprint(sketch_path, at: nil, svg_still: true)
       sha = Digest::SHA256.new
-      sha.update("#{CACHE_VERSION}|at=#{at.nil? ? 'nil' : format('%.6f', at.to_f)}|svg_still=#{svg_still}\n")
+      sha.update("#{CACHE_VERSION}|at=#{at.nil? ? 'nil' : format('%.6f', Float(at))}|svg_still=#{svg_still}\n")
 
       sketch_dir = File.dirname(File.expand_path(sketch_path))
       files = []
@@ -115,12 +116,12 @@ module Studio
       files.concat(Dir.glob(File.join(ROOT, "lib", "**", "*.rb")))
       files.concat(
         Dir.glob(File.join(ROOT, "assets", "**", "*")).select do |f|
-          File.file?(f) && !%w[.gitkeep .DS_Store].include?(File.basename(f))
+          File.file?(f) && !IGNORED_ASSET_FILES.include?(File.basename(f))
         end
       )
       files.concat(
         Dir.glob(File.join(sketch_dir, "**", "*")).select do |f|
-          File.file?(f) && !%w[SPEC.md .DS_Store].include?(File.basename(f))
+          File.file?(f) && !IGNORED_SKETCH_FILES.include?(File.basename(f))
         end
       )
 
