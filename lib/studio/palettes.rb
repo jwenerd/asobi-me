@@ -12,11 +12,11 @@ module Studio
     CYBER_ROSE    = %w[#ff70a6 #ff9770 #ffd670 #e9ff70 #70d6ff].freeze
 
     BACKGROUNDS = {
-      night:   "#070812",
-      ink:     "#11131c",
-      paper:   "#faf6ee",
-      charcoal:"#181a20",
-      void:    "#000000"
+      night: "#070812",
+      ink: "#11131c",
+      paper: "#faf6ee",
+      charcoal: "#181a20",
+      void: "#000000"
     }.freeze
 
     ALL = {

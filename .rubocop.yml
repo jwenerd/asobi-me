@@ -1,0 +1,140 @@
+plugins:
+  - rubocop-performance
+  - rubocop-rake
+
+require:
+  - ./lib/rubocop/studio
+
+AllCops:
+  TargetRubyVersion: 3.4
+  NewCops: enable
+  SuggestExtensions: false
+  Exclude:
+    - "_site/**/*"
+    - "exports/**/*"
+    - "templates/**/*"
+    - "tmp/**/*"
+    - "vendor/**/*"
+
+# Formatting & style aligned with studio conventions
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: single_quotes
+
+Style/HashSyntax:
+  EnforcedShorthandSyntax: always
+
+Layout/LineLength:
+  Max: 120
+  AllowedPatterns:
+    - '\A\s*#'
+    - 'https?://'
+
+Layout/MultilineMethodCallIndentation:
+  EnforcedStyle: indented_relative_to_receiver
+
+Layout/FirstArrayElementIndentation:
+  EnforcedStyle: consistent
+
+Layout/HashAlignment:
+  EnforcedHashRocketStyle: [key, table]
+  EnforcedColonStyle: [key, table]
+
+Layout/ExtraSpacing:
+  AllowForAlignment: true
+  AllowBeforeTrailingComments: true
+
+Style/Documentation:
+  Enabled: false
+
+Style/FormatStringToken:
+  EnforcedStyle: unannotated
+
+# Keep math expressions readable without excessive parentheses
+Lint/AmbiguousOperatorPrecedence:
+  Enabled: false
+
+# Avoid silent `"foo".to_i => 0` conversions in studio CLI/library code
+Lint/NumberConversion:
+  Enabled: true
+  Include:
+    - "bin/**/*"
+    - "lib/**/*"
+
+# Creative-coding sketches legitimately define multiple domain classes in one
+# sketch.rb, use standard short math parameters (t, x, y, dx, dy, r, etc.),
+# and use `::Random` to avoid shadowing by `Asobi::Random` inside sketch eval.
+Style/OneClassPerFile:
+  Exclude:
+    - "sketches/**/*"
+
+Style/RedundantConstantBase:
+  Exclude:
+    - "sketches/**/*"
+
+Naming/MethodParameterName:
+  Exclude:
+    - "sketches/**/*"
+
+# `Array#sum` initializes with `0`, which breaks `Asobi::Picture#+` composition
+# (`shapes.reduce(:+)` is required when summing asobi pictures/motions).
+Performance/Sum:
+  Exclude:
+    - "sketches/**/*"
+
+# Custom studio cops for `asobi` sketch conventions & runtime gotchas
+Studio/TopLevelRandomInSketch:
+  Enabled: true
+  Include:
+    - "sketches/**/*"
+
+Studio/SketchEndsWithShow:
+  Enabled: true
+  Include:
+    - "sketches/*/sketch.rb"
+
+Studio/ExplicitSeedOnScattered:
+  Enabled: true
+  Include:
+    - "sketches/**/*"
+
+Studio/NonNegativeEvery:
+  Enabled: true
+  Include:
+    - "sketches/**/*"
+
+Studio/SoundingAfterReaction:
+  Enabled: true
+  Include:
+    - "sketches/**/*"
+
+# Focus RuboCop on formatting, style, and real bugs rather than arbitrary
+# method/complexity ceilings that clash with procedural art & build scripts.
+Metrics/AbcSize:
+  Enabled: false
+
+Metrics/BlockLength:
+  Enabled: false
+
+Metrics/ClassLength:
+  Enabled: false
+
+Metrics/CollectionLiteralLength:
+  Enabled: false
+
+Metrics/CyclomaticComplexity:
+  Enabled: false
+
+Metrics/MethodLength:
+  Enabled: false
+
+Metrics/ModuleLength:
+  Enabled: false
+
+Metrics/ParameterLists:
+  Enabled: false
+
+Metrics/PerceivedComplexity:
+  Enabled: false

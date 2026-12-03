@@ -37,9 +37,7 @@ end
 
 options[:mp4] = true unless options[:mp4] || options[:gif]
 
-unless system("command -v ffmpeg >/dev/null 2>&1")
-  abort "ffmpeg is required. Install it with: brew install ffmpeg"
-end
+abort "ffmpeg is required. Install it with: brew install ffmpeg" unless system("command -v ffmpeg >/dev/null 2>&1")
 
 FileUtils.mkdir_p(options[:out_dir])
 stem = File.basename(input, File.extname(input))
@@ -59,7 +57,8 @@ end
 
 if options[:gif]
   gif_path = File.join(options[:out_dir], "#{stem}.gif")
-  filter = "fps=#{options[:fps]},scale=#{options[:width]}:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse"
+  filter = "fps=#{options[:fps]},scale=#{options[:width]}:-1:flags=lanczos," \
+           "split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse"
   cmd = ["ffmpeg", "-y", "-i", input, "-vf", filter, "-loop", "0", gif_path]
   abort "GIF conversion failed" unless system(*cmd)
   puts "Wrote #{gif_path}"

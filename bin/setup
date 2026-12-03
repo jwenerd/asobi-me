@@ -25,6 +25,13 @@ else
   echo "ffmpeg:  not found (optional — install with: brew install ffmpeg)"
 fi
 
+if command -v pre-commit >/dev/null 2>&1; then
+  echo "hooks:   $(pre-commit --version)"
+  pre-commit install
+else
+  echo "hooks:   pre-commit not found (optional — install with: brew install pre-commit)"
+fi
+
 echo
 echo "Studio ready! Try:"
 echo "  bundle exec rake list"

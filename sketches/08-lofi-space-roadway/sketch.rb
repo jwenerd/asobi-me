@@ -86,11 +86,11 @@ end
 # yet wrap across t = 0 / 1 with zero discontinuity.
 def periodic_pulse(t, center, rise, fall)
   d = wrapped_delta(t, center)
-  if d < 0.0
-    u = 1.0 + d / rise
-  else
-    u = 1.0 - d / fall
-  end
+  u = if d < 0.0
+        1.0 + d / rise
+      else
+        1.0 - d / fall
+      end
   return 0.0 if u <= 0.0
 
   0.5 - 0.5 * Math.cos(Math::PI * u)
@@ -129,9 +129,9 @@ PLANK_PROFILES = Array.new(STEPS_PER_LOOP) do |idx|
     # multiple planks are continuously popping in and out of glow at every moment.
     lead = case p_i
            when 0
-             0.005 + (rng.rand ** 1.6) * 0.24
+             0.005 + (rng.rand**1.6) * 0.24
            when 1
-             0.06  + (rng.rand ** 1.3) * 0.42
+             0.06 + (rng.rand**1.3) * 0.42
            else
              rng.rand
            end
@@ -145,8 +145,8 @@ PLANK_PROFILES = Array.new(STEPS_PER_LOOP) do |idx|
   end
 
   {
-    idx:       idx,
-    color_idx: color_idx,
+    idx:,
+    color_idx:,
     pulses:    pulses.freeze
   }.freeze
 end.freeze
@@ -196,11 +196,11 @@ STAR_ROWS.times do |row|
       end
 
       twinkle_stars << {
-        x:            x,
-        y:            y,
+        x:,
+        y:,
         r:            radius,
-        color:        color,
-        base_opacity: base_opacity,
+        color:,
+        base_opacity:,
         cross:        radius >= 0.82 && star_rng.rand < 0.65,
         twinkles:     twinkles.freeze
       }.freeze
@@ -257,26 +257,26 @@ def build_hero_star(t)
             0.12 * Math.sin(TAU * 29.0 * t + 0.4) +
             0.08 * Math.sin(TAU * 47.0 * t + 1.9)
   flare = (env * flicker).clamp(0.0, 1.0)
-  big   = flare ** 0.85
+  big   = flare**0.85
 
   # Wide feather-soft cosmic glow clouds (pure .blurred so there is no hard disc edge)
   outer_halo = circle(8.0 + 20.0 * big)
-               .colored("#d9c8ff")
-               .opacity(0.32 * big)
-               .blurred(16.0 * big)
+                 .colored("#d9c8ff")
+                 .opacity(0.32 * big)
+                 .blurred(16.0 * big)
 
   mid_halo = circle(3.5 + 9.5 * big)
-             .colored("#fff0fa")
-             .opacity(0.62 * big)
-             .blurred(7.5 * big)
+               .colored("#fff0fa")
+               .opacity(0.62 * big)
+               .blurred(7.5 * big)
 
   # Long tapered horizontal & vertical starburst diffraction rays
   arm   = 7.0 + 38.0 * big
   thick = 0.65 + 1.55 * big
   main_cross = (star_spike(arm, thick) + star_spike(arm, thick).rotate(90))
-               .colored("#ffffff")
-               .opacity(0.92 * big)
-               .glowing(3.8 * big)
+                 .colored("#ffffff")
+                 .opacity(0.92 * big)
+                 .glowing(3.8 * big)
 
   # Secondary diagonal shimmer rays near the peak
   diag_cross = if big > 0.25
@@ -293,9 +293,9 @@ def build_hero_star(t)
 
   # Incandescent hot white core
   core = circle(base_r + 3.4 * big)
-         .colored("#ffffff")
-         .opacity((0.60 + 0.40 * big).clamp(0.0, 1.0))
-         .glowing(5.5 * big)
+           .colored("#ffffff")
+           .opacity((0.60 + 0.40 * big).clamp(0.0, 1.0))
+           .glowing(5.5 * big)
 
   (outer_halo + mid_halo + diag_cross + main_cross + core).move(right: HERO_STAR_X, down: HERO_STAR_Y)
 end
@@ -342,21 +342,21 @@ def build_roadway(t)
     hw_back  = PERSP_W / z_back
 
     # Smooth atmospheric emergence from the deep starry horizon
-    horizon_alpha = smoothstep((Z_FAR - z) / FAR_FADE_SPAN) ** 1.7
+    horizon_alpha = smoothstep((Z_FAR - z) / FAR_FADE_SPAN)**1.7
     next if horizon_alpha <= 0.01
 
     palette = PALETTE_RGB[profile[:color_idx]]
     raw_mix = plank_fade_mix(profile, t)
     # Punchier response curve so sporadic flares feel bold and unmistakable
-    mix = raw_mix <= 0.005 ? 0.0 : (raw_mix ** 0.78)
+    mix = raw_mix <= 0.005 ? 0.0 : (raw_mix**0.78)
     color_hex = mix <= 0.005 ? palette[:base_hex] : lerp_rgb(palette[:base_rgb], palette[:light_rgb], mix)
 
     # Perspective trapezoid plank aligned to the diagonal vanishing edges
     plank = path(
-      [-hw_back,  -half_h],
-      [ hw_back,  -half_h],
-      [ hw_front,  half_h],
-      [-hw_front,  half_h],
+      [-hw_back, -half_h],
+      [hw_back, -half_h],
+      [hw_front,  half_h],
+      [-hw_front, half_h],
       closed: true
     ).colored(color_hex)
 

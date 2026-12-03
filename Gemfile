@@ -6,3 +6,9 @@ ruby "~> 3.4.0"
 
 gem "asobi", "~> 0.2.1"
 gem "rake", "~> 13.2"
+
+group :development, :test do
+  gem "rubocop", "~> 1.75", require: false
+  gem "rubocop-performance", "~> 1.25", require: false
+  gem "rubocop-rake", "~> 0.7", require: false
+end
