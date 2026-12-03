@@ -3,25 +3,55 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <title>asobi-me — Creative Coding Gallery</title>
+  <meta name="color-scheme" content="light">
+  <title>asobi-me — Computer Graphics Lab Catalog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./assets/style.css">
 </head>
 <body>
+  <div class="lab-bar">
+    <div class="lab-bar-inner">
+      <div class="lab-bar-id">
+        <span class="lab-bar-dot" aria-hidden="true"></span>
+        <span>ASOBI-ME // COMPUTER GRAPHICS LAB CATALOG</span>
+      </div>
+      <div class="coord-readout" aria-hidden="true">
+        PEN_POS: <strong id="xy-readout">X 0000 · Y 0000</strong>
+      </div>
+    </div>
+  </div>
+
   <div class="page-shell">
     <header class="site-header">
-      <div>
-        <h1>asobi-me</h1>
-        <p class="site-tagline">Generative SVG art, Ruby Object-to-Art visuals, and looping animations built with asobi.</p>
+      <div class="site-brand">
+        <svg class="plotter-emblem" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+          <rect x="8" y="8" width="104" height="104" stroke="#16181c" stroke-width="2"/>
+          <rect x="20" y="20" width="80" height="80" stroke="#1d4ed8" stroke-width="2" transform="rotate(-4 60 60)"/>
+          <rect x="33" y="33" width="54" height="54" stroke="#16181c" stroke-width="2" transform="rotate(5 60 60)"/>
+          <rect x="45" y="45" width="30" height="30" stroke="#c93a1d" stroke-width="2.2" transform="rotate(-8 60 60)"/>
+          <circle cx="60" cy="60" r="4" fill="#1d4ed8"/>
+        </svg>
+        <div>
+          <h1><span class="hl-underline">asobi-me</span></h1>
+          <p class="site-tagline">Generative SVG art, Ruby Object-to-Art visuals, and looping animations plotted with asobi.</p>
+        </div>
       </div>
-      <div class="site-meta"><%= entries.size %> sketch<%= entries.size == 1 ? "" : "es" %> · newest first</div>
+
+      <div class="studio-ledger" aria-label="Catalog summary">
+        <span>PLATES: <b><%= entries.size.to_s.rjust(2, "0") %></b></span>
+        <span>ORDER: <b>NEWEST</b></span>
+        <span>MODE: <b>PLAY</b></span>
+      </div>
     </header>
 
     <% if categories.size > 1 -%>
     <nav class="filter-bar" aria-label="Filter sketches by category">
-      <button type="button" class="filter-pill" data-filter="all" aria-pressed="true">All (<%= entries.size %>)</button>
+      <span class="filter-label">Index:</span>
+      <button type="button" class="filter-pill" data-filter="all" aria-pressed="true">all (<%= entries.size %>)</button>
       <% categories.each do |cat| -%>
-      <button type="button" class="filter-pill" data-filter="<%= h(cat) %>" aria-pressed="false"><%= h(cat.capitalize) %></button>
+      <button type="button" class="filter-pill" data-filter="<%= h(cat) %>" aria-pressed="false"><%= h(cat) %></button>
       <% end -%>
     </nav>
     <% end -%>
@@ -29,32 +59,34 @@
     <main class="gallery-grid" id="gallery">
       <% entries.each do |entry| -%>
       <article class="card" data-category="<%= h(entry.category) %>">
-        <% if entry.has_svg -%>
-        <img
-          class="card-thumb"
-          src="./sketches/<%= h(entry.slug) %>/preview.svg"
-          alt="Preview frame of <%= h(entry.title) %>"
-          loading="lazy"
-          decoding="async"
-        >
-        <% else -%>
-        <div class="card-thumb-fallback" aria-hidden="true"><%= h(entry.slug) %></div>
-        <% end -%>
+        <div class="card-aperture">
+          <% if entry.has_svg -%>
+          <img
+            class="card-thumb"
+            src="./sketches/<%= h(entry.slug) %>/preview.svg"
+            alt="Preview frame of <%= h(entry.title) %>"
+            loading="lazy"
+            decoding="async"
+          >
+          <% else -%>
+          <div class="card-thumb-fallback" aria-hidden="true"><%= h(entry.slug) %></div>
+          <% end -%>
+        </div>
 
         <header>
-          <div class="badges">
+          <div class="card-index-row">
+            <span class="fig-num">FIG. <%= h(entry.plate_number) %></span>
             <span class="badge badge--<%= h(entry.category) %>"><%= h(entry.category) %></span>
-            <span class="badge"><%= h(entry.kind_label) %></span>
           </div>
           <h2>
-            <a class="card-link" href="./sketches/<%= h(entry.slug) %>/"><%= h(entry.title) %></a>
+            <a class="card-link" href="./sketches/<%= h(entry.slug) %>/"><span class="hl-underline--hover"><%= h(entry.title) %></span></a>
           </h2>
         </header>
 
         <p class="card-concept"><%= h(entry.concept.empty? ? "Interactive Ruby sketch powered by asobi." : entry.concept) %></p>
 
         <footer>
-          <span><%= h(entry.slug) %></span>
+          <span><%= h([entry.dimensions_label, entry.kind_label.downcase].compact.join(" · ")) %></span>
           <span><%= h(entry.created || entry.status || "Studio") %></span>
         </footer>
       </article>
@@ -63,11 +95,10 @@
 
     <footer class="site-footer">
       <span>Built automatically from <code>sketches/</code> with <code>asobi</code>.</span>
-      <span>Updated <%= h(built_at) %></span>
+      <span>■ ◇ ○ △ · Updated <%= h(built_at) %></span>
     </footer>
   </div>
 
-  <% if categories.size > 1 -%>
   <script>
     (() => {
       const buttons = document.querySelectorAll(".filter-pill");
@@ -82,8 +113,16 @@
           });
         });
       });
+
+      const readout = document.getElementById("xy-readout");
+      if (readout) {
+        window.addEventListener("pointermove", (e) => {
+          const x = String(Math.round(e.clientX)).padStart(4, "0");
+          const y = String(Math.round(e.clientY)).padStart(4, "0");
+          readout.textContent = `X ${x} · Y ${y}`;
+        }, { passive: true });
+      }
     })();
   </script>
-  <% end -%>
 </body>
 </html>
