@@ -38,6 +38,17 @@ module Studio
       def kind_label
         has_html ? "Animated" : "Static SVG"
       end
+
+      def plate_number
+        match = slug.match(/\A(\d+)/)
+        match ? match[1].rjust(2, "0") : "--"
+      end
+
+      def dimensions_label
+        return nil unless canvas_width && canvas_height
+
+        "#{canvas_width}×#{canvas_height}"
+      end
     end
 
     BuildResult = Data.define(:out_dir, :entries)
