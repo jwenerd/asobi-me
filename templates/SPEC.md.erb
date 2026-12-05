@@ -14,11 +14,20 @@ Describe the visual idea, story, or system behind this piece.
 - **Canvas / Paper**: [<%= paper_w %>, <%= paper_h %>] (`:<%= preset %>`, <%= scale %>× = <%= output_w %>×<%= output_h %>)
 - **Texture / Effects**: `glowing`, `trail`, `grain: true`, `blended`
 
-## Object-to-Art / Motion Design
+## Motion / Object-to-Art Design
 - **Core primitives / Ruby classes**:
 - **Arrangements**: `in_fan`, `in_ring`, `in_grid`, `in_spiral`, `scattered`
 - **Motion / Loop duration**: e.g. `every: 6`
 - **Interactivity / Audio** (if applicable): `when_clicked`, `when_pressed`, `on_beat`, `by(:mouse_x)`, `play "track.mp3"`
+
+## Build Plan & Verification
+- **Layer stack (back to front)**:
+  1. Background / field
+  2. Midground structure / system
+  3. Foreground / hero moment
+- **Architecture & determinism**: `::Random.new(42)` and explicit `seed:` on `.scattered`
+- **Frame budget**: `duration * 30 <= 900` frames
+- **Visual QA checkpoints**: framing/margins, palette contrast, loop seam, and `--at` keyframe inspection
 
 ## Export Targets
 - [ ] Standalone HTML (`bin/export <%= slug %>`)

@@ -59,11 +59,10 @@ bin/render-sequence my-story --repeat 2 --out exports/my-story-loop.mp4
 
 # 4. Lint & run studio tests
 bin/rubocop
-ruby test/sequence_test.rb
-ruby test/sketch_stage_test.rb
+bundle exec rake test
 ```
 
-> **Note**: `bin/render-sequence` requires Node.js (`>= 22`), Google Chrome / Chromium (or `CHROME_BIN`), and `ffmpeg`. Because `minitest` is not in `Gemfile`, run `ruby test/sequence_test.rb` and `ruby test/sketch_stage_test.rb` directly rather than `bundle exec rake test`.
+> **Note**: `bin/render-sequence` requires Node.js (`>= 22`), Google Chrome / Chromium (or `CHROME_BIN`), and `ffmpeg`.
 
 ## GitHub Pages Deployment
 

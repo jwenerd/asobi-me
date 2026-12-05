@@ -7,11 +7,11 @@ This workspace is a spec-driven creative coding studio built on the [`asobi`](ht
 ## 1. Environment & Tooling
 
 - **Ruby**: `3.4.1` pinned in `.ruby-version` (auto-activated via `chruby`).
-- **Gemfile**: `asobi` (`~> 0.2.1`, zero native dependencies) + `rake`, plus `rubocop`, `rubocop-performance`, and `rubocop-rake` in `:development, :test`.
+- **Gemfile**: `asobi` (`~> 0.2.1`, zero native dependencies) + `rake`, plus `minitest`, `rubocop`, `rubocop-performance`, and `rubocop-rake` in `:development, :test`.
 - **Media conversion**: `ffmpeg` (Homebrew) for converting browser-recorded `.webm` clips to `.mp4` or `.gif`, and stitching sequence segments into H.264 MP4s.
 - **Headless Sequence Rasterizer**: Node.js (`>= 22` for built-in global `WebSocket`, tested on v26) + Google Chrome / Chromium (override via `CHROME_BIN`) used by `bin/render-sequence`.
-- **Testing & Linting**: `bin/rubocop` (custom `Studio/*` cops included) and `ruby test/sequence_test.rb` (Minitest).
-- **AI Agent Skills**: `.agents/skills/asobi/SKILL.md` (78-word `asobi` API) and `.agents/skills/studio-sequences/SKILL.md` (`Studio::Sequence` contracts & workflow).
+- **Testing & Linting**: `bin/rubocop` (custom `Studio/*` cops included) and `bundle exec rake test` (Minitest).
+- **AI Agent Skills**: `.agents/skills/asobi/SKILL.md` (78-word `asobi` API), `.agents/skills/sketch-grill/SKILL.md` (interactive sketch spec grilling), `.agents/skills/sketch-build/SKILL.md` (spec-to-sketch build, visual QA & iteration), and `.agents/skills/studio-sequences/SKILL.md` (`Studio::Sequence` contracts & workflow).
 
 ---
 
@@ -31,6 +31,8 @@ asobi-me/
 ├── Rakefile                   # Task wrappers (new, live, export, site, media, sequence:*, test)
 ├── .agents/skills/
 │   ├── asobi/                 # Official asobi SKILL.md (78-word API + gotchas)
+│   ├── sketch-grill/          # Interactive spec interview -> build-ready SPEC.md
+│   ├── sketch-build/          # Spec-to-sketch build, export, visual QA & iteration
 │   └── studio-sequences/      # Studio::Sequence authoring, transitions & gotchas SKILL.md
 ├── bin/
 │   ├── setup                  # Verify Ruby + install gems
@@ -86,8 +88,8 @@ asobi-me/
 
 ## 3. Creative Project Lifecycle
 
-1. **Spec** — Run `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic]` (or `bundle exec rake "new[<slug>,<type>,<preset>]"`). Fill out `sketches/<slug>/SPEC.md` with the concept, mood/palette, motion/reactivity rules, and target outputs.
-2. **Live Code** — Run `bin/live <slug>`. Save edits to `sketches/<slug>/sketch.rb` to see instant updates in the browser without resetting motion phase or restarting audio.
+1. **Spec (`sketch-grill` or manual)** — Either invoke the `sketch-grill` skill to be interviewed one question at a time and produce a build-ready `sketches/<NN>-<slug>/SPEC.md`, or scaffold manually via `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic]` (`bundle exec rake "new[<slug>,<type>,<preset>]"`). Fill out `sketches/<slug>/SPEC.md` with the concept, mood/palette, motion/reactivity rules, build plan, and target outputs.
+2. **Build & Live Code (`sketch-build` + `bin/live`)** — Hand off `SPEC.md` to the `sketch-build` skill (which writes/iterates `sketch.rb`, passes `bin/rubocop` and `bin/export`, runs browser visual QA, and syncs `SPEC.md`), or run `bin/live <slug>` to save edits to `sketches/<slug>/sketch.rb` with instant browser reload without resetting motion phase or restarting audio.
 3. **Extract Reusable Objects** — When a visual primitive or domain model proves reusable across sketches, move it into `lib/studio/<module>.rb` using `include Asobi::Art` and `def to_art`.
 4. **Export (Cached)** — Run `bin/export <slug>` (or `bin/export` for all sketches) to produce:
    - `.svg` for static art (and keyframe `.svg` snapshots of motions via `--at <seconds>`),
@@ -160,7 +162,7 @@ flowchart LR
 2. **Author** — Implement `Scene` subclasses in `sequences/<slug>/scenes/*.rb` and wire scenes/transitions in `sequences/<slug>/sequence.rb` (see `sequences/01-solar-greenhouse/` as the pilot reference).
 3. **Preview** — `bin/preview-sequence <slug> [--no-open] [--force]` builds a self-contained chunked HTML timeline player (`exports/sequences/<slug>/preview.html`) with play/pause (`Space`), frame stepping (`←`/`→`), timeline scrubbing, and scene jump buttons.
 4. **Render Video** — `bin/render-sequence <slug> [--force] [--repeat N] [--out PATH]` rasterizes each uncached segment in one persistent Headless Chrome page via `chrome_rasterizer.mjs` into lossless `.cache/*.mkv` segments and stitches them with `ffmpeg` into `exports/sequences/<slug>/<slug>.mp4`.
-5. **Lint & Test** — Run `bin/rubocop`, `ruby test/sequence_test.rb`, and `ruby test/sketch_stage_test.rb`.
+5. **Lint & Test** — Run `bin/rubocop` and `bundle exec rake test`.
 
 ### Locked `Stage` Presets
 
@@ -198,7 +200,6 @@ Custom transitions subclass `Studio::Sequence::Transition` in `sequences/<slug>/
 ### Caching & Known Caveats
 
 - **Per-segment SHA256 caching**: `PreviewBuilder` caches `.cache/<seg_id>_<digest>.json` and `VideoRenderer` caches `.cache/<seg_id>_<digest>.mkv` using `FrameRenderer.segment_digest` (which hashes `Gemfile.lock`, `lib/studio/stage.rb`, `lib/studio/sequence/**`, and `sequences/<slug>/**`). Changes to `lib/studio/palettes.rb`, `chrome_rasterizer.mjs`, or `templates/sequence/preview.html.erb` are not in the digest, so pass `--force` after editing them.
-- **Known issue — `bundle exec rake test`**: `minitest` is not in `Gemfile`, so `bundle exec rake test` raises `LoadError`. Run `ruby test/sequence_test.rb` and `ruby test/sketch_stage_test.rb` directly.
 - **Known issue — `bin/export --prune` / `rake site`**: `Studio::Exporter.prune!` currently removes any subdirectory in `exports/` not matching a sketch slug, which deletes `exports/sequences/`.
 
 ---

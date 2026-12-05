@@ -4,7 +4,9 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 
 ## Before Writing or Editing Sketches
 1. Read `.agents/skills/asobi/SKILL.md` for the full 78-word `asobi` API vocabulary and critical gotchas.
-2. Follow the studio structure and conventions documented in `PROJECT_SPEC.md`.
+2. When ideating, planning, or writing a new spec from a rough or detailed idea, use `.agents/skills/sketch-grill/SKILL.md` to produce `sketches/<NN>-<slug>/SPEC.md`.
+3. When building `sketch.rb` from `SPEC.md` or iterating (`v2`/`v3`) on an existing sketch, use `.agents/skills/sketch-build/SKILL.md` (lint, headless export, browser visual QA, and `SPEC.md` sync).
+4. Follow the studio structure and conventions documented in `PROJECT_SPEC.md`.
 
 ## Before Writing or Editing Sequences
 1. Read `.agents/skills/studio-sequences/SKILL.md` for the `Studio::Sequence` contracts (`Stage`, 3-tier `Scene`, `Element`, `Ease`, `Timeline`, and built-in transitions).
@@ -26,7 +28,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Build sequence HTML preview (headless-safe): `bin/preview-sequence <slug> --no-open` (supports `--force`)
 - Render sequence MP4 video: `bin/render-sequence <slug>` (supports `--force`, `--repeat N`, `--out PATH`; requires Node `>= 22`, Google Chrome/Chromium or `CHROME_BIN`, and `ffmpeg`)
 - List sequences: `bundle exec rake sequences`
-- Run studio test suites: `ruby test/sequence_test.rb && ruby test/sketch_stage_test.rb`
+- Run studio test suites: `bundle exec rake test` (or `ruby test/sequence_test.rb && ruby test/sketch_stage_test.rb`)
 
 ## Studio Rules
 - Every sketch in `sketches/<slug>/sketch.rb` must end with `show ...` or a `Studio.sketch(...) { |stage| ... }` block so both `bin/live` and `bin/export` work seamlessly.
@@ -43,6 +45,5 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Keep `sequences/<slug>/SPEC.md` updated with scene durations, transitions, and stage preset.
 
 ## Known Issues / Memory (Do Not Trip Over)
-- `bundle exec rake test` currently fails with `LoadError: cannot load such file -- minitest/autorun` because `minitest` is omitted from `Gemfile`. Run `ruby test/sequence_test.rb` and `ruby test/sketch_stage_test.rb` directly instead.
 - `bin/export --prune` (and `bundle exec rake site`) currently deletes `exports/sequences/` because `Studio::Exporter.prune!` treats any directory inside `exports/` not matching a sketch slug as stale.
 - `Studio::Sequence::FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio/stage.rb`, `lib/studio/sequence/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `lib/studio/palettes.rb`, `lib/studio/sequence/chrome_rasterizer.mjs`, or `templates/sequence/preview.html.erb` — pass `--force` when editing those.

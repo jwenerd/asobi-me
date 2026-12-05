@@ -2,7 +2,7 @@
 
 # Unit and integration suite for `Studio::Stage`, `Studio::Sequence::Stage`,
 # `Studio::Sketch::Stage`, `Studio.sketch` DSL + headless export, and `SPEC.md.erb`.
-# Run directly with: `ruby test/sketch_stage_test.rb` (minitest is not in Gemfile).
+# Run with: `bundle exec rake test` (or `ruby test/sketch_stage_test.rb`).
 
 require "erb"
 require "minitest/autorun"

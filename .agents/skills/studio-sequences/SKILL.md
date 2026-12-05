@@ -102,7 +102,6 @@ end
 - **Combine arrays of art with `.reduce(:+)` or `.sum(Asobi.nothing)`** (never bare `.sum`, which seeds with `0`).
 - **Use `rng(:subkey)`** instead of `Kernel#rand` or `Random.new` for deterministic renders.
 - **Global class loading**: `Studio::Sequence.load` uses `Kernel.load` on `scenes/**/*.rb` and `transitions/**/*.rb` into the global namespace — keep scene/transition class names distinct or namespaced across sequences.
-- **Known bug #1 (`bundle exec rake test`)**: `bundle exec rake test` currently fails with `LoadError: cannot load such file -- minitest/autorun` because `minitest` is missing from `Gemfile`. Run `ruby test/sequence_test.rb` and `ruby test/sketch_stage_test.rb` directly.
-- **Known bug #2 (`bin/export --prune`)**: `bin/export --prune` (and `bundle exec rake site`) deletes `exports/sequences/` because `Studio::Exporter.prune!` deletes any subdirectory in `exports/` not matching a sketch slug.
+- **Known bug (`bin/export --prune`)**: `bin/export --prune` (and `bundle exec rake site`) deletes `exports/sequences/` because `Studio::Exporter.prune!` deletes any subdirectory in `exports/` not matching a sketch slug.
 - **Cache invalidation caveat**: `FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio/stage.rb`, `lib/studio/sequence/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `lib/studio/palettes.rb`, `chrome_rasterizer.mjs`, or `templates/sequence/preview.html.erb` — pass `--force` after editing those.
 - **Reference pilot**: Study [sequences/01-solar-greenhouse/](../../sequences/01-solar-greenhouse/sequence.rb) for canonical examples of all tiers and transitions.
