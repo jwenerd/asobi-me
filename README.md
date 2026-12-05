@@ -2,7 +2,8 @@
 
 A spec-driven creative coding studio for building generative SVG art, Ruby **Object-to-Art** visualizations, interactive / audio-reactive animations, and multi-scene looping video sequences with the [`asobi`](https://asobi.myura.me/) gem.
 
-See [PROJECT_SPEC.md](PROJECT_SPEC.md) for the full project specification and conventions.
+- **Live Gallery**: [jwenerd.github.io/asobi-me](https://jwenerd.github.io/asobi-me/)
+- **Project Spec**: [PROJECT_SPEC.md](PROJECT_SPEC.md)
 
 ## Quick Start
 
@@ -66,15 +67,17 @@ bundle exec rake test
 
 ## GitHub Pages Deployment
 
+Live site: [https://jwenerd.github.io/asobi-me/](https://jwenerd.github.io/asobi-me/)
+
 Pushes to `main` trigger [`.github/workflows/pages.yml`](.github/workflows/pages.yml), which:
-1. Restores cached `exports/` via `actions/cache` and only re-exports new or modified sketches (`bin/export --prune`).
-2. Builds the newest-first gallery + sketch viewer pages into `_site/` (`bin/build-site --skip-export`).
+1. Restores cached `exports/` via `actions/cache` and only re-exports new or modified sketches and sequences (`bin/export --prune`).
+2. Builds the newest-first gallery + sketch and sequence viewer pages into `_site/` (`bin/build-site --skip-export`).
 3. Publishes `_site/` directly to GitHub Pages via `actions/deploy-pages`.
 
 ### One-Time Repository Setup
 1. Push this repo to GitHub (`main` branch).
 2. In your GitHub repo go to **Settings → Pages → Build and deployment → Source** and choose **GitHub Actions**.
-3. Push a commit to `main` (or run the workflow manually via **Actions → Deploy Gallery to GitHub Pages → Run workflow**) to publish at `https://<username>.github.io/<repo-name>/`.
+3. Push a commit to `main` (or run the workflow manually via **Actions → Deploy Gallery to GitHub Pages → Run workflow**) to publish at [https://jwenerd.github.io/asobi-me/](https://jwenerd.github.io/asobi-me/).
 
 ### Live Preview Shortcuts (Sketches)
 - **`R`** — Record animation video (`.webm`)
@@ -86,12 +89,3 @@ Pushes to `main` trigger [`.github/workflows/pages.yml`](.github/workflows/pages
 - **`Space`** — Play / Pause
 - **`←` / `→`** — Step backward / forward by 1 frame
 - **Timeline bar** — Click or drag to scrub; click scene buttons to jump
-
-### Current Sketches
-1. `04-rgb-grid-drift-story` — 9:16 vertical RGB polyrhythmic drift study (Instagram Story framing).
-2. `03-rgb-grid-drift` — Square additive RGB grid drift with independent coprime polyrhythms.
-3. `02-object-to-art-orrery` — Custom Ruby classes (`Planet`, `StarField`) implementing `to_art`.
-4. `01-generative-bloom` — Generative looping SVG/HTML animation using shared studio palettes.
-
-### Current Sequences
-1. `01-solar-greenhouse` — 4-scene 9:16 Bauhaus-botanical pilot (`45.0s` / `1,350` frames, 2 loops per scene, seamless mega-loop across `:swarm_morph`, `:camera`, and `:choreography`).
