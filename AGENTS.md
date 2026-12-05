@@ -4,7 +4,9 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 
 ## Before Writing or Editing Sketches
 1. Read `.agents/skills/asobi/SKILL.md` for the full 78-word `asobi` API vocabulary and critical gotchas.
-2. Follow the studio structure and conventions documented in `PROJECT_SPEC.md`.
+2. When ideating, planning, or writing a new spec from a rough or detailed idea, use `.agents/skills/sketch-grill/SKILL.md` to produce `sketches/<NN>-<slug>/SPEC.md`.
+3. When building `sketch.rb` from `SPEC.md` or iterating (`v2`/`v3`) on an existing sketch, use `.agents/skills/sketch-build/SKILL.md` (lint, headless export, browser visual QA, and `SPEC.md` sync).
+4. Follow the studio structure and conventions documented in `PROJECT_SPEC.md`.
 
 ## Before Writing or Editing Sequences
 1. Read `.agents/skills/studio-sequences/SKILL.md` for the `Studio::Sequence` contracts (`Stage`, 3-tier `Scene`, `Element`, `Ease`, `Timeline`, and built-in transitions).

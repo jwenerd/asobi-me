@@ -1,0 +1,80 @@
+---
+name: sketch-build
+description: >-
+  Build a new `sketches/<slug>/sketch.rb` from `SPEC.md` or run versioned v2/v3
+  iterations on an existing asobi sketch, passing RuboCop, headless `bin/export`,
+  browser visual QA against `SPEC.md`, and syncing `SPEC.md` for the GitHub Pages gallery.
+  Use when implementing a grilled sketch spec or iterating on an existing sketch.
+---
+
+# Sketch Build (`sketch-build`)
+
+Implement or iterate on `sketches/<slug>/sketch.rb` from `sketches/<slug>/SPEC.md`, verify it with RuboCop, headless `bin/export`, and browser visual QA, and keep `SPEC.md` synced for `Studio::SiteBuilder`.
+
+## Modes
+
+- **Initial Build**: `sketches/<slug>/SPEC.md` exists without `sketch.rb` (typically handed off from `sketch-grill`). Implement `sketch.rb` from the spec and build plan.
+- **Iteration (`v2`, `v3`, ...)**: `sketches/<slug>/sketch.rb` already exists. Read both `sketch.rb` and `SPEC.md`, apply the requested visual/motion refinements, re-run full lint/export/visual QA, and append a versioned entry under `## Notes & Iterations`.
+
+## Step 1 — Pre-Flight & Contract Check
+
+1. Read `sketches/<slug>/SPEC.md`, `.agents/skills/asobi/SKILL.md`, and `lib/studio/palettes.rb` (plus the current `sketch.rb` if iterating, or the parent sketch if `SPEC.md` branches from another piece).
+2. Validate feasibility before writing code:
+   - Frame budget: `duration * 30 <= 900` frames for a single `Asobi::Reel`.
+   - Audio prerequisites: if `play "track.mp3"` is specified, verify the audio file exists in `sketches/<slug>/` (<= 20 MB).
+   - `asobi` rules: non-negative `every:`, `sounding(...)` only after event reactions (never `by(...)`), `array.to_art` never chained into `.in_fan`, positive `y` points down.
+3. If `SPEC.md` has a genuine blocking ambiguity (missing `Canvas / Paper` dimensions, contradictory motion vs. interactivity requirements, or a missing audio asset), ask one targeted clarification question before coding.
+
+## Step 2 — Write or Update `sketches/<slug>/sketch.rb`
+
+Follow all studio Ruby conventions and custom `Studio/*` RuboCop cops (`.rubocop.yml`):
+
+- Start with `# frozen_string_literal: true` and `require_relative "../../lib/studio"` when using `Studio::Palettes` or shared helpers.
+- **End with `show`** (`Studio/SketchEndsWithShow`): `show <art_or_motion>, on: ..., paper: [w, h], grain: ...`.
+- **Deterministic RNG**: use `::Random.new(SEED)` instead of top-level `rand`/`srand` (`Studio/TopLevelRandomInSketch`), and pass explicit `seed:` to `.scattered(...)` (`Studio/ExplicitSeedOnScattered`).
+- **Non-negative `every:`**: pass `every: >= 0` (`Studio/NonNegativeEvery`); use `clockwise: false` to reverse rotation/orbit.
+- **`sounding` placement**: attach `sounding(...)` only right after `when_clicked`, `while_hovered`, `when_pressed`, or `on_beat` (`Studio/SoundingAfterReaction`).
+- **Summing art**: combine `Asobi::Art` collections with `.reduce(:+)` or `.sum(Asobi.nothing)` — never bare `.sum`.
+- **Path anchoring**: `Asobi.path` auto-centers at `[0, 0]`; position paths explicitly with `.move(...)`.
+- **Formatting**: double-quoted strings, Ruby 3.4 shorthand hash syntax (`key:`), max 120 characters per line.
+
+## Step 3 — Lint & Headless Export
+
+In non-interactive shells, activate Ruby 3.4.1 first:
+
+```sh
+source /opt/homebrew/opt/chruby/share/chruby/chruby.sh && chruby 3.4.1
+```
+
+1. **Lint**: Run `bin/rubocop sketches/<slug>/sketch.rb` and fix every offense until it exits `0`.
+2. **Never run `bin/live` or bare `bundle exec asobi` in headless checks** (it starts a blocking server).
+3. **Hero keyframes first (if specified in `SPEC.md`)**:
+   ```sh
+   bin/export <slug> --at <seconds> --force
+   ```
+4. **Primary export LAST**:
+   ```sh
+   bin/export <slug> --force
+   ```
+   Running `bin/export <slug> --force` last is essential because `--at` overwrites `.export-meta.json` and writes `<slug>_at_Xs.svg`. Ending with the primary export guarantees `exports/<slug>/<slug>.svg` and `exports/<slug>/<slug>.html` are fresh and cached for `Studio::SiteBuilder`.
+
+## Step 4 — Browser Visual QA Against `SPEC.md`
+
+Inspect the exported outputs (`exports/<slug>/<slug>.html` and any `.svg` / `_at_Xs.svg` keyframes) in the browser (using the browser subagent/tool) against `SPEC.md`'s `## Visual Direction` and `## Build Plan & Verification`:
+
+- **Aspect ratio, framing & safe zones**: verify margins, focal balance, and 9:16 Reel/Story safe zones if applicable.
+- **Contrast, palette & effects**: verify foreground/background legibility, `glowing`/`blurred`/`grain` balance, and color fidelity.
+- **Geometry & clipping**: check for off-center `path` drift, unintended overlaps, clipped edges, or empty dead zones.
+- **Motion & hero moment**: verify smooth seamless looping and confirm the signature hero beat reads clearly at the expected timestamp.
+
+If any visual defect appears, refine `sketch.rb` and repeat Steps 3 and 4 before concluding.
+
+## Step 5 — Sync `SPEC.md` & Hand Back
+
+Update `sketches/<slug>/SPEC.md` so gallery metadata and iteration history stay accurate:
+
+1. Set `- **Status**: Active` (or preserve `Active Live Session` if already active).
+2. Check off completed boxes (`[x]`) under `## Export Targets`.
+3. Update `## Concept`, `## Visual Direction` (including `Canvas / Paper` `[W, H]`), or `## Motion / Object-to-Art Design` if any parameters evolved during build/QA so `Studio::SiteBuilder` cards match the actual piece.
+4. Append a versioned note (`- v1: ...`, `- v2: ...`, etc.) under `## Notes & Iterations`.
+5. In your final reply, share clickable links to `sketch.rb`, `SPEC.md`, and the exported `.html`/`.svg` artifacts, summarize what visual QA verified or refined, and provide `bin/live <slug>` for interactive live review.
