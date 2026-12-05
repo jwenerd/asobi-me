@@ -1,19 +1,25 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-require "erb"
 require "date"
+require "erb"
 require "fileutils"
 require "optparse"
+require_relative "../lib/studio"
 
-ROOT = File.expand_path("..", __dir__)
+ROOT = Studio::ROOT
 VALID_TYPES = %w[generative object interactive].freeze
+VALID_PRESETS = Studio::Stage.preset_names.map(&:to_s).freeze
 
-options = { type: "generative" }
+options = { type: "generative", preset: "square" }
 parser = OptionParser.new do |o|
-  o.banner = "Usage: bin/new-sketch <slug> [--type generative|object|interactive]"
+  o.banner = "Usage: bin/new-sketch <slug> [--type generative|object|interactive] " \
+             "[--preset #{VALID_PRESETS.join('|')}]"
   o.on("-t", "--type TYPE", VALID_TYPES, "Template type (#{VALID_TYPES.join(', ')})") do |t|
     options[:type] = t
+  end
+  o.on("-p", "--preset PRESET", VALID_PRESETS, "Stage preset (#{VALID_PRESETS.join(', ')})") do |p|
+    options[:preset] = p
   end
   o.on("-h", "--help", "Show help") do
     puts o
@@ -31,6 +37,12 @@ end
 slug = raw_slug.downcase.gsub(/[^a-z0-9]+/, "-").gsub(/\A-+|-+\z/, "")
 title = slug.split("-").map(&:capitalize).join(" ")
 type = options[:type]
+preset = options[:preset]
+spec = Studio::Stage.preset_spec(preset)
+paper_w, paper_h = spec[:paper]
+scale = spec[:scale]
+output_w = paper_w * scale
+output_h = paper_h * scale
 date = Date.today.iso8601
 
 target_dir = File.join(ROOT, "sketches", slug)
@@ -47,7 +59,7 @@ FileUtils.mkdir_p(target_dir)
   File.write(File.join(target_dir, file), rendered, encoding: "UTF-8")
 end
 
-puts "Created sketches/#{slug}/ (#{type})"
+puts "Created sketches/#{slug}/ (#{type}, :#{preset} [#{paper_w}, #{paper_h}])"
 puts "  Spec:   sketches/#{slug}/SPEC.md"
 puts "  Sketch: sketches/#{slug}/sketch.rb"
 puts

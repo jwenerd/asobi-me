@@ -15,6 +15,8 @@ module Studio
 end
 
 require "studio/palettes"
+require "studio/stage"
+require "studio/sketch"
 require "studio/exporter"
 require "studio/site_builder"
 require "studio/sequence"
