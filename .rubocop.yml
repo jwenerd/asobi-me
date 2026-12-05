@@ -82,7 +82,7 @@ Naming/MethodParameterName:
     - by
     - id
     - io
-    - on
+    - "on"
     - to
     - up
     - t

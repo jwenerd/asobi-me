@@ -18,7 +18,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
   ```sh
   source /opt/homebrew/opt/chruby/share/chruby/chruby.sh && chruby 3.4.1
   ```
-- Scaffold a new sketch: `bin/new-sketch <slug> --type generative|object|interactive`
+- Scaffold a new sketch: `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic]`
 - Live preview: `bin/live <slug>` (uses `bundle exec asobi`)
 - Headless export (SVG / HTML, cached per sketch): `bin/export <slug>` (or `bin/export` for all; supports `--force` and `--prune`)
 - Build static GitHub Pages gallery (`_site/`): `bin/build-site` (or `bundle exec rake site`)
@@ -28,10 +28,10 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Build sequence HTML preview (headless-safe): `bin/preview-sequence <slug> --no-open` (supports `--force`)
 - Render sequence MP4 video: `bin/render-sequence <slug>` (supports `--force`, `--repeat N`, `--out PATH`; requires Node `>= 22`, Google Chrome/Chromium or `CHROME_BIN`, and `ffmpeg`)
 - List sequences: `bundle exec rake sequences`
-- Run sequence test suite: `ruby test/sequence_test.rb`
+- Run studio test suites: `bundle exec rake test` (or `ruby test/sequence_test.rb && ruby test/sketch_stage_test.rb`)
 
 ## Studio Rules
-- Every sketch in `sketches/<slug>/sketch.rb` must end with `show ...` so both `bin/live` and `bin/export` work seamlessly.
+- Every sketch in `sketches/<slug>/sketch.rb` must end with `show ...` or a `Studio.sketch(...) { |stage| ... }` block so both `bin/live` and `bin/export` work seamlessly.
 - Never run `bundle exec asobi` without `--no-open` or `ASOBI_LIVE=0` in headless/CI checks (it starts a blocking server). Use `bin/export <slug>` to verify sketches render without errors.
 - Keep `sketches/<slug>/SPEC.md` updated when changing a sketch's creative concept, parameters, canvas dimensions, or export targets — its header fields (`# Title`, `Category`, `Created`, `Status`, `Canvas / Paper`, `## Concept`) automatically populate the published GitHub Pages gallery cards.
 - Keep `exports/` and `_site/` gitignored; GitHub Actions (`.github/workflows/pages.yml`) builds and deploys `_site/` on pushes to `main`.
@@ -45,6 +45,5 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Keep `sequences/<slug>/SPEC.md` updated with scene durations, transitions, and stage preset.
 
 ## Known Issues / Memory (Do Not Trip Over)
-- `bundle exec rake test` currently fails with `LoadError: cannot load such file -- minitest/autorun` because `minitest` is omitted from `Gemfile`. Run `ruby test/sequence_test.rb` directly instead.
 - `bin/export --prune` (and `bundle exec rake site`) currently deletes `exports/sequences/` because `Studio::Exporter.prune!` treats any directory inside `exports/` not matching a sketch slug as stale.
-- `Studio::Sequence::FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio/sequence/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `lib/studio/palettes.rb`, `lib/studio/sequence/chrome_rasterizer.mjs`, or `templates/sequence/preview.html.erb` — pass `--force` when editing those.
+- `Studio::Sequence::FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio/stage.rb`, `lib/studio/sequence/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `lib/studio/palettes.rb`, `lib/studio/sequence/chrome_rasterizer.mjs`, or `templates/sequence/preview.html.erb` — pass `--force` when editing those.

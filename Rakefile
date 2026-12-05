@@ -26,12 +26,13 @@ task :list do
   end
 end
 
-desc "Scaffold a new sketch: rake 'new[slug,type]' (type: generative|object|interactive)"
-task :new, [:slug, :type] do |_t, args|
-  abort "Usage: bundle exec rake 'new[my-sketch,generative]'" if args[:slug].to_s.empty?
+desc "Scaffold a new sketch: rake 'new[slug,type,preset]' (type: generative|object|interactive)"
+task :new, [:slug, :type, :preset] do |_t, args|
+  abort "Usage: bundle exec rake 'new[my-sketch,generative,reel]'" if args[:slug].to_s.empty?
 
   cmd = [File.join(Studio::ROOT, "bin", "new-sketch"), args[:slug]]
   cmd += ["--type", args[:type]] unless args[:type].to_s.empty?
+  cmd += ["--preset", args[:preset]] unless args[:preset].to_s.empty?
   sh(*cmd)
 end
 
@@ -128,9 +129,11 @@ namespace :sequence do
   end
 end
 
-desc "Run sequence unit and integration tests"
+desc "Run studio unit and integration tests"
 task :test do
-  ruby File.join(Studio::ROOT, "test", "sequence_test.rb")
+  Dir.glob(File.join(Studio::ROOT, "test", "*_test.rb")).each do |test_file|
+    ruby test_file
+  end
 end
 
 task default: :list

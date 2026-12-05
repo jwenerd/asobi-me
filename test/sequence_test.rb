@@ -2,7 +2,7 @@
 
 # Unit and integration suite for `Studio::Sequence` (Stage, Ease/OKLab, Scene enforcement,
 # Timeline integer-frame continuity, built-in transitions, and 01-solar-greenhouse preview).
-# Run directly with: `ruby test/sequence_test.rb` (minitest is not in Gemfile).
+# Run with: `bundle exec rake test` (or `ruby test/sequence_test.rb`).
 
 require "minitest/autorun"
 require "tmpdir"

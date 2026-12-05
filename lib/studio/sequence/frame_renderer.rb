@@ -83,13 +83,14 @@ module Studio
         sha.hexdigest[0, 16]
       end
 
-      # Lists files hashed into `segment_digest` (`Gemfile.lock`, `lib/studio/sequence/**`,
-      # and the sequence's own `*.rb` files). Intentionally omits `lib/studio/palettes.rb`,
-      # `chrome_rasterizer.mjs`, and `templates/sequence/preview.html.erb`.
+      # Lists files hashed into `segment_digest` (`Gemfile.lock`, `lib/studio/stage.rb`,
+      # `lib/studio/sequence/**`, and the sequence's own `*.rb` files). Intentionally omits
+      # `lib/studio/palettes.rb`, `chrome_rasterizer.mjs`, and `templates/sequence/preview.html.erb`.
       def source_files_for(sequence)
         files = []
         lockfile = File.join(Studio::ROOT, "Gemfile.lock")
         files << lockfile if File.file?(lockfile)
+        files << File.join(Studio::ROOT, "lib", "studio", "stage.rb")
         files.concat(Dir.glob(File.join(Studio::ROOT, "lib", "studio", "sequence", "**", "*.rb")))
         files << File.join(Studio::ROOT, "lib", "studio", "sequence.rb")
 

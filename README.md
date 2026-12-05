@@ -18,7 +18,7 @@ bin/live 01-generative-bloom         # Launch live-reloading browser preview
 
 ```sh
 # 1. Create a new creative project from spec + template
-bin/new-sketch my-cosmos --type generative    # or: object, interactive
+bin/new-sketch my-cosmos --type generative --preset square  # presets: reel, widescreen, square, landscape, classic
 
 # 2. Live code in the browser (save sketch.rb to hot-reload)
 bin/live my-cosmos
@@ -57,12 +57,12 @@ bin/preview-sequence my-story --no-open --force
 bin/render-sequence my-story
 bin/render-sequence my-story --repeat 2 --out exports/my-story-loop.mp4
 
-# 4. Lint & run sequence tests
+# 4. Lint & run studio tests
 bin/rubocop
-ruby test/sequence_test.rb
+bundle exec rake test
 ```
 
-> **Note**: `bin/render-sequence` requires Node.js (`>= 22`), Google Chrome / Chromium (or `CHROME_BIN`), and `ffmpeg`. Because `minitest` is not in `Gemfile`, run `ruby test/sequence_test.rb` directly rather than `bundle exec rake test`.
+> **Note**: `bin/render-sequence` requires Node.js (`>= 22`), Google Chrome / Chromium (or `CHROME_BIN`), and `ffmpeg`.
 
 ## GitHub Pages Deployment
 
