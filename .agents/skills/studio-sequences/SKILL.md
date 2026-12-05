@@ -9,13 +9,14 @@ description: Author, preview, test, and render multi-scene looping animations us
 
 ## When to Use a Sequence vs. a Sketch
 
-- **Use a Sketch (`sketches/<slug>/`)** for single-loop (`<= 900` frames) animations, static SVGs, interactive or audio-reactive pieces (`when_clicked`, `:mic`, `play`), or pieces published to the GitHub Pages gallery (`_site/`).
-- **Use a Sequence (`sequences/<slug>/`)** for multi-scene storyboards with structured transitions (`:choreography`, `:camera`, `:swarm_morph`, `:crossfade`, `:cut`), arbitrary total frame counts (`> 900` frames), shared locked stage dimensions/FPS/grain/seed, and deterministic 1080p MP4 export.
+- **Use a Sketch (`sketches/<slug>/`)** for single-loop (`<= 900` frames) animations, static SVGs, or interactive/audio-reactive pieces (`when_clicked`, `:mic`, `play`).
+- **Use a Sequence (`sequences/<slug>/`)** for multi-scene storyboards with structured transitions (`:choreography`, `:camera`, `:swarm_morph`, `:crossfade`, `:cut`), arbitrary total frame counts (`> 900` frames), shared locked stage dimensions/FPS/grain/seed, and deterministic 1080p MP4 export. Both sketches and sequences publish to the GitHub Pages gallery (`_site/`).
 
 ## Commands & Workflow
 
 - **Scaffold**: `bin/new-sequence <slug> [--preset reel|widescreen|square]` (or `bundle exec rake "sequence:new[<slug>,<preset>]"`)
-- **Preview HTML** (always pass `--no-open` in headless/CI checks): `bin/preview-sequence <slug> [--no-open] [--force]`
+- **Preview HTML** (always pass `--no-open` in headless/CI checks): `bin/preview-sequence <slug> [--no-open] [--force]` (or `bin/export <slug>` to also emit `player.html` and `preview.svg` for `_site/`)
+- **Build Gallery**: `bin/build-site` (or `bundle exec rake site`) publishes `_site/sequences/<slug>/` alongside sketches.
 - **Render MP4** (requires Node `>= 22`, Google Chrome/Chromium or `CHROME_BIN`, and `ffmpeg`): `bin/render-sequence <slug> [--force] [--repeat N] [--out PATH]`
 - **List sequences**: `bundle exec rake sequences`
 - **Lint & Test**: `bin/rubocop` and `ruby test/sequence_test.rb`
@@ -66,7 +67,8 @@ Studio::Sequence.define(
   fps:    30,
   grain:  0.03,
   seed:   42,
-  loop:   true
+  loop:   true,
+  poster: { scene: :opening, t: 0.25 } # optional gallery thumbnail frame
 ) do
   scene :opening, OpeningScene, duration: 4.0, loops: 1
   transition :swarm_morph, duration: 1.5, swirl: 0.4
@@ -105,6 +107,5 @@ end
 - **Combine arrays of art with `.reduce(:+)` or `.sum(Asobi.nothing)`** (never bare `.sum`, which seeds with `0`).
 - **Use `rng(:subkey)`** instead of `Kernel#rand` or `Random.new` for deterministic renders.
 - **Global class loading**: `Studio::Sequence.load` uses `Kernel.load` on `scenes/**/*.rb` and `transitions/**/*.rb` into the global namespace — keep scene/transition class names distinct or namespaced across sequences.
-- **Known bug (`bin/export --prune`)**: `bin/export --prune` (and `bundle exec rake site`) deletes `exports/sequences/` because `Studio::Exporter.prune!` deletes any subdirectory in `exports/` not matching a sketch slug.
 - **Cache invalidation caveat**: `FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio.rb`, `lib/studio/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` — pass `--force` after editing those.
 - **Reference pilot**: Study [sequences/01-solar-greenhouse/](../../sequences/01-solar-greenhouse/sequence.rb) for canonical examples of all tiers and transitions.

@@ -146,7 +146,7 @@ asobi-me/
 | **Structure** | Single `sketch.rb` ending with `show` | `sequence.rb` DSL + `scenes/*.rb` (+ optional `transitions/*.rb`) |
 | **Max frames / playback** | Up to 900 frames in one `Asobi::Reel` | Arbitrary total duration via chunked segments (`SceneSegment` + `BridgeSegment`) |
 | **Interactivity / audio** | Native (`when_clicked`, `:mic`, `play`) | Non-interactive deterministic motion & video |
-| **Preview & export** | `bin/live`, `bin/export` (`.svg`/`.html`), `_site/` | `bin/preview-sequence` (chunked `preview.html`), `bin/render-sequence` (MP4) |
+| **Preview & export** | `bin/live`, `bin/export` (`.svg`/`.html`), `_site/` | `bin/preview-sequence` / `bin/export` (`preview.html`, `player.html`, `preview.svg`), `_site/`, `bin/render-sequence` (MP4) |
 
 ### Pipeline Architecture
 
@@ -164,9 +164,10 @@ flowchart LR
 
 1. **Scaffold** — `bin/new-sequence <slug> [--preset reel|widescreen|square]` (or `bundle exec rake "sequence:new[<slug>,<preset>]"`).
 2. **Author** — Implement `Scene` subclasses in `sequences/<slug>/scenes/*.rb` and wire scenes/transitions in `sequences/<slug>/sequence.rb` (see `sequences/01-solar-greenhouse/` as the pilot reference).
-3. **Preview** — `bin/preview-sequence <slug> [--no-open] [--force]` builds a self-contained chunked HTML timeline player (`exports/sequences/<slug>/preview.html`) with play/pause (`Space`), frame stepping (`←`/`→`), timeline scrubbing, and scene jump buttons.
-4. **Render Video** — `bin/render-sequence <slug> [--force] [--repeat N] [--out PATH]` rasterizes each uncached segment in one persistent Headless Chrome page via `chrome_rasterizer.mjs` into lossless `.cache/*.mkv` segments and stitches them with `ffmpeg` into `exports/sequences/<slug>/<slug>.mp4`.
-5. **Lint & Test** — Run `bin/rubocop` and `bundle exec rake test`.
+3. **Preview & Export** — `bin/preview-sequence <slug> [--no-open] [--force]` (or `bin/export <slug>`) builds the self-contained chunked HTML timeline player (`exports/sequences/<slug>/preview.html`), the compact gallery embed player (`player.html`), and a pure-Ruby SVG hero still (`preview.svg`, customizable via `poster:` in `sequence.rb`).
+4. **Publish Gallery** — `bin/build-site` (and `.github/workflows/pages.yml`) publishes sequences alongside sketches in `_site/sequences/<slug>/` with an embedded timeline player and source accordions.
+5. **Render Video** — `bin/render-sequence <slug> [--force] [--repeat N] [--out PATH]` rasterizes each uncached segment in one persistent Headless Chrome page via `chrome_rasterizer.mjs` into lossless `.cache/*.mkv` segments and stitches them with `ffmpeg` into `exports/sequences/<slug>/<slug>.mp4`.
+6. **Lint & Test** — Run `bin/rubocop` and `bundle exec rake test`.
 
 ### Locked `Stage` Presets
 
@@ -204,7 +205,6 @@ Custom transitions subclass `Studio::Sequence::Transition` in `sequences/<slug>/
 ### Caching & Known Caveats
 
 - **Per-segment SHA256 caching**: `PreviewBuilder` caches `.cache/<seg_id>_<digest>.json` and `VideoRenderer` caches `.cache/<seg_id>_<digest>.mkv` using `FrameRenderer.segment_digest` (which hashes `Gemfile.lock`, `lib/studio.rb`, `lib/studio/**/*.rb`, and `sequences/<slug>/**`). Changes to `chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` are not in the digest, so pass `--force` after editing them.
-- **Known issue — `bin/export --prune` / `rake site`**: `Studio::Exporter.prune!` currently removes any subdirectory in `exports/` not matching a sketch slug, which deletes `exports/sequences/`.
 
 ---
 

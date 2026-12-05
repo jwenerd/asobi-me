@@ -99,15 +99,15 @@
         </section>
 
         <% if prev_entry || next_entry -%>
-        <nav class="viewer-nav" aria-label="Adjacent sketches">
+        <nav class="viewer-nav" aria-label="Adjacent catalog entries">
           <div>
             <% if prev_entry -%>
-            <a href="../<%= h(prev_entry.slug) %>/">← Newer: <%= h(prev_entry.title) %></a>
+            <a href="../../<%= h(prev_entry.url_path) %>">← Newer: <%= h(prev_entry.title) %></a>
             <% end -%>
           </div>
           <div>
             <% if next_entry -%>
-            <a href="../<%= h(next_entry.slug) %>/">Older: <%= h(next_entry.title) %> →</a>
+            <a href="../../<%= h(next_entry.url_path) %>">Older: <%= h(next_entry.title) %> →</a>
             <% end -%>
           </div>
         </nav>

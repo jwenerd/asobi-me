@@ -3,11 +3,13 @@
 require "cgi"
 require "erb"
 require "fileutils"
+require "json"
 require "time"
 
 module Studio
   # Assembles a self-contained static gallery site in `_site/` from
-  # `sketches/<slug>/{sketch.rb,SPEC.md}` and exported assets in `exports/<slug>/`.
+  # `sketches/<slug>/{sketch.rb,SPEC.md}`, `sequences/<slug>/{sequence.rb,SPEC.md}`,
+  # and exported assets in `exports/`.
   module SiteBuilder
     SketchEntry = Data.define(
       :slug,
@@ -25,6 +27,8 @@ module Studio
       :html_size_kb,
       :svg_size_kb
     ) do
+      def sequence? = false
+
       def portrait?
         canvas_width && canvas_height && canvas_height > canvas_width
       end
@@ -49,26 +53,110 @@ module Studio
 
         "#{canvas_width}×#{canvas_height}"
       end
+
+      def url_path = "sketches/#{slug}/"
+
+      def thumb_path = "./sketches/#{slug}/preview.svg"
+
+      def ref_label = "FIG. #{plate_number}"
+
+      def stage_label = "PLATE #{plate_number}"
+
+      def footer_meta
+        [dimensions_label, kind_label.downcase].compact.join(" · ")
+      end
     end
 
-    BuildResult = Data.define(:out_dir, :entries)
+    SequenceEntry = Data.define(
+      :slug,
+      :title,
+      :category,
+      :created,
+      :status,
+      :canvas_width,
+      :canvas_height,
+      :concept,
+      :spec_markdown,
+      :source_files,
+      :scene_count,
+      :total_duration,
+      :total_frames,
+      :fps,
+      :has_player,
+      :has_svg,
+      :player_size_kb,
+      :svg_size_kb
+    ) do
+      def sequence? = true
+
+      def portrait?
+        canvas_width && canvas_height && canvas_height > canvas_width
+      end
+
+      def aspect_ratio_css
+        return "1 / 1" unless canvas_width && canvas_height
+
+        "#{canvas_width} / #{canvas_height}"
+      end
+
+      def plate_number
+        match = slug.match(/\A(\d+)/)
+        match ? match[1].rjust(2, "0") : "--"
+      end
+
+      def dimensions_label
+        return nil unless canvas_width && canvas_height
+
+        "#{canvas_width}×#{canvas_height}"
+      end
+
+      def duration_label
+        total_duration ? format("%.1fs", total_duration) : nil
+      end
+
+      def kind_label
+        parts = []
+        parts << "#{scene_count} #{scene_count == 1 ? 'scene' : 'scenes'}" if scene_count
+        parts << duration_label if duration_label
+        parts.empty? ? "Sequence" : parts.join(" · ")
+      end
+
+      def url_path = "sequences/#{slug}/"
+
+      def thumb_path = "./sequences/#{slug}/preview.svg"
+
+      def ref_label = "SEQ. #{plate_number}"
+
+      def stage_label = "SEQUENCE #{plate_number}"
+
+      def footer_meta
+        [kind_label, dimensions_label].compact.join(" · ")
+      end
+    end
+
+    BuildResult = Data.define(:out_dir, :entries, :sketches, :sequences)
 
     module_function
 
     def build(
       out_dir: Studio::SITE_DIR,
       sketches_dir: Studio::SKETCHES_DIR,
+      sequences_dir: Studio::SEQUENCES_DIR,
       exports_dir: Studio::EXPORTS_DIR,
       templates_dir: File.join(Studio::TEMPLATES_DIR, "site")
     )
       sketch_paths = Dir.glob(File.join(sketches_dir, "*", "sketch.rb"))
-      entries = sketch_paths.map { |path| load_entry(path, exports_dir:) }
-      entries.sort_by! { |e| [e.created || "", e.slug] }
-      entries.reverse!
+      sketches = sketch_paths.map { |path| load_entry(path, exports_dir:) }
+
+      sequence_paths = Dir.glob(File.join(sequences_dir, "*", "sequence.rb"))
+      sequences = sequence_paths.map { |path| load_sequence_entry(path, exports_dir:) }
+
+      entries = (sketches + sequences).sort_by { |e| [e.created || "", e.slug] }.reverse
 
       FileUtils.rm_rf(out_dir)
       FileUtils.mkdir_p(File.join(out_dir, "assets"))
       FileUtils.mkdir_p(File.join(out_dir, "sketches"))
+      FileUtils.mkdir_p(File.join(out_dir, "sequences")) unless sequences.empty?
 
       # Prevent GitHub Pages from running Jekyll on the pre-built site.
       File.write(File.join(out_dir, ".nojekyll"), "", encoding: "UTF-8")
@@ -87,27 +175,41 @@ module Studio
         File.join(templates_dir, "index.html.erb"),
         entries:,
         categories:,
+        has_sequences: !sequences.empty?,
         built_at:
       )
       File.write(File.join(out_dir, "index.html"), index_html, encoding: "UTF-8")
 
-      # Copy per-sketch assets and render viewer shell pages
+      # Copy per-entry assets and render viewer shell pages
       entries.each_with_index do |entry, idx|
-        dest_dir = File.join(out_dir, "sketches", entry.slug)
-        FileUtils.mkdir_p(dest_dir)
-
-        export_dir = File.join(exports_dir, entry.slug)
-        svg_src = File.join(export_dir, "#{entry.slug}.svg")
-        html_src = File.join(export_dir, "#{entry.slug}.html")
-
-        FileUtils.cp(svg_src, File.join(dest_dir, "preview.svg")) if entry.has_svg
-        write_gallery_html(html_src, File.join(dest_dir, "art.html")) if entry.has_html
-
         prev_entry = idx.positive? ? entries[idx - 1] : nil
         next_entry = idx < entries.length - 1 ? entries[idx + 1] : nil
 
+        if entry.sequence?
+          dest_dir = File.join(out_dir, "sequences", entry.slug)
+          FileUtils.mkdir_p(dest_dir)
+
+          export_dir = File.join(exports_dir, "sequences", entry.slug)
+          FileUtils.cp(File.join(export_dir, "player.html"), File.join(dest_dir, "player.html")) if entry.has_player
+          FileUtils.cp(File.join(export_dir, "preview.svg"), File.join(dest_dir, "preview.svg")) if entry.has_svg
+
+          template_name = "sequence.html.erb"
+        else
+          dest_dir = File.join(out_dir, "sketches", entry.slug)
+          FileUtils.mkdir_p(dest_dir)
+
+          export_dir = File.join(exports_dir, entry.slug)
+          svg_src = File.join(export_dir, "#{entry.slug}.svg")
+          html_src = File.join(export_dir, "#{entry.slug}.html")
+
+          FileUtils.cp(svg_src, File.join(dest_dir, "preview.svg")) if entry.has_svg
+          write_gallery_html(html_src, File.join(dest_dir, "art.html")) if entry.has_html
+
+          template_name = "sketch.html.erb"
+        end
+
         page_html = render_template(
-          File.join(templates_dir, "sketch.html.erb"),
+          File.join(templates_dir, template_name),
           entry:,
           prev_entry:,
           next_entry:,
@@ -116,7 +218,7 @@ module Studio
         File.write(File.join(dest_dir, "index.html"), page_html, encoding: "UTF-8")
       end
 
-      BuildResult.new(out_dir:, entries:)
+      BuildResult.new(out_dir:, entries:, sketches:, sequences:)
     end
 
     def load_entry(sketch_path, exports_dir:)
@@ -152,6 +254,62 @@ module Studio
         has_svg:,
         html_size_kb: has_html ? (File.size(html_path) / 1024.0).round(1) : nil,
         svg_size_kb: has_svg ? (File.size(svg_path) / 1024.0).round(1) : nil
+      )
+    end
+
+    def load_sequence_entry(sequence_path, exports_dir:)
+      seq_dir = File.dirname(sequence_path)
+      slug = File.basename(seq_dir)
+      spec_path = File.join(seq_dir, "SPEC.md")
+
+      spec_text = File.file?(spec_path) ? File.read(spec_path, encoding: "UTF-8") : ""
+      meta = parse_spec(spec_text, slug:)
+
+      export_dir = File.join(exports_dir, "sequences", slug)
+      player_path = File.join(export_dir, "player.html")
+      svg_path = File.join(export_dir, "preview.svg")
+      meta_path = File.join(export_dir, Studio::Sequence::PreviewBuilder::META_FILENAME)
+
+      has_player = File.file?(player_path)
+      has_svg = File.file?(svg_path)
+      unless has_player && File.file?(meta_path)
+        raise "Missing exported sequence files for '#{slug}' in #{export_dir}. Run `bin/export` first."
+      end
+
+      compiled_meta = JSON.parse(File.read(meta_path, encoding: "UTF-8"))
+
+      rb_paths = [sequence_path]
+      %w[scenes transitions].each do |subdir|
+        rb_paths.concat(Dir.glob(File.join(seq_dir, subdir, "**", "*.rb")))
+      end
+      source_files = rb_paths.uniq.map do |path|
+        {
+          rel_path: "sequences/#{slug}/#{path.sub("#{seq_dir}/", '')}",
+          content:  File.read(path, encoding: "UTF-8")
+        }
+      end
+
+      title = spec_text.empty? ? (compiled_meta["title"] || meta[:title]) : meta[:title]
+
+      SequenceEntry.new(
+        slug:,
+        title:,
+        category:       "sequence",
+        created:        meta[:created],
+        status:         meta[:status],
+        canvas_width:   compiled_meta["output_width"] || meta[:canvas_width],
+        canvas_height:  compiled_meta["output_height"] || meta[:canvas_height],
+        concept:        meta[:concept],
+        spec_markdown:  spec_text,
+        source_files:,
+        scene_count:    compiled_meta["scene_count"],
+        total_duration: compiled_meta["total_duration"],
+        total_frames:   compiled_meta["total_frames"],
+        fps:            compiled_meta["fps"],
+        has_player:,
+        has_svg:,
+        player_size_kb: has_player ? (File.size(player_path) / 1024.0).round(1) : nil,
+        svg_size_kb:    has_svg ? (File.size(svg_path) / 1024.0).round(1) : nil
       )
     end
 

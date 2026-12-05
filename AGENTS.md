@@ -20,7 +20,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
   ```
 - Scaffold a new sketch: `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic]`
 - Live preview: `bin/live <slug>` (uses `bundle exec asobi`)
-- Headless export (SVG / HTML, cached per sketch): `bin/export <slug>` (or `bin/export` for all; supports `--force` and `--prune`)
+- Headless export (SVG / HTML for sketches, player / poster SVG for sequences): `bin/export <slug>` (or `bin/export` for all; supports `--force` and `--prune`)
 - Build static GitHub Pages gallery (`_site/`): `bin/build-site` (or `bundle exec rake site`)
 - Lint / format Ruby files: `bin/rubocop` (or `bundle exec rake lint` / `bundle exec rake format`)
 - Convert browser recordings: `bin/convert-video <input.webm> --mp4 --gif`
@@ -42,7 +42,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Scenes subclass `Studio::Sequence::Scene`, receive a locked `stage`, return `Asobi::Art` from `#render(t)` (`t` in `[0, 1)`), return a 6-digit hex string from `#background`, and must **never** call `show`.
 - Use `world_path(points, smooth:, closed:)` for anchored stems/paths (`Asobi.path` centers at `[0, 0]`), `rng(:subkey)` for deterministic randomness, and `.reduce(:+)` / `.sum(Asobi.nothing)` instead of bare `.sum` when combining `Asobi::Art` values.
 - Keep scene/transition class names distinct or namespaced across sequences (`Studio::Sequence.load` uses `Kernel.load` into the global namespace).
-- Keep `sequences/<slug>/SPEC.md` updated with scene durations, transitions, and stage preset.
+- Keep `sequences/<slug>/SPEC.md` updated with scene durations, transitions, and stage preset — its `# Title`, `Created`, `Status`, and `## Concept` fields populate published GitHub Pages gallery cards.
 
 ## Shared Primitives Catalog (`lib/studio/`)
 Check these shared modules before writing local math, color, curve, or grid helpers (`require_relative "../../lib/studio"`):
@@ -66,5 +66,4 @@ Keep `Gemfile` minimal and portable across macOS and Linux CI — **do not add n
 - `vector2d` — immutable 2D vector arithmetic for particle physics, steering, boids, and spring simulations.
 
 ## Known Issues / Memory (Do Not Trip Over)
-- `bin/export --prune` (and `bundle exec rake site`) currently deletes `exports/sequences/` because `Studio::Exporter.prune!` treats any directory inside `exports/` not matching a sketch slug as stale.
 - `Studio::Sequence::FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio.rb`, `lib/studio/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `lib/studio/sequence/chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` — pass `--force` when editing those.
