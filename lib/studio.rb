@@ -12,9 +12,30 @@ module Studio
   ASSETS_DIR = File.join(ROOT, "assets")
   TEMPLATES_DIR = File.join(ROOT, "templates")
   SITE_DIR = File.join(ROOT, "_site")
+
+  module_function
+
+  # Empty-safe composition of `Asobi::Art` or `Asobi::Motion` values.
+  def compose(*items)
+    list = items.flatten(1).compact
+    return Asobi.nothing if list.empty?
+    return list.first if list.size == 1
+
+    if list.any?(Asobi::Motion)
+      acc = list.first
+      list.drop(1).each { |item| acc += item }
+      return acc
+    end
+
+    Asobi::Many.new(list)
+  end
 end
 
 require "studio/palettes"
+require "studio/color"
+require "studio/ease"
+require "studio/geometry"
+require "studio/layout"
 require "studio/stage"
 require "studio/sketch"
 require "studio/exporter"

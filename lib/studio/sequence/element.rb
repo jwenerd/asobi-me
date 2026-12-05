@@ -99,12 +99,12 @@ module Studio
           when :rect
             Asobi.rect(width, height)
           when :pill
-            pill_art(width, height)
+            Studio::Geometry.pill(width, height)
           when :arch
-            arch_art(width, height)
+            Studio::Geometry.arch(width, height)
           when :diamond
             # Inscribed diagonal of `radius * sqrt(2)` matches circle half-extent.
-            Asobi.square(radius * 1.414).rotate(45)
+            Studio::Geometry.diamond(radius)
           when :petal
             # `Asobi.petal` anchors at its base; shift down so the petal rotates around its midpoint.
             Asobi.petal(height, width).move(down: height / 2.0)
@@ -116,36 +116,6 @@ module Studio
         pic = pic.colored(color)
         pic = pic.opacity(opacity) if opacity < 0.995
         pic.move(right: x, down: y)
-      end
-
-      private
-
-      # Capsule built from a center rect capped with two end circles (collapses to a circle when `span <= 0.01`).
-      def pill_art(w, h)
-        if w >= h
-          r = h / 2.0
-          span = [w - h, 0.0].max
-          return Asobi.circle(r) if span <= 0.01
-
-          Asobi.rect(span, h) + Asobi.circle(r).move(left: span / 2.0) + Asobi.circle(r).move(right: span / 2.0)
-        else
-          r = w / 2.0
-          span = [h - w, 0.0].max
-          return Asobi.circle(r) if span <= 0.01
-
-          Asobi.rect(w, span) + Asobi.circle(r).move(up: span / 2.0) + Asobi.circle(r).move(down: span / 2.0)
-        end
-      end
-
-      # Flat-bottomed arch built from a top dome circle overlapping a rectangular base stem.
-      def arch_art(w, h)
-        r = w / 2.0
-        stem_h = [h - r, 0.0].max
-        top_offset = h / 2.0 - r
-        dome = Asobi.circle(r).move(up: top_offset)
-        return dome if stem_h <= 0.01
-
-        dome + Asobi.rect(w, stem_h).move(down: (h - stem_h) / 2.0)
       end
     end
   end

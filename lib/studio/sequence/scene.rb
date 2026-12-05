@@ -31,6 +31,17 @@ module Studio
         stage.world_path(points, smooth:, closed:)
       end
 
+      def grid(cols:, rows:, margin_x: 0.0, margin_y: 0.0)
+        stage.grid(cols:, rows:, margin_x:, margin_y:)
+      end
+
+      def stratified_grid(cols:, rows:, key: :scatter, rng: nil, jitter: 0.72, fill: 1.0,
+                          margin_x: 0.0, margin_y: 0.0)
+        stage.stratified_grid(
+          cols:, rows:, rng: rng || self.rng(key), jitter:, fill:, margin_x:, margin_y:
+        )
+      end
+
       # Deterministic `::Random` scoped to this scene class (and optional `subkey`).
       def rng(subkey = nil)
         key = subkey ? "#{self.class.name}:#{subkey}" : self.class.name

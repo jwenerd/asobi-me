@@ -36,6 +36,8 @@ Inside any `Scene` subclass:
 - Dimensions & timing: `stage`, `options`, `width`, `height`, `half_w`, `half_h`, `fps`.
 - `world_path(points, smooth: false, closed: false)` — builds an `Asobi` path preserving world-space `[x, y]` coordinates (raw `Asobi.path` re-centers at `[0, 0]`).
 - `rng(subkey = nil)` — returns a deterministic `::Random` seeded from `SHA256("#{stage.seed}:#{self.class.name}:#{subkey}")`, isolated from other scenes.
+- `grid(cols:, rows:, margin_x: 0.0, margin_y: 0.0)` and `stratified_grid(...)` — canvas-aware `Studio::Layout` shortcuts bound to stage dimensions and `rng`.
+- Shared studio modules (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Palettes`) are loaded automatically by `lib/studio.rb`.
 
 ## 3-Tier Progressive Opt-In `Scene` Contract
 
@@ -88,12 +90,13 @@ end
 
 **Custom transitions**: Subclass `Studio::Sequence::Transition` in `sequences/<slug>/transitions/*.rb` and implement `render(from_scene:, to_scene:, t_from:, t_to:, u:, stage:)` returning `{ picture: Asobi::Art, background: "#rrggbb" }`.
 
-## `Ease` & OKLab Utilities (`Studio::Sequence::Ease`)
+## `Ease` & `Color` Utilities (`Studio::Ease` / `Studio::Color`)
 
+`Studio::Sequence::Ease` is an alias of the shared `Studio::Ease` module:
 - **Numeric**: `clamp(v, min = 0.0, max = 1.0)`, `lerp(a, b, u)`, `remap(v, in_min, in_max, out_min = 0.0, out_max = 1.0, clamp_result: true)`.
 - **Curves (`apply(name, u)`)**: `:linear`, `:smoothstep`, `:smootherstep`, `:in_cubic`, `:out_cubic`, `:in_out_cubic`, `:in_out_quint`, `:out_back`, `:in_back`.
-- **Looping helpers**: `wrapped_delta(t, center)` (shortest signed circular distance on `[0, 1)`), `periodic_pulse(t, center, rise, fall)` (seam-safe raised cosine pulse).
-- **Perceptual Color**: `lerp_color(hex_a, hex_b, u)` blends colors in OKLab to avoid muddy sRGB midpoints.
+- **Looping & Pulse helpers**: `wrapped_delta(t, center)` (shortest signed circular distance on `[0, 1)`), `periodic_pulse(t, center, rise, fall)` (seam-safe raised cosine pulse), `attack_decay(progress, peak_at:, decay_power:)`.
+- **Perceptual Color (`Studio::Color`)**: `lerp(hex_a, hex_b, u, space: :oklab)` (also aliased on `Ease.lerp_color`), `sample(colors, t)`, `tint`, `shade`, and `ramp`.
 
 ## Critical Rules & Known Gotchas (Memory)
 
@@ -103,5 +106,5 @@ end
 - **Use `rng(:subkey)`** instead of `Kernel#rand` or `Random.new` for deterministic renders.
 - **Global class loading**: `Studio::Sequence.load` uses `Kernel.load` on `scenes/**/*.rb` and `transitions/**/*.rb` into the global namespace — keep scene/transition class names distinct or namespaced across sequences.
 - **Known bug (`bin/export --prune`)**: `bin/export --prune` (and `bundle exec rake site`) deletes `exports/sequences/` because `Studio::Exporter.prune!` deletes any subdirectory in `exports/` not matching a sketch slug.
-- **Cache invalidation caveat**: `FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio/stage.rb`, `lib/studio/sequence/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `lib/studio/palettes.rb`, `chrome_rasterizer.mjs`, or `templates/sequence/preview.html.erb` — pass `--force` after editing those.
+- **Cache invalidation caveat**: `FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio.rb`, `lib/studio/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` — pass `--force` after editing those.
 - **Reference pilot**: Study [sequences/01-solar-greenhouse/](../../sequences/01-solar-greenhouse/sequence.rb) for canonical examples of all tiers and transitions.
