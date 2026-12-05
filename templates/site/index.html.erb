@@ -63,7 +63,7 @@
           <% if entry.has_svg -%>
           <img
             class="card-thumb"
-            src="./sketches/<%= h(entry.slug) %>/preview.svg"
+            src="<%= h(entry.thumb_path) %>"
             alt="Preview frame of <%= h(entry.title) %>"
             loading="lazy"
             decoding="async"
@@ -75,18 +75,18 @@
 
         <header>
           <div class="card-index-row">
-            <span class="fig-num">FIG. <%= h(entry.plate_number) %></span>
+            <span class="fig-num"><%= h(entry.ref_label) %></span>
             <span class="badge badge--<%= h(entry.category) %>"><%= h(entry.category) %></span>
           </div>
           <h2>
-            <a class="card-link" href="./sketches/<%= h(entry.slug) %>/"><span class="hl-underline--hover"><%= h(entry.title) %></span></a>
+            <a class="card-link" href="./<%= h(entry.url_path) %>"><span class="hl-underline--hover"><%= h(entry.title) %></span></a>
           </h2>
         </header>
 
-        <p class="card-concept"><%= h(entry.concept.empty? ? "Interactive Ruby sketch powered by asobi." : entry.concept) %></p>
+        <p class="card-concept"><%= h(entry.concept.empty? ? (entry.sequence? ? "Multi-scene looping Ruby sequence powered by asobi." : "Interactive Ruby sketch powered by asobi.") : entry.concept) %></p>
 
         <footer>
-          <span><%= h([entry.dimensions_label, entry.kind_label.downcase].compact.join(" · ")) %></span>
+          <span><%= h(entry.footer_meta) %></span>
           <span><%= h(entry.created || entry.status || "Studio") %></span>
         </footer>
       </article>
@@ -94,7 +94,7 @@
     </main>
 
     <footer class="site-footer">
-      <span>Built automatically from <code>sketches/</code> with <code>asobi</code>.</span>
+      <span>Built automatically from <code>sketches/</code><% if has_sequences %> &amp; <code>sequences/</code><% end %> with <code>asobi</code>.</span>
       <span>■ ◇ ○ △ · Updated <%= h(built_at) %></span>
     </footer>
   </div>

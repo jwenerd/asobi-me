@@ -19,21 +19,46 @@ module Studio
   # exact integer-frame `Timeline` (auto-wrapping closing transitions when
   # `loop: true`).
   class Sequence
-    attr_reader :slug, :title, :stage, :entries, :source_dir
+    attr_reader :slug, :title, :stage, :entries, :source_dir, :poster
 
     # Creates a sequence and locks its immutable `Stage`.
     # When `paper:` or `scale:` is omitted, dimensions resolve from `Stage::PRESETS[preset]`.
+    # `poster:` selects the hero frame for gallery SVG thumbnails (`nil`, `t`, `:scene`, or `{ scene:, t: }`).
     def initialize(slug:, title: nil, preset: :reel, paper: nil, scale: nil, fps: 30,
-                   grain: false, seed: 42, loop: true, source_dir: nil)
+                   grain: false, seed: 42, loop: true, source_dir: nil, poster: nil)
       @slug = slug.to_s
       @title = (title || @slug.split("-").map(&:capitalize).join(" ")).to_s
       @stage = Stage.new(preset:, paper:, scale:, fps:, grain:, seed:)
       @loop = loop ? true : false
       @source_dir = source_dir
+      @poster = poster
       @entries = []
     end
 
     def loop? = @loop
+
+    # Resolves `poster` (`nil`, `Numeric` time `t`, scene `Symbol`/`String`, or `{ scene:, t: }`)
+    # into `{ scene_entry:, t: }` for rendering a hero still SVG.
+    def poster_spec
+      scenes = @entries.select { |e| e[:kind] == :scene }
+      raise ArgumentError, "Sequence '#{slug}' must declare at least one scene" if scenes.empty?
+
+      case @poster
+      when nil
+        { scene_entry: scenes.first, t: 0.0 }
+      when Numeric
+        { scene_entry: scenes.first, t: Float(@poster) % 1.0 }
+      when Symbol, String
+        { scene_entry: find_poster_scene(scenes, @poster), t: 0.0 }
+      when Hash
+        scene_key = @poster.fetch(:scene, @poster["scene"])
+        t_val = @poster.fetch(:t, @poster.fetch("t", 0.0))
+        entry = scene_key.nil? ? scenes.first : find_poster_scene(scenes, scene_key)
+        { scene_entry: entry, t: Float(t_val) % 1.0 }
+      else
+        raise ArgumentError, "Invalid poster specification for '#{slug}': #{@poster.inspect}"
+      end
+    end
 
     # Appends a `Scene` entry. `duration:` is quantized to integer frames (`loop_frames`);
     # `loops:` repeats that pre-rendered loop without re-evaluating frames; any extra
@@ -138,6 +163,17 @@ module Studio
         code = File.read(path, encoding: "UTF-8")
         TOPLEVEL_BINDING.eval(code, path, 1)
       end
+    end
+
+    private
+
+    def find_poster_scene(scenes, name)
+      target = name.to_sym
+      found = scenes.find { |e| e[:name] == target }
+      return found if found
+
+      available = scenes.map { |e| ":#{e[:name]}" }.join(", ")
+      raise ArgumentError, "Unknown poster scene #{target.inspect} in '#{slug}' (available: #{available})"
     end
   end
 end

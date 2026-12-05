@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title><%= h(entry.title) %> — asobi-me</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+  <div class="lab-bar">
+    <div class="lab-bar-inner">
+      <div class="lab-bar-id">
+        <span class="lab-bar-dot" aria-hidden="true"></span>
+        <a href="../../">ASOBI-ME</a>
+        <span>// <%= h(entry.stage_label) %></span>
+      </div>
+      <div class="coord-readout" aria-hidden="true">
+        PEN_POS: <strong id="xy-readout">X 0000 · Y 0000</strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="page-shell">
+    <div class="viewer-shell">
+      <header class="viewer-topbar">
+        <div class="viewer-title-group">
+          <a class="back-link" href="../../">← return to catalog</a>
+          <h1><span class="hl-underline"><%= h(entry.title) %></span></h1>
+          <div class="badges">
+            <span class="badge badge--sequence">sequence</span>
+            <span class="badge"><%= h(entry.kind_label) %></span>
+            <% if entry.dimensions_label -%>
+            <span class="badge"><%= h(entry.dimensions_label) %></span>
+            <% end -%>
+            <% if entry.fps -%>
+            <span class="badge"><%= h("#{entry.fps} fps") %></span>
+            <% end -%>
+            <% if entry.created -%>
+            <span class="badge"><%= h(entry.created) %></span>
+            <% end -%>
+          </div>
+        </div>
+
+        <div class="viewer-actions">
+          <% if entry.has_player -%>
+          <button type="button" class="btn btn--primary" id="fullscreen-btn">Fullscreen</button>
+          <a class="btn" href="./player.html" target="_blank" rel="noopener">Open standalone ↗</a>
+          <% end -%>
+          <% if entry.has_svg -%>
+          <a class="btn" href="./preview.svg" target="_blank" rel="noopener">SVG still ↗</a>
+          <% end -%>
+        </div>
+      </header>
+
+      <main>
+        <div class="stage-wrap">
+          <span class="stage-mount-label" aria-hidden="true">OPTICAL STAGE // <%= h(entry.stage_label) %></span>
+          <% if entry.has_player -%>
+          <iframe
+            id="art-stage"
+            class="stage-frame stage-frame--sequence<%= entry.portrait? ? " stage-frame--portrait" : "" %>"
+            src="./player.html"
+            title="<%= h(entry.title) %> sequence player"
+            allow="fullscreen; autoplay"
+            allowfullscreen
+          ></iframe>
+          <% elsif entry.has_svg -%>
+          <img
+            id="art-stage"
+            class="stage-svg"
+            src="./preview.svg"
+            alt="<%= h(entry.title) %>"
+          >
+          <% end -%>
+        </div>
+
+        <% unless entry.concept.empty? -%>
+        <p class="viewer-concept"><%= h(entry.concept) %></p>
+        <% end -%>
+
+        <section class="accordion" aria-label="Sequence source and specification">
+          <% entry.source_files.each do |file| -%>
+          <details>
+            <summary>Source code — <%= h(file[:rel_path]) %></summary>
+            <div class="panel-body">
+              <pre class="code-block"><code><%= h(file[:content]) %></code></pre>
+            </div>
+          </details>
+          <% end -%>
+
+          <% unless entry.spec_markdown.empty? -%>
+          <details>
+            <summary>Creative spec — sequences/<%= h(entry.slug) %>/SPEC.md</summary>
+            <div class="panel-body">
+              <pre class="spec-block"><%= h(entry.spec_markdown) %></pre>
+            </div>
+          </details>
+          <% end -%>
+        </section>
+
+        <% if prev_entry || next_entry -%>
+        <nav class="viewer-nav" aria-label="Adjacent catalog entries">
+          <div>
+            <% if prev_entry -%>
+            <a href="../../<%= h(prev_entry.url_path) %>">← Newer: <%= h(prev_entry.title) %></a>
+            <% end -%>
+          </div>
+          <div>
+            <% if next_entry -%>
+            <a href="../../<%= h(next_entry.url_path) %>">Older: <%= h(next_entry.title) %> →</a>
+            <% end -%>
+          </div>
+        </nav>
+        <% end -%>
+      </main>
+    </div>
+
+    <footer class="site-footer">
+      <span>Slug: <code><%= h(entry.slug) %></code></span>
+      <span>■ ◇ ○ △ · Updated <%= h(built_at) %></span>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const btn = document.getElementById("fullscreen-btn");
+      const stage = document.getElementById("art-stage");
+      if (btn && stage) {
+        btn.addEventListener("click", () => {
+          if (stage.requestFullscreen) {
+            stage.requestFullscreen();
+          } else if (stage.webkitRequestFullscreen) {
+            stage.webkitRequestFullscreen();
+          }
+        });
+      }
+
+      const readout = document.getElementById("xy-readout");
+      if (readout) {
+        window.addEventListener("pointermove", (e) => {
+          const x = String(Math.round(e.clientX)).padStart(4, "0");
+          const y = String(Math.round(e.clientY)).padStart(4, "0");
+          readout.textContent = `X ${x} · Y ${y}`;
+        }, { passive: true });
+      }
+    })();
+  </script>
+</body>
+</html>

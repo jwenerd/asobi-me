@@ -15,6 +15,7 @@ module Studio
     ROOT = File.expand_path("../..", __dir__)
     IGNORED_ASSET_FILES = %w[.gitkeep .DS_Store].freeze
     IGNORED_SKETCH_FILES = %w[SPEC.md .DS_Store].freeze
+    RESERVED_EXPORT_DIRS = %w[sequences].freeze
 
     Result = Data.define(:slug, :sketch_path, :outputs, :cached)
 
@@ -90,7 +91,7 @@ module Studio
       removed = []
 
       Dir.children(out_root).sort.each do |entry|
-        next if entry.start_with?(".")
+        next if entry.start_with?(".") || RESERVED_EXPORT_DIRS.include?(entry)
 
         full_path = File.join(out_root, entry)
         next unless File.directory?(full_path)

@@ -6,6 +6,7 @@ require_relative "../../lib/studio"
 # Presets: :reel (1080x1920), :widescreen (1920x1080), :square (1080x1080).
 # Built-in transitions: :choreography, :camera, :swarm_morph, :crossfade, :cut.
 # When `loop: true`, the final transition wraps cleanly back to the opening scene.
+# Optional hero still for gallery cards: poster: { scene: :opening, t: 0.25 }
 Studio::Sequence.define(
   slug:   "<%= slug %>",
   title:  "<%= title %>",

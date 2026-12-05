@@ -28,15 +28,15 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: true
 
-      - name: Restore cached sketch exports
+      - name: Restore cached sketch & sequence exports
         uses: actions/cache@v4
         with:
           path: exports
-          key: asobi-exports-${{ hashFiles('Gemfile.lock', 'lib/**/*.rb', 'sketches/**', 'assets/**') }}
+          key: asobi-exports-${{ hashFiles('Gemfile.lock', 'lib/**/*.rb', 'templates/sequence/preview.html.erb', 'sketches/**', 'sequences/**', 'assets/**') }}
           restore-keys: |
             asobi-exports-
 
-      - name: Export sketches (cached per sketch)
+      - name: Export sketches & sequences (cached)
         run: bundle exec bin/export --prune
 
       - name: Build static gallery site
