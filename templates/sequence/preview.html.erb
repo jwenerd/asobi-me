@@ -195,6 +195,9 @@
   </div>
 
   <script>
+    // Embedded payload emitted by Studio::Sequence::PreviewBuilder:
+    //   { slug, title, fps, total_frames, segments: [{ id, kind, label, loops,
+    //     total_frames, start_frame, end_frame, frames: [{ bg, svg }, ...] }] }
     const DATA = <%= payload_json %>;
     const totalFrames = DATA.total_frames;
     const fps = DATA.fps;
@@ -252,6 +255,8 @@
     let acc = 0;
     let lastRenderedSeg = -1;
 
+    // Maps a global timeline frame into its segment and wraps `localIdx` via modulo
+    // so multi-loop scenes reuse a single rendered loop (`seg.frames`).
     function renderFrame(idx) {
       const fIdx = ((idx % totalFrames) + totalFrames) % totalFrames;
       const [segIdx, seg] = findSegment(fIdx);
@@ -290,6 +295,7 @@
       renderFrame(frameIndex);
     });
 
+    // Pointer drag scrubbing along the segment bar & Space / Left / Right keyboard controls.
     let scrubbing = false;
     function scrubToClientX(clientX) {
       const rect = trackEl.getBoundingClientRect();
@@ -326,6 +332,7 @@
       }
     });
 
+    // Fixed-timestep playback accumulator locked to `DATA.fps` regardless of display refresh rate.
     function tick(now) {
       const dt = (now - lastTime) / 1000;
       lastTime = now;

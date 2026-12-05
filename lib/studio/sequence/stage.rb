@@ -7,6 +7,11 @@ module Studio
     # Immutable stage locked by a Sequence and shared across every Scene and Transition.
     # Guarantees identical logical paper dimensions, export scale, FPS, grain, and isolated seeds.
     class Stage
+      # Compact logical `paper` coordinates keep stroke widths and radii consistent across
+      # presets, while `scale` multiplies up to target pixel dimensions:
+      #   :reel       -> [270, 480] * 4 = 1080x1920 (9:16 vertical)
+      #   :widescreen -> [480, 270] * 4 = 1920x1080 (16:9 horizontal)
+      #   :square     -> [360, 360] * 3 = 1080x1080 (1:1 square)
       PRESETS = {
         reel:       { paper: [270, 480].freeze, scale: 4 }.freeze,
         widescreen: { paper: [480, 270].freeze, scale: 4 }.freeze,
@@ -46,11 +51,15 @@ module Studio
         @output_height = (@height * @scale).round
         @grain = grain
         @seed = Integer(seed)
+        # Centered SVG viewBox `[-half_w, -half_h, width, height]` matching asobi's `[0, 0]` origin.
         @view_box = Asobi::SVG.view(nil, paper: @paper).map { |v| Float(v).round(3) }.freeze
+        # Precompute static grain overlay once per stage so frames only swap `#layer` markup.
         @grain_svg = build_grain_svg.freeze
         freeze
       end
 
+      # Returns a deterministic `::Random` isolated to `key` via SHA256(seed:key),
+      # so adding or reordering scenes never perturbs another scene's RNG stream.
       def rng(key)
         digest = Digest::SHA256.hexdigest("#{seed}:#{key}")
         ::Random.new(Integer(digest[0, 16], 16))

@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# Scene 4 (Warm Marigold): Architectural greenhouse arches framing swaying ribbons.
+# Demonstrates `clipped_by` arch cutouts and both Tier 2 `#render_enter` and
+# `#render_exit` choreography bridging cleanly back into Scene 1 (`SunBlocksScene`).
 class ArchGardenScene < Studio::Sequence::Scene
   TAU = 2.0 * Math::PI
   Ease = Studio::Sequence::Ease

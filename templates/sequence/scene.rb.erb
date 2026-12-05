@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Sequence scene receiving a locked `stage` from `sequence.rb`.
+# - Return a 6-digit hex `#background` and `Asobi::Art` from `#render(t)` (`t` in [0, 1)).
+# - Never call `show` inside a scene; use `world_path` for anchored paths and `rng(:key)` for randomness.
+# - Optional hooks: `#render_enter(t, u)`, `#render_exit(t, u)` (:choreography), `#elements_at(t)` (:swarm_morph).
 class <%= class_name %> < Studio::Sequence::Scene
   def background = "<%= bg_color %>"
 

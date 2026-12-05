@@ -3,6 +3,10 @@
 module Studio
   class Sequence
     # Base class for transition bridges between two live-animating scenes.
+    #
+    # Custom transitions can live under `sequences/<slug>/transitions/*.rb` and be
+    # referenced by class name (`transition MyTransition, duration: 1.5`). Subclasses
+    # must implement `#render` returning `{ picture: Asobi::Art, background: "#rrggbb" }`.
     class Transition
       attr_reader :options
 
@@ -10,13 +14,20 @@ module Studio
         @options = options.freeze
       end
 
+      # Renders one transition frame at progress `u` in `(0, 1)` with live scene phases
+      # `t_from` and `t_to`. Must return `{ picture: Asobi::Art, background: "#rrggbb" }`.
       def render(from_scene:, to_scene:, t_from:, t_to:, u:, stage:)
         raise NotImplementedError, "#{self.class} must implement #render"
       end
     end
 
     module Transitions
-      # Layer-by-layer intro/outro choreography using Scene#render_exit and Scene#render_enter.
+      # Layer-by-layer intro/outro choreography using `Scene#render_exit` and `Scene#render_enter`.
+      #
+      # Options:
+      # - `overlap:`  (0.35, clamped 0.0..0.95) — overlap around `u = 0.5` where both scenes are visible.
+      # - `ease:`     (:in_out_cubic) — curve applied to exit/enter local progress.
+      # - `bg_ease:`  (defaults to `ease:`) — curve applied to OKLab background interpolation.
       class Choreography < Transition
         def render(from_scene:, to_scene:, t_from:, t_to:, u:, stage:)
           _ = stage
@@ -24,6 +35,8 @@ module Studio
           ease_name = options.fetch(:ease, :in_out_cubic)
           bg_ease_name = options.fetch(:bg_ease, ease_name)
 
+          # Symmetric exit/enter windows centered on u = 0.5: exit finishes at 0.5 + overlap/2,
+          # enter begins at 0.5 - overlap/2.
           exit_end = 0.5 + overlap / 2.0
           enter_start = 0.5 - overlap / 2.0
 
@@ -33,6 +46,7 @@ module Studio
 
           bg = Ease.lerp_color(from_scene.background, to_scene.background, bg_u)
 
+          # Skip rendering off-window scenes near boundary thresholds for speed and clean SVG.
           pic_from = exit_u >= 0.999 ? Asobi.nothing : from_scene.render_exit(t_from, exit_u)
           pic_to = enter_u <= 0.001 ? Asobi.nothing : to_scene.render_enter(t_to, enter_u)
 
@@ -41,6 +55,13 @@ module Studio
       end
 
       # Spatial camera continuity: vertical/horizontal pan or focal zoom across live scenes.
+      #
+      # Options:
+      # - `mode:`      (:pan) — `:pan`, `:zoom_in`, or `:zoom_out`.
+      # - `direction:` (:up) — pan travel direction (`:up`, `:down`, `:left`, `:right`).
+      # - `zoom:`      (3.0) — max scale multiplier for `:zoom_in` / `:zoom_out`.
+      # - `focal:`     ([0.0, 0.0]) — zoom pivot `[x, y]` in stage coordinates.
+      # - `ease:`      (:in_out_cubic) — curve applied to camera travel `u`.
       class Camera < Transition
         DIRECTIONS = %i[up down left right].freeze
 
@@ -65,6 +86,8 @@ module Studio
           direction = options.fetch(:direction, :up).to_sym
           raise ArgumentError, "Unknown camera direction: #{direction.inspect}" unless DIRECTIONS.include?(direction)
 
+          # Pan direction refers to camera travel: `:up` shifts both scene layers down (`+h`)
+          # as the new scene enters from the top edge (`-h` -> `0`).
           w = stage.width
           h = stage.height
           dx, dy =
@@ -83,7 +106,8 @@ module Studio
           bg_from = from_scene.background
           bg_to = to_scene.background
 
-          # Scrolling backdrop plates + native linear gradient seam so sky color glides smoothly
+          # Scrolling backdrop plates (`+4px` overscan prevents sub-pixel edge cracks) plus a
+          # 160px native linear gradient seam so adjacent sky colors glide smoothly.
           pad = 4.0
           plate_from = Asobi.rect(w + pad, h + pad).colored(bg_from).move(right: from_x, down: from_y)
           plate_to = Asobi.rect(w + pad, h + pad).colored(bg_to).move(right: to_x, down: to_y)
@@ -126,10 +150,11 @@ module Studio
             s_to = Ease.lerp(max_zoom, 1.0, e)
           end
 
+          # Opacity handoff concentrated in `e in [0.25, 0.85]` so scale momentum is felt first.
           alpha_to = Ease.smoothstep(Ease.remap(e, 0.25, 0.85, 0.0, 1.0))
           alpha_from = 1.0 - alpha_to
 
-          # Keep zoom centered around focal point
+          # Shift focal point to origin before scaling, then relax pivot back toward `[0, 0]`.
           from_layer = pic_from.move(left: fx, up: fy).scale(s_from).move(right: fx * (1.0 - e), down: fy * (1.0 - e))
           from_layer = from_layer.opacity(alpha_from) if alpha_from < 0.995
 
@@ -144,7 +169,15 @@ module Studio
         end
       end
 
-      # Element-to-element particle swarm morph using Scene#elements_at(t).
+      # Element-to-element particle swarm morph using `Scene#elements_at(t)`.
+      # Falls back to `Crossfade` if either scene returns an empty element list.
+      #
+      # Options:
+      # - `ease:`      (:in_out_cubic) — curve for per-element progress and background blend.
+      # - `swirl:`     (0.35) — perpendicular arc deflection factor relative to travel distance.
+      # - `stagger:`   (0.30, clamped 0.0..0.7) — max departure delay across indexed elements.
+      # - `edge_fade:` (0.18) — fraction at `[0, edge_fade]` and `[1 - edge_fade, 1]` where full
+      #   scene layers softly dissolve so non-element details blend cleanly.
       class SwarmMorph < Transition
         def render(from_scene:, to_scene:, t_from:, t_to:, u:, stage:)
           ease_name = options.fetch(:ease, :in_out_cubic)
@@ -157,6 +190,7 @@ module Studio
           from_els = from_scene.elements_at(t_from)
           to_els = to_scene.elements_at(t_to)
 
+          # Graceful fallback when a scene has not opted into Tier 3 `elements_at`.
           if from_els.empty? || to_els.empty?
             return Crossfade.new(ease: ease_name).render(
               from_scene:, to_scene:, t_from:, t_to:, u:, stage:
@@ -168,19 +202,20 @@ module Studio
             src = from_els[i % from_els.size]
             dst = to_els[i % to_els.size]
 
-            # Excess duplicates gently shrink/fade in or out so counts balance naturally
+            # Excess duplicates gently shrink/fade in or out so mismatched counts balance naturally.
             src = src.with(opacity: 0.0, radius: [src.radius * 0.4, 1.0].max) if i >= from_els.size
             dst = dst.with(opacity: 0.0, radius: [dst.radius * 0.4, 1.0].max) if i >= to_els.size
 
             delay = count > 1 ? stagger * (Float(i) / (count - 1)) : 0.0
             span = [1.0 - stagger, 0.2].max
             local_u = Ease.apply(ease_name, Ease.clamp((u - delay) / span))
+            # Alternate swirl arc handedness between adjacent particles.
             dir = i.even? ? 1.0 : -1.0
 
             Element.interpolate(src, dst, local_u, swirl:, dir:).to_art
           end.sum(Asobi.nothing)
 
-          # Softly dissolve full scene layers at extreme edges so non-element details blend invisibly
+          # Softly dissolve full scene layers at extreme edges so non-element details blend invisibly.
           edge_fade = Float(options.fetch(:edge_fade, 0.18))
           from_alpha = 1.0 - Ease.smoothstep(Ease.remap(u, 0.0, edge_fade, 0.0, 1.0))
           to_alpha = Ease.smoothstep(Ease.remap(u, 1.0 - edge_fade, 1.0, 0.0, 1.0))
@@ -193,7 +228,7 @@ module Studio
         end
       end
 
-      # Smooth optical crossfade fallback.
+      # Smooth optical opacity crossfade (`ease:` defaults to `:in_out_cubic`).
       class Crossfade < Transition
         def render(from_scene:, to_scene:, t_from:, t_to:, u:, stage:)
           _ = stage
@@ -205,7 +240,7 @@ module Studio
         end
       end
 
-      # Instant hard cut fallback.
+      # Instant hard cut switching scenes at `u = 0.5`.
       class Cut < Transition
         def render(from_scene:, to_scene:, t_from:, t_to:, u:, stage:)
           _ = stage
@@ -217,6 +252,7 @@ module Studio
         end
       end
 
+      # Maps transition symbol names used in `Sequence#transition` to classes.
       REGISTRY = {
         choreography: Choreography,
         camera:       Camera,

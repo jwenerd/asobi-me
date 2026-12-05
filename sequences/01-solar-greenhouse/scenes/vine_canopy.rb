@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# Scene 2 (Periwinkle): Swaying botanical stems, leaves, and glowing tips.
+# Demonstrates anchored `world_path(..., smooth: true)` stems tapered at the root
+# plus Tier 3 `#elements_at` seed/leaf/bud targets paired with SunBlocks `:swarm_morph`.
 class VineCanopyScene < Studio::Sequence::Scene
   TAU = 2.0 * Math::PI
   Element = Studio::Sequence::Element

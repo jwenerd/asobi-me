@@ -6,8 +6,11 @@ require "open3"
 
 module Studio
   class Sequence
-    # Deterministic video exporter using persistent Headless Chrome (via chrome_rasterizer.mjs)
-    # and lossless per-segment SHA256 MKV caching stitched into H.264 MP4 via ffmpeg.
+    # Deterministic video exporter using persistent Headless Chrome (`chrome_rasterizer.mjs`)
+    # and lossless per-segment SHA256 MKV caching stitched into H.264 MP4 via `ffmpeg`.
+    #
+    # Requires Node.js (>= 22 for built-in WebSocket), Google Chrome/Chromium (or `CHROME_BIN`),
+    # and `ffmpeg` on `PATH`.
     module VideoRenderer
       RASTERIZER_SCRIPT = File.join(__dir__, "chrome_rasterizer.mjs")
 
@@ -16,6 +19,9 @@ module Studio
 
       module_function
 
+      # Rasterizes uncached segments to `.cache/<seg_id>_<digest>.mkv` (one loop per scene),
+      # builds `concat.txt` repeating each scene by `loops` (and the full timeline by `repeat`),
+      # and stitches an H.264 `yuv420p` MP4 (`+faststart`) via an atomic `.tmp.mp4` rename.
       def render(sequence, out_root: File.join(Studio::EXPORTS_DIR, "sequences"), out_path: nil,
                  force: false, repeat: 1)
         repeat_count = Integer(repeat)
@@ -60,6 +66,7 @@ module Studio
           )
         end
 
+        # Repeat single-loop scene MKVs `status.loops` times instead of re-rasterizing duplicate frames.
         concat_path = File.join(cache_dir, "concat.txt")
         lines = []
         repeat_count.times do
