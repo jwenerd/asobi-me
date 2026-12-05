@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+# Unit and integration suite for `Studio::Sequence` (Stage, Ease/OKLab, Scene enforcement,
+# Timeline integer-frame continuity, built-in transitions, and 01-solar-greenhouse preview).
+# Run directly with: `ruby test/sequence_test.rb` (minitest is not in Gemfile).
+
 require "minitest/autorun"
 require "tmpdir"
 require_relative "../lib/studio"
@@ -12,6 +16,7 @@ class SequenceTest < Minitest::Test
   Transitions = Studio::Sequence::Transitions
   Timeline = Studio::Sequence::Timeline
 
+  # Minimal fixture scenes verifying Tier 1 + Tier 3 `elements_at`, plus `show` guard.
   class AlphaScene < Scene
     def background = "#fdf6ec"
 
@@ -116,6 +121,7 @@ class SequenceTest < Minitest::Test
     assert_equal 270, compiled.total_frames
     assert_in_delta 9.0, compiled.total_duration, 1e-9
 
+    # Verify `u` excludes 0/1 endpoints and `t_from` / `t_to` advance by 1 frame across bridge boundaries.
     bridge = compiled.segments[1]
     assert_equal :bridge, bridge.kind
     first_spec = Timeline.frame_spec(bridge, 0)

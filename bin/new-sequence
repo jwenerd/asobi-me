@@ -1,6 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# Scaffolds a new multi-scene sequence under `sequences/<slug>/` from
+# `templates/sequence/{SPEC.md,sequence.rb,scene.rb}.erb` with two starter scenes.
+
 require "date"
 require "erb"
 require "fileutils"

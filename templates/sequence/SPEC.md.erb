@@ -1,16 +1,17 @@
 # <%= title %>
 
 - **Slug**: `<%= slug %>`
-- **Preset**: `<%= preset %>`
+- **Preset**: `<%= preset %>` (`reel`: 1080×1920, `widescreen`: 1920×1080, `square`: 1080×1080)
 - **FPS**: `30`
+- **Duration**: `11.0s` (`330` frames — update when scenes or transitions change)
 - **Created**: <%= date %>
 - **Status**: Draft
 
 ## Concept
-Describe the multi-scene narrative, visual world, and transition arc for this sequence.
+Describe the multi-scene narrative, visual world, palette, and transition arc for this sequence.
 
 ## Scenes & Transitions
-1. **Opening** (`4.0s`) — describe scene 1.
-2. → **Transition** (`1.5s`) — describe bridge 1 → 2.
-3. **Second** (`4.0s`) — describe scene 2.
-4. → **Closing Transition** (`1.5s`) — wrap back to Opening (when `loop: true`).
+1. **Opening** (`4.0s`, `<%= preset %>` / `#fdf6ec`) — describe scene 1.
+2. → **Choreography** (`1.5s`) — describe bridge 1 → 2.
+3. **Second** (`4.0s`, `#1d4ed8`) — describe scene 2.
+4. → **Choreography** (`1.5s`) — wrap back to Opening (when `loop: true`).

@@ -2,8 +2,10 @@
 
 module Studio
   class Sequence
-    # Compiles a Sequence into exact integer-frame SceneSegment and BridgeSegment entries.
+    # Compiles a `Sequence` into exact integer-frame `SceneSegment` and `BridgeSegment` entries.
     module Timeline
+      # Contiguous block for one scene. Renders `loop_frames` frames once and repeats
+      # them `loops` times during playback (`total_frames = loop_frames * loops`).
       SceneSegment = Data.define(
         :id, :index, :name, :scene, :duration, :loops,
         :loop_frames, :total_frames, :start_frame, :end_frame
@@ -13,6 +15,7 @@ module Studio
         def frame_count_for_render = loop_frames
       end
 
+      # Transition span connecting `from_scene` to `to_scene` over `total_frames` frames.
       BridgeSegment = Data.define(
         :id, :index, :name, :transition, :from_scene, :to_scene,
         :from_loop_frames, :to_loop_frames, :duration, :total_frames,
@@ -38,6 +41,11 @@ module Studio
 
       module_function
 
+      # Quantizes every entry duration to an exact positive frame count (`[(duration * fps).round, 1].max`),
+      # computes `[start_frame, end_frame)` offsets, and handles sequence closing behavior:
+      # - `loop: true`: a trailing transition wraps back to `scenes.first`; if omitted and >1 scenes
+      #   exist, appends a default `1.5s` `:choreography` closing bridge.
+      # - `loop: false`: any trailing transition after the final scene is skipped.
       def compile(sequence)
         fps = sequence.stage.fps
         entries = sequence.entries
@@ -59,6 +67,7 @@ module Studio
               index:        segments.size,
               name:         entry[:name],
               scene:        entry[:scene],
+              # Exact normalized duration derived from quantized integer frames.
               duration:     Float(loop_frames) / fps,
               loops:        entry[:loops],
               loop_frames:,
@@ -153,9 +162,23 @@ module Studio
         nil
       end
 
-      # Returns phase spec for frame index `idx` within `segment`:
-      # - SceneSegment: { t: [0, 1) }
-      # - BridgeSegment: { u: (0, 1), t_from: [0, 1), t_to: [0, 1) } with live post-roll & pre-roll
+      # Returns the normalized phase spec for local frame index `idx` (`0...frame_count_for_render`)
+      # inside `segment`:
+      #
+      # - `SceneSegment`: `{ t: [0, 1) }` where `t = (idx % n) / n` (stops 1 step before `1.0`
+      #   so frame `n - 1` steps cleanly into frame `0` on loop repeat).
+      # - `BridgeSegment` (`b` frames, `idx = 0..b-1`): `{ u: (0, 1), t_from: [0, 1), t_to: [0, 1) }`:
+      #   - `u = (idx + 1) / (b + 1)` stays strictly inside `(0, 1)` so bridge endpoints never
+      #     duplicate the outgoing final frame (`u = 0`) or incoming first frame (`u = 1`).
+      #   - `t_from = ((idx + 1) % na) / na` continues the outgoing scene via live post-roll,
+      #     advancing from `1 / na` at the outgoing scene's exact loop rate without repeating `t = 0.0`.
+      #   - `t_to = (-(b - idx) % nb) / nb` leads the incoming scene via live pre-roll so the
+      #     last bridge frame (`idx = b - 1`) lands on `(nb - 1) / nb` — exactly one frame before
+      #     the incoming scene's first frame (`t = 0.0`).
+      #
+      # Example (`b = 30`, `na = 60`, `nb = 90`):
+      #   idx = 0  -> u = 1/31,  t_from = 1/60,  t_to = 60/90
+      #   idx = 29 -> u = 30/31, t_from = 30/60, t_to = 89/90 (followed by scene frame 0 at t = 0)
       def frame_spec(segment, idx)
         if segment.kind == :scene
           n = segment.loop_frames
