@@ -1,0 +1,16 @@
+# frozen_string_literal: true
+
+class <%= class_name %> < Studio::Sequence::Scene
+  def background = "<%= bg_color %>"
+
+  def render(t)
+    angle = 360.0 * t
+    pulse = 1.0 + 0.12 * Math.sin(2.0 * Math::PI * t)
+
+    ring(radius: 56 * pulse, thickness: 10)
+      .colored("<%= accent_color %>") +
+      square(34)
+        .colored("#ffffff")
+        .rotate(angle)
+  end
+end

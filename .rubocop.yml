@@ -69,20 +69,43 @@ Lint/NumberConversion:
 Style/OneClassPerFile:
   Exclude:
     - "sketches/**/*"
+    - "sequences/**/*"
 
 Style/RedundantConstantBase:
   Exclude:
     - "sketches/**/*"
+    - "sequences/**/*"
 
 Naming/MethodParameterName:
+  AllowedNames:
+    - at
+    - by
+    - id
+    - io
+    - on
+    - to
+    - up
+    - t
+    - u
+    - x
+    - y
+    - a
+    - b
+    - e
+    - r
+    - g
+    - w
+    - h
   Exclude:
     - "sketches/**/*"
+    - "sequences/**/*"
 
 # `Array#sum` initializes with `0`, which breaks `Asobi::Picture#+` composition
 # (`shapes.reduce(:+)` is required when summing asobi pictures/motions).
 Performance/Sum:
   Exclude:
     - "sketches/**/*"
+    - "sequences/**/*"
 
 # Custom studio cops for `asobi` sketch conventions & runtime gotchas
 Studio/TopLevelRandomInSketch:
