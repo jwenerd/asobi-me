@@ -1,0 +1,198 @@
+# frozen_string_literal: true
+
+# Unit tests for `Studio.compose`, `Studio::Ease`, `Studio::Color`,
+# `Studio::Geometry`, `Studio::Layout`, stage/scene layout shortcuts,
+# and sequence cache source discovery.
+# Run with: `bundle exec rake test` (or `ruby test/primitives_test.rb`).
+
+require "minitest/autorun"
+require_relative "../lib/studio"
+
+class PrimitivesTest < Minitest::Test
+  class LayoutTestScene < Studio::Sequence::Scene
+    def background = "#000000"
+    def render(_t) = Asobi.nothing
+  end
+
+  def test_compose_handles_empty_pictures_and_motions
+    assert_equal Asobi.nothing.to_svg, Studio.compose.to_svg
+    assert_equal Asobi.nothing.to_svg, Studio.compose([], nil).to_svg
+
+    dot = Asobi.circle(5).colored("#ffffff")
+    assert_equal dot, Studio.compose(dot)
+    assert_equal dot, Studio.compose([nil, dot])
+
+    many = Studio.compose(dot, [Asobi.square(4), nil])
+    assert_instance_of Asobi::Many, many
+    assert_includes many.to_svg, "<circle"
+    assert_includes many.to_svg, "<rect"
+
+    m1 = Asobi.circle(5).spin(every: 2)
+    m2 = Asobi.square(6).pulse(every: 2)
+    combined_motion = Studio.compose(m1, m2)
+    assert_instance_of Asobi::Motion, combined_motion
+    assert_kind_of Asobi::Art, combined_motion.at(0.5)
+  end
+
+  def test_ease_curves_envelopes_and_sequence_alias
+    assert_same Studio::Ease, Studio::Sequence::Ease
+    assert_in_delta 2.0 * Math::PI, Studio::Ease::TAU, 1e-12
+
+    Studio::Ease::CURVES.each do |curve|
+      assert_in_delta 0.0, Studio::Ease.apply(curve, 0.0), 1e-9
+      assert_in_delta 1.0, Studio::Ease.apply(curve, 1.0), 1e-9
+    end
+    assert_raises(ArgumentError) { Studio::Ease.apply(:nope, 0.5) }
+
+    assert_equal 0.0, Studio::Ease.clamp(-1.0)
+    assert_equal 5.0, Studio::Ease.clamp(9.0, 1.0, 5.0)
+    assert_in_delta 15.0, Studio::Ease.lerp(10, 20, 0.5), 1e-9
+    assert_in_delta 5.0, Studio::Ease.remap(5, 5, 5, 5, 10), 1e-9
+    assert_in_delta 7.5, Studio::Ease.remap(1.5, 1.0, 2.0, 5.0, 10.0), 1e-9
+
+    assert_in_delta(-0.1, Studio::Ease.wrapped_delta(0.95, 0.05), 1e-9)
+    assert_in_delta 1.0, Studio::Ease.periodic_pulse(0.0, 0.0, 0.1, 0.1), 1e-9
+    assert_operator Studio::Ease.periodic_pulse(0.96, 0.02, 0.1, 0.1), :>, 0.0
+
+    assert_equal 0.0, Studio::Ease.attack_decay(0.0)
+    assert_equal 0.0, Studio::Ease.attack_decay(1.0)
+    assert_in_delta 1.0, Studio::Ease.attack_decay(0.20, peak_at: 0.20), 1e-9
+    assert_operator Studio::Ease.attack_decay(0.50, peak_at: 0.20), :>, 0.0
+    assert_raises(ArgumentError) { Studio::Ease.attack_decay(0.5, peak_at: 0.0) }
+    assert_raises(ArgumentError) { Studio::Ease.attack_decay(0.5, peak_at: 1.0) }
+
+    assert_equal "#ff0000", Studio::Sequence::Ease.lerp_color("#ff0000", "#0000ff", 0.0)
+  end
+
+  def test_color_parsing_blending_sampling_and_ramps
+    assert_equal [255, 0, 170], Studio::Color.hex_to_rgb("#f0a")
+    assert_equal [17, 34, 51], Studio::Color.hex_to_rgb("#112233")
+    assert_raises(ArgumentError) { Studio::Color.hex_to_rgb("xyz") }
+    assert_equal "#00ff80", Studio::Color.rgb_to_hex(-5, 300, 128)
+
+    assert_equal "#ff4d6d", Studio::Color.lerp("#ff4d6d", "#00f5d4", 0.0)
+    assert_equal "#00f5d4", Studio::Color.lerp("#ff4d6d", "#00f5d4", 1.0)
+    assert_match(/\A#[0-9a-f]{6}\z/, Studio::Color.lerp("#ff4d6d", "#00f5d4", 0.5, space: :oklab))
+    assert_equal "#808080", Studio::Color.lerp("#000000", "#ffffff", 0.5, space: :rgb)
+    assert_raises(ArgumentError) { Studio::Color.lerp("#000000", "#ffffff", 0.5, space: :cmyk) }
+
+    stops = %w[#ff0000 #00ff00 #0000ff]
+    assert_equal "#ff0000", Studio::Color.sample(stops, -0.2)
+    assert_equal "#00ff00", Studio::Color.sample(stops, 0.5)
+    assert_equal "#0000ff", Studio::Color.sample(stops, 1.4)
+    assert_equal "#123456", Studio::Color.sample(["#123456"], 0.5)
+    assert_raises(ArgumentError) { Studio::Color.sample([], 0.5) }
+
+    ramp = Studio::Color.ramp("#00f5d4")
+    assert_equal %i[base shade deep rim highlight], ramp.keys
+    assert ramp.frozen?
+    ramp.each_value { |hex| assert_match(/\A#[0-9a-f]{6}\z/, hex) }
+    assert_match(/\A#[0-9a-f]{6}\z/, Studio::Color.tint("#112233", 0.3))
+    assert_match(/\A#[0-9a-f]{6}\z/, Studio::Color.shade("#112233", 0.3))
+  end
+
+  def test_geometry_shapes_paths_beziers_and_ribbons
+    anchored = Studio::Geometry.world_path([[10, 20], [30, 60]])
+    box = anchored.box(Asobi::IDENTITY)
+    assert_in_delta 10.0, box.x0, 1.0
+    assert_in_delta 30.0, box.x1, 1.0
+    assert_in_delta 20.0, box.y0, 1.0
+    assert_in_delta 60.0, box.y1, 1.0
+
+    [
+      Studio::Geometry.pill(24, 10),
+      Studio::Geometry.pill(10, 24),
+      Studio::Geometry.pill(10, 10),
+      Studio::Geometry.arch(20, 36),
+      Studio::Geometry.arch(20, 10),
+      Studio::Geometry.diamond(12),
+      Studio::Geometry.star_spike(18, 2)
+    ].each do |shape|
+      assert_kind_of Asobi::Art, shape
+      assert_includes shape.to_svg, "<svg"
+    end
+
+    quad = Studio::Geometry.quad_bezier([0, 0], [10, 20], [20, 0], steps: 10)
+    assert_equal 11, quad.size
+    assert_equal [0.0, 0.0], quad.first
+    assert_equal [20.0, 0.0], quad.last
+
+    chained = Studio::Geometry.sample_beziers(
+      [0, 0],
+      [
+        [[5, 10], [15, 10], [20, 0]],
+        [[25, -10], [35, -10], [40, 0]]
+      ],
+      steps: 8
+    )
+    assert_equal 17, chained.size
+    assert_equal [40, 0], chained.last
+
+    mid = Studio::Geometry.sample_polyline([[0, 0], [10, 0], [10, 10]], 0.5)
+    assert_equal [10.0, 0.0], mid
+    assert_equal [0.0, 0.0], Studio::Geometry.sample_polyline([[0, 0], [10, 0]], -1.0)
+
+    ribbon = Studio::Geometry.tapered_ribbon([[0, 0], [0, 0], [0, -10], [0, -20]], start_hw: 3.0, end_hw: 1.0)
+    assert_equal 8, ribbon.size
+    assert_raises(ArgumentError) { Studio::Geometry.tapered_ribbon([[0, 0]], start_hw: 2.0, end_hw: 1.0) }
+  end
+
+  def test_layout_and_stage_scene_shortcuts
+    assert_equal [], Studio::Layout.positions(0, 100)
+    assert_equal [0.0], Studio::Layout.positions(1, 100)
+    assert_equal [-50.0, 0.0, 50.0], Studio::Layout.positions(3, 100)
+
+    pts = Studio::Layout.grid(cols: 3, rows: 2, width: 100, height: 60, margin_x: 10, margin_y: 10)
+    assert pts.frozen?
+    assert_equal 6, pts.size
+    assert_equal(-40.0, pts.first.x)
+    assert_equal(-20.0, pts.first.y)
+    assert_equal(40.0, pts.last.x)
+    assert_equal(20.0, pts.last.y)
+    assert_in_delta 1.0, pts.last.col_norm, 1e-9
+    assert_in_delta 1.0, pts.last.row_norm, 1e-9
+
+    rng1 = ::Random.new(42)
+    rng2 = ::Random.new(42)
+    s1 = Studio::Layout.stratified_grid(cols: 4, rows: 3, width: 200, height: 120, rng: rng1, fill: 0.8)
+    s2 = Studio::Layout.stratified_grid(cols: 4, rows: 3, width: 200, height: 120, rng: rng2, fill: 0.8)
+    assert_equal s1, s2
+    assert(s1.all? { |pt| pt.x.between?(-100.0, 100.0) && pt.y.between?(-60.0, 60.0) })
+
+    sampled = Studio::Layout.min_distance_sample(pts, count: 4, min_dist: 39.0, rng: ::Random.new(7))
+    assert_operator sampled.size, :<=, 4
+    sampled.combination(2) do |a, b|
+      assert_operator Math.hypot(a.x - b.x, a.y - b.y), :>=, 39.0
+    end
+
+    stage = Studio::Stage.new(preset: :square, seed: 11)
+    stage_grid = stage.grid(cols: 3, rows: 3, margin_x: 30, margin_y: 30)
+    assert_equal(-150.0, stage_grid.first.x)
+    assert_equal stage.stratified_grid(cols: 3, rows: 3, key: :stars),
+                 stage.stratified_grid(cols: 3, rows: 3, key: :stars)
+
+    seq_stage = Studio::Sequence::Stage.new(preset: :square, seed: 11)
+    scene = LayoutTestScene.new(seq_stage)
+    assert_equal 9, scene.grid(cols: 3, rows: 3).size
+    assert_equal scene.stratified_grid(cols: 3, rows: 3, key: :pollen),
+                 scene.stratified_grid(cols: 3, rows: 3, key: :pollen)
+  end
+
+  def test_sequence_frame_renderer_hashes_all_shared_studio_primitives
+    seq = Studio::Sequence.new(slug: "cache-test", preset: :square)
+    files = Studio::Sequence::FrameRenderer.source_files_for(seq)
+    rel_paths = files.map { |path| path.sub("#{Studio::ROOT}/", "") }
+
+    %w[
+      lib/studio.rb
+      lib/studio/color.rb
+      lib/studio/ease.rb
+      lib/studio/geometry.rb
+      lib/studio/layout.rb
+      lib/studio/palettes.rb
+      lib/studio/stage.rb
+    ].each do |expected|
+      assert_includes rel_paths, expected
+    end
+  end
+end

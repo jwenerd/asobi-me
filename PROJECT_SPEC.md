@@ -50,12 +50,16 @@ asobi-me/
 │   ├── rubocop/               # Custom Studio/* cops for asobi conventions
 │   └── studio/
 │       ├── palettes.rb        # Reusable color palettes
+│       ├── color.rb           # Studio::Color (hex/RGB, OKLab lerp, palette sampling, ramps)
+│       ├── ease.rb            # Studio::Ease (easing curves, periodic_pulse, attack_decay)
+│       ├── geometry.rb        # Studio::Geometry (world_path, pill, arch, diamond, Beziers, ribbons)
+│       ├── layout.rb          # Studio::Layout (positions, grid, stratified_grid, min_distance_sample)
 │       ├── stage.rb           # Shared immutable Studio::Stage base class & format presets
 │       ├── sketch.rb          # Studio::Sketch::Stage & Studio.sketch DSL wrapper
 │       ├── exporter.rb        # Headless Asobi::Sketch evaluator & SHA256-cached exporter
 │       ├── site_builder.rb    # Static gallery + viewer page generator
 │       ├── sequence.rb        # Studio::Sequence DSL & loader
-│       └── sequence/          # Stage, Scene, Element, Ease, Timeline, Transitions, Renderers, CDP script
+│       └── sequence/          # Stage, Scene, Element, Ease alias, Timeline, Transitions, Renderers, CDP script
 ├── templates/
 │   ├── SPEC.md.erb            # Per-project creative spec template
 │   ├── sketch.rb.erb          # Starter templates (generative/object/interactive)
@@ -90,7 +94,7 @@ asobi-me/
 
 1. **Spec (`sketch-grill` or manual)** — Either invoke the `sketch-grill` skill to be interviewed one question at a time and produce a build-ready `sketches/<NN>-<slug>/SPEC.md`, or scaffold manually via `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic]` (`bundle exec rake "new[<slug>,<type>,<preset>]"`). Fill out `sketches/<slug>/SPEC.md` with the concept, mood/palette, motion/reactivity rules, build plan, and target outputs.
 2. **Build & Live Code (`sketch-build` + `bin/live`)** — Hand off `SPEC.md` to the `sketch-build` skill (which writes/iterates `sketch.rb`, passes `bin/rubocop` and `bin/export`, runs browser visual QA, and syncs `SPEC.md`), or run `bin/live <slug>` to save edits to `sketches/<slug>/sketch.rb` with instant browser reload without resetting motion phase or restarting audio.
-3. **Extract Reusable Objects** — When a visual primitive or domain model proves reusable across sketches, move it into `lib/studio/<module>.rb` using `include Asobi::Art` and `def to_art`.
+3. **Extract Reusable Primitives (Rule of Two)** — Reuse existing helpers in `lib/studio/` (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Palettes`, and `Stage` shortcuts) before adding local helpers. When a general math, color, curve, or layout primitive appears in a second sketch/sequence (with no sketch-specific constants or subject-specific artwork), propose promoting it into `lib/studio/` at hand-back for user approval.
 4. **Export (Cached)** — Run `bin/export <slug>` (or `bin/export` for all sketches) to produce:
    - `.svg` for static art (and keyframe `.svg` snapshots of motions via `--at <seconds>`),
    - standalone `.html` for looping/interactive/audio-carrying motions.
@@ -199,7 +203,7 @@ Custom transitions subclass `Studio::Sequence::Transition` in `sequences/<slug>/
 
 ### Caching & Known Caveats
 
-- **Per-segment SHA256 caching**: `PreviewBuilder` caches `.cache/<seg_id>_<digest>.json` and `VideoRenderer` caches `.cache/<seg_id>_<digest>.mkv` using `FrameRenderer.segment_digest` (which hashes `Gemfile.lock`, `lib/studio/stage.rb`, `lib/studio/sequence/**`, and `sequences/<slug>/**`). Changes to `lib/studio/palettes.rb`, `chrome_rasterizer.mjs`, or `templates/sequence/preview.html.erb` are not in the digest, so pass `--force` after editing them.
+- **Per-segment SHA256 caching**: `PreviewBuilder` caches `.cache/<seg_id>_<digest>.json` and `VideoRenderer` caches `.cache/<seg_id>_<digest>.mkv` using `FrameRenderer.segment_digest` (which hashes `Gemfile.lock`, `lib/studio.rb`, `lib/studio/**/*.rb`, and `sequences/<slug>/**`). Changes to `chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` are not in the digest, so pass `--force` after editing them.
 - **Known issue — `bin/export --prune` / `rake site`**: `Studio::Exporter.prune!` currently removes any subdirectory in `exports/` not matching a sketch slug, which deletes `exports/sequences/`.
 
 ---

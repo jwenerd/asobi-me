@@ -50,59 +50,7 @@ HERO_STAR_Y      = -96.0
 HERO_STAR_CENTER = 0.54    # Peak flare moment in [0, 1) (~5.2s into the 9.6s loop)
 HERO_STAR_RISE   = 0.048   # Dramatic shimmer surge (~0.46s)
 HERO_STAR_FALL   = 0.105   # Lingering shimmering decay (~1.01s)
-TAU              = 2.0 * Math::PI
-
-# --- Helpers ---------------------------------------------------------------
-def hex_to_rgb(hex)
-  hex.delete("#").scan(/../).map { |c| c.to_i(16) }
-end
-
-def rgb_to_hex(r, g, b)
-  format("#%02x%02x%02x", r.round.clamp(0, 255), g.round.clamp(0, 255), b.round.clamp(0, 255))
-end
-
-def lerp_rgb(rgb_a, rgb_b, mix)
-  m = mix.clamp(0.0, 1.0)
-  rgb_to_hex(
-    rgb_a[0] + (rgb_b[0] - rgb_a[0]) * m,
-    rgb_a[1] + (rgb_b[1] - rgb_a[1]) * m,
-    rgb_a[2] + (rgb_b[2] - rgb_a[2]) * m
-  )
-end
-
-def smoothstep(x)
-  c = x.clamp(0.0, 1.0)
-  c * c * (3.0 - 2.0 * c)
-end
-
-# Signed shortest wrapped offset from +center+ to +t+ on the unit loop [0, 1).
-def wrapped_delta(t, center)
-  d = (t - center) % 1.0
-  d -= 1.0 if d > 0.5
-  d
-end
-
-# Asymmetric raised-cosine pulse on [0, 1) so sporadic fades/twinkles feel organic
-# yet wrap across t = 0 / 1 with zero discontinuity.
-def periodic_pulse(t, center, rise, fall)
-  d = wrapped_delta(t, center)
-  u = if d < 0.0
-        1.0 + d / rise
-      else
-        1.0 - d / fall
-      end
-  return 0.0 if u <= 0.0
-
-  0.5 - 0.5 * Math.cos(Math::PI * u)
-end
-
-PALETTE_RGB = ROAD_PALETTE.map do |entry|
-  {
-    base_hex:  entry[:base],
-    base_rgb:  hex_to_rgb(entry[:base]).freeze,
-    light_rgb: hex_to_rgb(entry[:light]).freeze
-  }.freeze
-end.freeze
+TAU              = Studio::Ease::TAU
 
 # --- Precomputed Deterministic Roadway Fade Profiles -----------------------
 # Each logical plank in the 36-plank repeating loop carries 2-4 irregular,
@@ -155,72 +103,70 @@ end.freeze
 # Stratified jittered points give a balanced "period-point" lofi night sky across
 # the entire 4:3 frame, including stars visible in the gaps between road planks.
 star_rng = ::Random.new(SEED + 101)
-cell_w = PAPER[0].to_f / STAR_COLS
-cell_h = PAPER[1].to_f / STAR_ROWS
+star_points = Studio::Layout.stratified_grid(
+  cols: STAR_COLS, rows: STAR_ROWS, width: PAPER[0], height: PAPER[1],
+  rng: star_rng, jitter: 0.72, fill: STAR_FILL_PROB
+)
 
 static_star_shapes = []
 twinkle_stars = []
 
-STAR_ROWS.times do |row|
-  STAR_COLS.times do |col|
-    next if star_rng.rand > STAR_FILL_PROB
+star_points.each do |pt|
+  x = pt.x
+  y = pt.y
 
-    x = -HALF_W + (col + 0.14 + star_rng.rand * 0.72) * cell_w
-    y = -HALF_H + (row + 0.14 + star_rng.rand * 0.72) * cell_h
+  # Leave breathing room around the top-left hero star
+  next if Math.hypot(x - HERO_STAR_X, y - HERO_STAR_Y) < 18.0
 
-    # Leave breathing room around the top-left hero star
-    next if Math.hypot(x - HERO_STAR_X, y - HERO_STAR_Y) < 18.0
+  # Keep stars crisp and period-sized (most ultra-tiny, a few slightly brighter)
+  size_roll = star_rng.rand
+  radius = if size_roll < 0.68
+             0.48 + star_rng.rand * 0.28
+           elsif size_roll < 0.92
+             0.78 + star_rng.rand * 0.24
+           else
+             1.05 + star_rng.rand * 0.20
+           end
 
-    # Keep stars crisp and period-sized (most ultra-tiny, a few slightly brighter)
-    size_roll = star_rng.rand
-    radius = if size_roll < 0.68
-               0.48 + star_rng.rand * 0.28
-             elsif size_roll < 0.92
-               0.78 + star_rng.rand * 0.24
-             else
-               1.05 + star_rng.rand * 0.20
-             end
+  color = STAR_COLORS[star_rng.rand(STAR_COLORS.length)]
+  base_opacity = 0.28 + star_rng.rand * 0.44
 
-    color = STAR_COLORS[star_rng.rand(STAR_COLORS.length)]
-    base_opacity = 0.28 + star_rng.rand * 0.44
-
-    if star_rng.rand < TWINKLE_PROB
-      count = star_rng.rand < 0.55 ? 2 : 3
-      twinkles = Array.new(count) do
-        {
-          center: star_rng.rand,
-          rise:   0.020 + star_rng.rand * 0.032,
-          fall:   0.030 + star_rng.rand * 0.048,
-          boost:  0.50  + star_rng.rand * 0.50
-        }.freeze
-      end
-
-      twinkle_stars << {
-        x:,
-        y:,
-        r:            radius,
-        color:,
-        base_opacity:,
-        cross:        radius >= 0.82 && star_rng.rand < 0.65,
-        twinkles:     twinkles.freeze
+  if star_rng.rand < TWINKLE_PROB
+    count = star_rng.rand < 0.55 ? 2 : 3
+    twinkles = Array.new(count) do
+      {
+        center: star_rng.rand,
+        rise:   0.020 + star_rng.rand * 0.032,
+        fall:   0.030 + star_rng.rand * 0.048,
+        boost:  0.50  + star_rng.rand * 0.50
       }.freeze
-    else
-      static_star_shapes << circle(radius).colored(color).opacity(base_opacity).move(right: x, down: y)
     end
+
+    twinkle_stars << {
+      x:,
+      y:,
+      r:            radius,
+      color:,
+      base_opacity:,
+      cross:        radius >= 0.82 && star_rng.rand < 0.65,
+      twinkles:     twinkles.freeze
+    }.freeze
+  else
+    static_star_shapes << circle(radius).colored(color).opacity(base_opacity).move(right: x, down: y)
   end
 end
 
-STATIC_STARS  = static_star_shapes.empty? ? nothing : static_star_shapes.reduce(:+)
+STATIC_STARS  = Studio.compose(static_star_shapes)
 TWINKLE_STARS = twinkle_stars.freeze
 
 # --- Frame Builders --------------------------------------------------------
 def build_twinkling_stars(t)
   return nothing if TWINKLE_STARS.empty?
 
-  TWINKLE_STARS.map do |s|
+  Studio.compose(TWINKLE_STARS.map do |s|
     glow = 0.0
     s[:twinkles].each do |tw|
-      v = periodic_pulse(t, tw[:center], tw[:rise], tw[:fall]) * tw[:boost]
+      v = Studio::Ease.periodic_pulse(t, tw[:center], tw[:rise], tw[:fall]) * tw[:boost]
       glow = v if v > glow
     end
 
@@ -229,25 +175,20 @@ def build_twinkling_stars(t)
     dot = circle(r).colored(s[:color]).opacity(op)
 
     if s[:cross] && glow > 0.22
-      flare = smoothstep((glow - 0.22) / 0.78)
+      flare = Studio::Ease.smoothstep((glow - 0.22) / 0.78)
       arm   = s[:r] * (3.6 + 2.4 * flare)
       glint = (rect(arm, 0.38) + rect(0.38, arm)).colored(s[:color]).opacity(0.68 * flare)
       (dot + glint).move(right: s[:x], down: s[:y])
     else
       dot.move(right: s[:x], down: s[:y])
     end
-  end.reduce(:+)
-end
-
-# Tapered 4-point diffraction needle spike centered at [0, 0]
-def star_spike(length, thickness)
-  path([-length, 0.0], [0.0, -thickness], [length, 0.0], [0.0, thickness], closed: true)
+  end)
 end
 
 # Single top-left hero star: rests as a quiet pinpoint, then once per loop
 # flickers/shimmers and erupts into a very big luminous starburst glow.
 def build_hero_star(t)
-  env = periodic_pulse(t, HERO_STAR_CENTER, HERO_STAR_RISE, HERO_STAR_FALL)
+  env = Studio::Ease.periodic_pulse(t, HERO_STAR_CENTER, HERO_STAR_RISE, HERO_STAR_FALL)
   base_r = 1.15
   base_dot = circle(base_r).colored("#f7f3ff").opacity(0.60)
   return base_dot.move(right: HERO_STAR_X, down: HERO_STAR_Y) if env <= 0.005
@@ -273,17 +214,20 @@ def build_hero_star(t)
   # Long tapered horizontal & vertical starburst diffraction rays
   arm   = 7.0 + 38.0 * big
   thick = 0.65 + 1.55 * big
-  main_cross = (star_spike(arm, thick) + star_spike(arm, thick).rotate(90))
+  main_cross = (Studio::Geometry.star_spike(arm, thick) + Studio::Geometry.star_spike(arm, thick).rotate(90))
                  .colored("#ffffff")
                  .opacity(0.92 * big)
                  .glowing(3.8 * big)
 
   # Secondary diagonal shimmer rays near the peak
   diag_cross = if big > 0.25
-                 d_amp   = smoothstep((big - 0.25) / 0.75)
+                 d_amp   = Studio::Ease.smoothstep((big - 0.25) / 0.75)
                  d_arm   = 4.0 + 18.0 * d_amp
                  d_thick = 0.45 + 0.85 * d_amp
-                 (star_spike(d_arm, d_thick).rotate(45) + star_spike(d_arm, d_thick).rotate(135))
+                 (
+                   Studio::Geometry.star_spike(d_arm, d_thick).rotate(45) +
+                   Studio::Geometry.star_spike(d_arm, d_thick).rotate(135)
+                 )
                    .colored("#e9dcff")
                    .opacity(0.72 * d_amp)
                    .glowing(2.5 * d_amp)
@@ -303,7 +247,7 @@ end
 def plank_fade_mix(profile, t)
   mix = 0.0
   profile[:pulses].each do |p|
-    v = periodic_pulse(t, p[:center], p[:rise], p[:fall]) * p[:peak]
+    v = Studio::Ease.periodic_pulse(t, p[:center], p[:rise], p[:fall]) * p[:peak]
     mix = v if v > mix
   end
   mix
@@ -342,14 +286,14 @@ def build_roadway(t)
     hw_back  = PERSP_W / z_back
 
     # Smooth atmospheric emergence from the deep starry horizon
-    horizon_alpha = smoothstep((Z_FAR - z) / FAR_FADE_SPAN)**1.7
+    horizon_alpha = Studio::Ease.smoothstep((Z_FAR - z) / FAR_FADE_SPAN)**1.7
     next if horizon_alpha <= 0.01
 
-    palette = PALETTE_RGB[profile[:color_idx]]
+    palette = ROAD_PALETTE[profile[:color_idx]]
     raw_mix = plank_fade_mix(profile, t)
     # Punchier response curve so sporadic flares feel bold and unmistakable
     mix = raw_mix <= 0.005 ? 0.0 : (raw_mix**0.78)
-    color_hex = mix <= 0.005 ? palette[:base_hex] : lerp_rgb(palette[:base_rgb], palette[:light_rgb], mix)
+    color_hex = mix <= 0.005 ? palette[:base] : Studio::Color.lerp(palette[:base], palette[:light], mix)
 
     # Perspective trapezoid plank aligned to the diagonal vanishing edges
     plank = path(
@@ -363,7 +307,7 @@ def build_roadway(t)
     # Silky luminous glow scaled by perspective on foreground/mid-road popping planks
     # (thin distant planks stay un-filtered so sub-pixel bars stay razor-crisp in all renderers)
     if mix > 0.16 && half_h >= 0.55 && horizon_alpha > 0.22
-      flare = smoothstep((mix - 0.16) / 0.84)
+      flare = Studio::Ease.smoothstep((mix - 0.16) / 0.84)
       depth_scale = (5.0 / z).clamp(0.42, 1.65)
       glow_radius = (2.0 + 7.2 * flare) * depth_scale
       plank = plank.glowing(glow_radius)
@@ -375,7 +319,7 @@ def build_roadway(t)
 
   # Painter's order: draw farthest planks first, nearest planks on top
   visible.sort_by! { |z, _| -z }
-  visible.empty? ? nothing : visible.map(&:last).reduce(:+)
+  Studio.compose(visible.map(&:last))
 end
 
 lofi_space_roadway = nothing.animate(every: LOOP_SECONDS) do |_picture, t|

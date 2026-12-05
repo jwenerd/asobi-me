@@ -30,83 +30,12 @@ STEM_BASE_X  = 16.0      # Natural rightward stem stance balancing the 3/4 leaf 
 STEM_BASE_Y  = 254.0     # Anchored below bottom edge (y = +240) so sway never reveals a gap
 JUNCTION_X   = 12.0      # Where the petiole meets the basal sinus of the leaf
 JUNCTION_Y   = 56.0      # Leaf sits comfortably in the 9:16 safe zone
-TAU          = 2.0 * Math::PI
+TAU          = Studio::Ease::TAU
 
 # --- Helpers ---------------------------------------------------------------
-# Preserves world coordinates because Asobi#path centers its bounding box at [0, 0].
-def world_path(points, closed: false, smooth: false)
-  pts = points.map { |x, y| [Float(x), Float(y)] }
-  cx = pts.map(&:first).minmax.sum / 2.0
-  cy = pts.map(&:last).minmax.sum / 2.0
-  path(pts, closed:, smooth:).move(right: cx, down: cy)
-end
-
-def cubic_bezier(p0, p1, p2, p3, steps)
-  (1..steps).map do |i|
-    s = i.to_f / steps
-    u = 1.0 - s
-    u2 = u * u
-    s2 = s * s
-    [
-      u2 * u * p0[0] + 3.0 * u2 * s * p1[0] + 3.0 * u * s2 * p2[0] + s2 * s * p3[0],
-      u2 * u * p0[1] + 3.0 * u2 * s * p1[1] + 3.0 * u * s2 * p2[1] + s2 * s * p3[1]
-    ]
-  end
-end
-
-def quad_bezier(p0, p1, p2, steps)
-  (0..steps).map do |i|
-    s = i.to_f / steps
-    u = 1.0 - s
-    [
-      u * u * p0[0] + 2.0 * u * s * p1[0] + s * s * p2[0],
-      u * u * p0[1] + 2.0 * u * s * p1[1] + s * s * p2[1]
-    ]
-  end
-end
-
-# Samples a sequence of [c1, c2, end_pt] cubic segments from +start_pt+ into dense polyline points.
-def sample_beziers(start_pt, segments, steps: 18)
-  pts = [start_pt]
-  cur = start_pt
-  segments.each do |c1, c2, target|
-    pts.concat(cubic_bezier(cur, c1, c2, target, steps))
-    cur = target
-  end
-  pts
-end
-
-# Builds a tapered polygon along +spine+, with optional root taper at s = 0.
-def tapered_ribbon(spine, start_hw:, end_hw:, root_hw: nil)
-  last_idx = spine.length - 1
-  left_edge = []
-  right_edge = []
-
-  spine.each_with_index do |(px, py), idx|
-    s = idx.to_f / last_idx
-    half_w = if root_hw && s < 0.08
-               t = s / 0.08
-               root_hw + (start_hw - root_hw) * t
-             else
-               start_hw + (end_hw - start_hw) * s
-             end
-    prev = spine[[idx - 1, 0].max]
-    nxt  = spine[[idx + 1, last_idx].min]
-    dx = nxt[0] - prev[0]
-    dy = nxt[1] - prev[1]
-    len = Math.hypot(dx, dy)
-    nx = -dy / len
-    ny = dx / len
-    left_edge << [px + nx * half_w, py + ny * half_w]
-    right_edge << [px - nx * half_w, py - ny * half_w]
-  end
-
-  left_edge + right_edge.reverse
-end
-
 # Builds raw 2D points for a smooth curved fenestration slit with a rounded inner U-cap.
 def fenestration_slit_pts(inner_pt, ctrl_pt, outer_pt, inner_r: 3.0, outer_hw: 5.2, steps: 16)
-  spine = quad_bezier(inner_pt, ctrl_pt, outer_pt, steps)
+  spine = Studio::Geometry.quad_bezier(inner_pt, ctrl_pt, outer_pt, steps:)
   last_idx = spine.length - 1
   left_edge = []
   right_edge = []
@@ -187,19 +116,13 @@ def project_3d_poly(pts, state)
   pts.map { |x, y| project_3d_point(x, y, state) }
 end
 
-# Quintic smootherstep (zero 1st & 2nd derivatives at endpoints) for calm easing.
-def smootherstep(x)
-  c = x.clamp(0.0, 1.0)
-  c * c * c * (c * (c * 6.0 - 15.0) + 10.0)
-end
-
 # Smooth envelope: completely still for 0.5s, then 10.0s gentle leftward rocking settling back to rest.
 def breeze_envelope(t)
   return 0.0 if t <= STILL_END || t >= 1.0
 
   u = (t - STILL_END) / (1.0 - STILL_END)
-  rise = smootherstep(u / 0.14)
-  fall = smootherstep((1.0 - u) / 0.18)
+  rise = Studio::Ease.smootherstep(u / 0.14)
+  fall = Studio::Ease.smootherstep((1.0 - u) / 0.18)
   sway = 0.58 + 0.42 * Math.sin(TAU * 3.0 * u - 0.45) * (1.0 - 0.20 * u)
   rise * fall * sway
 end
@@ -209,8 +132,8 @@ def leaf_lag_envelope(t)
   return 0.0 if t <= STILL_END || t >= 1.0
 
   u = (t - STILL_END) / (1.0 - STILL_END)
-  rise = smootherstep((u - 0.02) / 0.16)
-  fall = smootherstep((1.0 - u) / 0.16)
+  rise = Studio::Ease.smootherstep((u - 0.02) / 0.16)
+  fall = Studio::Ease.smootherstep((1.0 - u) / 0.16)
   sway = 0.52 + 0.48 * Math.sin(TAU * 3.0 * u - 1.05) * (1.0 - 0.20 * u)
   rise * fall * sway
 end
@@ -226,9 +149,11 @@ BLADE_SEGMENTS = [
   [[52.0, 28.0], [16.0, 26.0], [0.0, 0.0]]
 ].freeze
 
-BLADE_LOCAL_PTS = sample_beziers(BLADE_START, BLADE_SEGMENTS, steps: 18).freeze
-FULL_SPINE      = quad_bezier([0.0, 0.0], [-1.5, -84.0], [-2.0, -170.0], 24).freeze
-RIGHT_HALF_PTS  = (FULL_SPINE + sample_beziers([-2.0, -170.0], BLADE_SEGMENTS[3..5], steps: 18).drop(1)).freeze
+BLADE_LOCAL_PTS = Studio::Geometry.sample_beziers(BLADE_START, BLADE_SEGMENTS, steps: 18).freeze
+FULL_SPINE      = Studio::Geometry.quad_bezier([0.0, 0.0], [-1.5, -84.0], [-2.0, -170.0], steps: 24).freeze
+RIGHT_HALF_PTS  = (
+  FULL_SPINE + Studio::Geometry.sample_beziers([-2.0, -170.0], BLADE_SEGMENTS[3..5], steps: 18).drop(1)
+).freeze
 
 LEFT_SLITS = [
   [[-24.0, -6.0],   [-62.0, -10.0],  [-110.0, -14.0], 2.8, 4.5],
@@ -257,8 +182,8 @@ HOLE_LOCAL_POLYS = [
   inner_hole_pts(10.0,  -58.0, 3.6, 2.2,  24.0)
 ].freeze
 
-MIDRIB_SPINE     = quad_bezier([0.0, -1.5], [-1.5, -84.0], [-2.0, -165.0], 24).freeze
-MIDRIB_LOCAL_PTS = tapered_ribbon(MIDRIB_SPINE, start_hw: 1.6, end_hw: 0.25, root_hw: 0.4).freeze
+MIDRIB_SPINE     = Studio::Geometry.quad_bezier([0.0, -1.5], [-1.5, -84.0], [-2.0, -165.0], steps: 24).freeze
+MIDRIB_LOCAL_PTS = Studio::Geometry.tapered_ribbon(MIDRIB_SPINE, start_hw: 1.6, end_hw: 0.25, root_hw: 0.4).freeze
 
 # Builds a slender tapered stem polygon from the anchored base to the flexing apex.
 def build_stem(apex_x, apex_y, env)
@@ -267,9 +192,12 @@ def build_stem(apex_x, apex_y, env)
   p2 = [apex_x + 2.0 + STEM_BEND_PX * 0.25 * env, apex_y + 64.0]
   p3 = [apex_x, apex_y - 4.0]
 
-  spine = [p0] + cubic_bezier(p0, p1, p2, p3, 24)
-  world_path(tapered_ribbon(spine, start_hw: 3.3, end_hw: 2.0), closed: true, smooth: false)
-    .colored(STEM_COLOR)
+  spine = Studio::Geometry.cubic_bezier(p0, p1, p2, p3, steps: 24)
+  Studio::Geometry.world_path(
+    Studio::Geometry.tapered_ribbon(spine, start_hw: 3.3, end_hw: 2.0),
+    closed: true,
+    smooth: false
+  ).colored(STEM_COLOR)
 end
 
 monstera = nothing.animate(every: LOOP_SECONDS) do |_picture, t|
@@ -288,17 +216,23 @@ monstera = nothing.animate(every: LOOP_SECONDS) do |_picture, t|
   }
 
   stem_art    = build_stem(apex_x, apex_y, env)
-  blade_light = world_path(project_3d_poly(BLADE_LOCAL_PTS, state), closed: true, smooth: false).colored(LEAF_LIGHT)
-  blade_shade = world_path(project_3d_poly(RIGHT_HALF_PTS, state), closed: true, smooth: false).colored(LEAF_SHADE)
-  slits_art   = SLIT_LOCAL_POLYS.map do |pts|
-    world_path(project_3d_poly(pts, state), closed: true, smooth: false).colored(BACKGROUND)
-  end.reduce(:+)
-  holes_art = HOLE_LOCAL_POLYS.map do |pts|
-    world_path(project_3d_poly(pts, state), closed: true, smooth: false).colored(BACKGROUND)
-  end.reduce(:+)
-  midrib_art = world_path(project_3d_poly(MIDRIB_LOCAL_PTS, state), closed: true, smooth: false).colored(MIDRIB_COLOR)
+  blade_light = Studio::Geometry.world_path(
+    project_3d_poly(BLADE_LOCAL_PTS, state), closed: true, smooth: false
+  ).colored(LEAF_LIGHT)
+  blade_shade = Studio::Geometry.world_path(
+    project_3d_poly(RIGHT_HALF_PTS, state), closed: true, smooth: false
+  ).colored(LEAF_SHADE)
+  slits_art = Studio.compose(SLIT_LOCAL_POLYS.map do |pts|
+    Studio::Geometry.world_path(project_3d_poly(pts, state), closed: true, smooth: false).colored(BACKGROUND)
+  end)
+  holes_art = Studio.compose(HOLE_LOCAL_POLYS.map do |pts|
+    Studio::Geometry.world_path(project_3d_poly(pts, state), closed: true, smooth: false).colored(BACKGROUND)
+  end)
+  midrib_art = Studio::Geometry.world_path(
+    project_3d_poly(MIDRIB_LOCAL_PTS, state), closed: true, smooth: false
+  ).colored(MIDRIB_COLOR)
 
-  stem_art + blade_light + blade_shade + slits_art + holes_art + midrib_art
+  Studio.compose(stem_art, blade_light, blade_shade, slits_art, holes_art, midrib_art)
 end
 
 show monstera, on: BACKGROUND, paper: PAPER, grain: false

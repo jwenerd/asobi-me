@@ -102,90 +102,30 @@ BG_SPECTRUM = [
   "#c6a3ff"  # High: rich backlit violet
 ].freeze
 
-TAU = 2.0 * Math::PI
-
-# --- Color & Math Helpers ---------------------------------------------------
-def hex_to_rgb(hex)
-  hex.delete("#").scan(/../).map { |c| c.to_i(16) }
-end
-
-def rgb_to_hex(r, g, b)
-  format("#%02x%02x%02x", r.round.clamp(0, 255), g.round.clamp(0, 255), b.round.clamp(0, 255))
-end
-
-def lerp_rgb(a, b, mix)
-  m = mix.clamp(0.0, 1.0)
-  [
-    a[0] + (b[0] - a[0]) * m,
-    a[1] + (b[1] - a[1]) * m,
-    a[2] + (b[2] - a[2]) * m
-  ]
-end
-
-def sample_palette(rgbs, t)
-  return rgbs.first if t <= 0.0
-  return rgbs.last if t >= 1.0
-
-  scaled = t * (rgbs.length - 1)
-  idx = scaled.floor
-  frac = scaled - idx
-  lerp_rgb(rgbs[idx], rgbs[[idx + 1, rgbs.length - 1].min], frac)
-end
-
-def smoothstep(x)
-  c = x.clamp(0.0, 1.0)
-  c * c * (3.0 - 2.0 * c)
-end
-
-def stack(items)
-  items.empty? ? nothing : Asobi::Many.new(items)
-end
-
-# Fast attack, smooth luminous decay envelope (0 -> 1 -> 0 over p in 0..1).
-def spark_envelope(p, peak_at: 0.20)
-  return 0.0 if p <= 0.0 || p >= 1.0
-
-  if p < peak_at
-    smoothstep(p / peak_at)
-  else
-    x = (p - peak_at) / (1.0 - peak_at)
-    (1.0 - smoothstep(x))**1.4
-  end
-end
-
-REST_DOT_RGB  = hex_to_rgb(REST_DOT_COLOR).freeze
-DOT_SPEC_RGBS = DOT_SPECTRUM.map { |h| hex_to_rgb(h).freeze }.freeze
-BG_SPEC_RGBS  = BG_SPECTRUM.map { |h| hex_to_rgb(h).freeze }.freeze
+TAU = Studio::Ease::TAU
 
 # --- Precompute 20 x 15 Grid Geometry ---------------------------------------
 GRID_W = PAPER[0] - 2.0 * MARGIN_X
 GRID_H = PAPER[1] - 2.0 * MARGIN_Y
 STEP_X = COLS > 1 ? GRID_W / (COLS - 1) : 0.0
-STEP_Y = ROWS > 1 ? GRID_H / (ROWS - 1) : 0.0
 
-GRID_POINTS = ROWS.times.flat_map do |row|
-  y = -GRID_H / 2.0 + row * STEP_Y
-  row_norm = ROWS > 1 ? row.to_f / (ROWS - 1) : 0.5
+GRID_POINTS = Studio::Layout.grid(
+  cols: COLS, rows: ROWS, width: PAPER[0], height: PAPER[1], margin_x: MARGIN_X, margin_y: MARGIN_Y
+).map do |pt|
+  diag = (pt.col_norm * 0.58 + pt.row_norm * 0.42).clamp(0.0, 1.0)
+  band = [(diag * PITCH_BANDS).floor, PITCH_BANDS - 1].min
 
-  Array.new(COLS) do |col|
-    x = -GRID_W / 2.0 + col * STEP_X
-    col_norm = COLS > 1 ? col.to_f / (COLS - 1) : 0.5
-
-    diag = (col_norm * 0.58 + row_norm * 0.42).clamp(0.0, 1.0)
-    band = [(diag * PITCH_BANDS).floor, PITCH_BANDS - 1].min
-
-    {
-      idx: row * COLS + col,
-      row:,
-      col:,
-      x:,
-      y:,
-      diag:,
-      band:,
-      shimmer_dir: (row + (col / 5)).even? ? 1.0 : -1.0,
-      shimmer_phase: ((row * 0.45 + col * 0.18) % 1.0) * TAU
-    }.freeze
-  end
+  {
+    idx:           pt.idx,
+    row:           pt.row,
+    col:           pt.col,
+    x:             pt.x,
+    y:             pt.y,
+    diag:,
+    band:,
+    shimmer_dir:   (pt.row + (pt.col / 5)).even? ? 1.0 : -1.0,
+    shimmer_phase: ((pt.row * 0.45 + pt.col * 0.18) % 1.0) * TAU
+  }.freeze
 end.freeze
 
 # Group grid points by diagonal pitch band so each band shares one fill group
@@ -196,17 +136,14 @@ rng = ::Random.new(SEED)
 used_ids = {}
 
 FIREFLY_CLUSTERS = FIREFLY_WAVES.map do |wave|
-  candidates = GRID_POINTS.reject { |pt| used_ids[pt[:idx]] }.shuffle(random: rng)
-  chosen = []
-  min_dist_sq = (STEP_X * wave[:min_gap])**2
-
-  candidates.each do |pt|
-    break if chosen.length >= wave[:count]
-    next if chosen.any? { |c| (c[:x] - pt[:x])**2 + (c[:y] - pt[:y])**2 < min_dist_sq }
-
+  candidates = GRID_POINTS.reject { |pt| used_ids[pt[:idx]] }
+  sampled = Studio::Layout.min_distance_sample(
+    candidates, count: wave[:count], min_dist: STEP_X * wave[:min_gap], rng:
+  )
+  chosen = sampled.each_with_index.map do |pt, idx|
     used_ids[pt[:idx]] = true
-    chosen << pt.merge(
-      color: wave[:colors][chosen.length % wave[:colors].length],
+    pt.merge(
+      color:  wave[:colors][idx % wave[:colors].length],
       jitter: rng.rand * 0.045
     ).freeze
   end
@@ -253,10 +190,10 @@ bg_pitch_wash = nothing.animate(every: 1.0) do |_picture, t|
   if t <= 0.0
     nothing
   else
-    wake = smoothstep(t / 0.06)
-    wash_a = rgb_to_hex(*sample_palette(BG_SPEC_RGBS, (t - 0.16).clamp(0.0, 1.0)))
-    wash_b = rgb_to_hex(*sample_palette(BG_SPEC_RGBS, (t + 0.16).clamp(0.0, 1.0)))
-    orb_hex = rgb_to_hex(*sample_palette(DOT_SPEC_RGBS, t))
+    wake = Studio::Ease.smoothstep(t / 0.06)
+    wash_a = Studio::Color.sample(BG_SPECTRUM, t - 0.16)
+    wash_b = Studio::Color.sample(BG_SPECTRUM, t + 0.16)
+    orb_hex = Studio::Color.sample(DOT_SPECTRUM, t)
 
     paper_tint = rect(PAPER[0] + 16, PAPER[1] + 16)
                    .colored(from: wash_a, to: wash_b, angle: 35)
@@ -270,7 +207,7 @@ bg_pitch_wash = nothing.animate(every: 1.0) do |_picture, t|
               .opacity(0.34 * wake)
               .move(right: bx, down: by)
 
-    stack([paper_tint, bloom])
+    Studio.compose(paper_tint, bloom)
   end
 end.by(AUDIO_SOURCE, :pitch)
 
@@ -279,7 +216,7 @@ bg_volume_veil = nothing.animate(every: 1.0) do |_picture, t|
   if t <= 0.0
     nothing
   else
-    s = smoothstep(t)
+    s = Studio::Ease.smoothstep(t)
     veil = rect(PAPER[0] + 16, PAPER[1] + 16)
              .colored(from: "#2d2a5e", to: "#5c3b7a", angle: 135)
              .opacity(0.32 * s)
@@ -287,14 +224,14 @@ bg_volume_veil = nothing.animate(every: 1.0) do |_picture, t|
                      .colored(from: "#ffffff", to: "#c4b5fd", around: true)
                      .opacity(0.24 * s)
 
-    stack([veil, center_light])
+    Studio.compose(veil, center_light)
   end
 end.by(AUDIO_SOURCE)
 
 # 1c. Dramatic Beat Dip: punches cleanly into deep saturated twilight/berry on
 #     the beat, then breathes smoothly back out so glowing Super-Dots explode!
 bg_beat_dip = nothing.animate(every: BEAT_DIP_DURATION) do |_picture, t|
-  env = spark_envelope(t, peak_at: 0.11)
+  env = Studio::Ease.attack_decay(t, peak_at: 0.11)
   if env <= 0.01
     nothing
   else
@@ -305,14 +242,14 @@ bg_beat_dip = nothing.animate(every: BEAT_DIP_DURATION) do |_picture, t|
                    .colored(from: "#ff4d8d", to: "#1b1642", around: true)
                    .opacity(0.36 * env)
 
-    stack([dip_wash, inner_glow])
+    Studio.compose(dip_wash, inner_glow)
   end
 end.on_beat(AUDIO_SOURCE)
 
 # ============================================================================
 # LAYER 2: Dense Monochrome-to-Temperature Dot Grid (1 Flat Reactive Part)
 # ============================================================================
-REST_GRID = stack(
+REST_GRID = Studio.compose(
   GRID_POINTS.map { |pt| circle(DOT_RADIUS).move(right: pt[:x], down: pt[:y]) }
 ).colored(REST_DOT_COLOR)
 
@@ -320,7 +257,7 @@ dot_grid = nothing.animate(every: 1.0) do |_picture, t|
   if t <= 0.0
     REST_GRID
   else
-    wake = smoothstep(t / 0.06)
+    wake = Studio::Ease.smoothstep(t / 0.06)
     r = DOT_RADIUS * (1.0 + 0.24 * wake)
     halo_r = r * 2.25
 
@@ -329,20 +266,19 @@ dot_grid = nothing.animate(every: 1.0) do |_picture, t|
       band_shift = (band_norm - 0.5) * 0.34
       hue_pos    = (t * 0.84 + 0.08 + band_shift).clamp(0.0, 1.0)
 
-      core_rgb = lerp_rgb(REST_DOT_RGB, sample_palette(DOT_SPEC_RGBS, hue_pos), 0.94 * wake)
-      core_hex = rgb_to_hex(*core_rgb)
-      halo_hex = rgb_to_hex(*sample_palette(DOT_SPEC_RGBS, (hue_pos + 0.08).clamp(0.0, 1.0)))
+      core_hex = Studio::Color.lerp(REST_DOT_COLOR, Studio::Color.sample(DOT_SPECTRUM, hue_pos), 0.94 * wake)
+      halo_hex = Studio::Color.sample(DOT_SPECTRUM, hue_pos + 0.08)
 
-      halos = stack(pts.map { |pt| circle(halo_r).move(right: pt[:x], down: pt[:y]) })
+      halos = Studio.compose(pts.map { |pt| circle(halo_r).move(right: pt[:x], down: pt[:y]) })
                 .colored(halo_hex)
                 .opacity(0.22 * wake)
-      cores = stack(pts.map { |pt| circle(r).move(right: pt[:x], down: pt[:y]) })
+      cores = Studio.compose(pts.map { |pt| circle(r).move(right: pt[:x], down: pt[:y]) })
                 .colored(core_hex)
 
-      stack([halos, cores])
+      Studio.compose(halos, cores)
     end
 
-    stack(band_groups)
+    Studio.compose(band_groups)
   end
 end.by(AUDIO_SOURCE, :pitch)
 
@@ -353,7 +289,7 @@ shimmer_layer = nothing.animate(every: 1.0) do |_picture, t|
   if t <= 0.03
     nothing
   else
-    s = smoothstep((t - 0.03) / 0.97)
+    s = Studio::Ease.smoothstep((t - 0.03) / 0.97)
     r = DOT_RADIUS * (0.95 + 0.34 * s)
 
     even_dots = []
@@ -366,10 +302,10 @@ shimmer_layer = nothing.animate(every: 1.0) do |_picture, t|
       pt[:shimmer_dir].positive? ? even_dots << dot : odd_dots << dot
     end
 
-    stack([
-      stack(even_dots).colored("#38bdf8").opacity(0.34 * s),
-      stack(odd_dots).colored("#ff5e8a").opacity(0.32 * s)
-    ])
+    Studio.compose(
+      Studio.compose(even_dots).colored("#38bdf8").opacity(0.34 * s),
+      Studio.compose(odd_dots).colored("#ff5e8a").opacity(0.32 * s)
+    )
   end
 end.by(AUDIO_SOURCE, :mid)
 
@@ -384,16 +320,16 @@ ember_neighborhoods = nothing.animate(every: EMBER_DURATION) do |_picture, t|
   else
     active = EMBER_NEIGHBORS.filter_map do |pt|
       local_t = (t - pt[:delay]) / (1.0 - pt[:delay])
-      env = spark_envelope(local_t, peak_at: 0.24) * pt[:weight]
+      env = Studio::Ease.attack_decay(local_t, peak_at: 0.24) * pt[:weight]
       next if env <= 0.02
 
       r = DOT_RADIUS * (1.05 + 0.58 * env)
       pool = circle(r * 2.2).colored(pt[:color]).opacity(0.32 * env)
       core = circle(r).colored(pt[:color]).opacity(0.92 * env)
-      stack([pool, core]).move(right: pt[:x], down: pt[:y])
+      Studio.compose(pool, core).move(right: pt[:x], down: pt[:y])
     end
 
-    active.empty? ? nothing : stack(active).glowing(EMBER_GLOW)
+    active.empty? ? nothing : Studio.compose(active).glowing(EMBER_GLOW)
   end
 end.on_beat(AUDIO_SOURCE)
 
@@ -414,7 +350,7 @@ firefly_echoes = nothing.animate(every: FIREFLY_DURATION) do |_picture, t|
       span = wave[:finish] - wave[:start]
       wave[:points].each do |pt|
         local_t = (t - (wave[:start] + pt[:jitter])) / span
-        env = spark_envelope(local_t, peak_at: wave[:tier] == :super ? 0.18 : 0.25)
+        env = Studio::Ease.attack_decay(local_t, peak_at: wave[:tier] == :super ? 0.18 : 0.25)
         next if env <= 0.02
 
         r = DOT_RADIUS * 0.85 + (wave[:radius] - DOT_RADIUS * 0.85) * env
@@ -437,18 +373,18 @@ firefly_echoes = nothing.animate(every: FIREFLY_DURATION) do |_picture, t|
           parts << circle(r * pin_mult).colored("#ffffff").opacity(0.88 * env)
         end
 
-        dots << stack(parts).move(right: pt[:x], down: pt[:y])
+        dots << Studio.compose(parts).move(right: pt[:x], down: pt[:y])
       end
     end
 
-    dots.empty? ? nothing : stack(dots).glowing(FIREFLY_GLOW)
+    dots.empty? ? nothing : Studio.compose(dots).glowing(FIREFLY_GLOW)
   end
 end.on_beat(AUDIO_SOURCE)
 
 # ============================================================================
 # COMPOSITION: 1 Static Top-Level Frame + 7 Flat Reactive Layers (60fps!)
 # ============================================================================
-composition = stack([
+composition = Studio.compose(
   bg_pitch_wash,
   bg_volume_veil,
   bg_beat_dip,
@@ -456,6 +392,6 @@ composition = stack([
   shimmer_layer,
   ember_neighborhoods,
   firefly_echoes
-])
+)
 
 show composition, on: BASE_BG, paper: PAPER, grain: GRAIN

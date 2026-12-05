@@ -18,7 +18,7 @@ Implement or iterate on `sketches/<slug>/sketch.rb` from `sketches/<slug>/SPEC.m
 
 ## Step 1 — Pre-Flight & Contract Check
 
-1. Read `sketches/<slug>/SPEC.md`, `.agents/skills/asobi/SKILL.md`, and `lib/studio/palettes.rb` (plus the current `sketch.rb` if iterating, or the parent sketch if `SPEC.md` branches from another piece).
+1. Read `sketches/<slug>/SPEC.md`, `.agents/skills/asobi/SKILL.md`, and check the Shared Primitives Catalog in `AGENTS.md` (`lib/studio/palettes.rb`, `ease.rb`, `color.rb`, `geometry.rb`, `layout.rb`, `Studio.compose`) plus the current `sketch.rb` if iterating or the parent sketch if `SPEC.md` branches from another piece.
 2. Validate feasibility before writing code:
    - Frame budget: `duration * 30 <= 900` frames for a single `Asobi::Reel`.
    - Audio prerequisites: if `play "track.mp3"` is specified, verify the audio file exists in `sketches/<slug>/` (<= 20 MB).
@@ -77,4 +77,4 @@ Update `sketches/<slug>/SPEC.md` so gallery metadata and iteration history stay 
 2. Check off completed boxes (`[x]`) under `## Export Targets`.
 3. Update `## Concept`, `## Visual Direction` (including `Canvas / Paper` `[W, H]`), or `## Motion / Object-to-Art Design` if any parameters evolved during build/QA so `Studio::SiteBuilder` cards match the actual piece.
 4. Append a versioned note (`- v1: ...`, `- v2: ...`, etc.) under `## Notes & Iterations`.
-5. In your final reply, share clickable links to `sketch.rb`, `SPEC.md`, and the exported `.html`/`.svg` artifacts, summarize what visual QA verified or refined, and provide `bin/live <slug>` for interactive live review.
+5. In your final reply, share clickable links to `sketch.rb`, `SPEC.md`, and the exported `.html`/`.svg` artifacts, summarize what visual QA verified or refined, propose any Rule-of-Two primitive candidates for `lib/studio/` (if a general reusable helper emerged; do not modify `lib/studio/` without user approval), and provide `bin/live <slug>` for interactive live review.

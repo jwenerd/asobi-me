@@ -56,7 +56,7 @@ module Studio
 
       # Computes a 16-char SHA256 cache key scoped to segment id, stage settings,
       # scene/transition classes + options, and source files. Editing files outside
-      # `source_files_for` (e.g. `lib/studio/palettes.rb` or `chrome_rasterizer.mjs`)
+      # `source_files_for` (e.g. `chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb`)
       # requires passing `--force` to bypass cached `.json` / `.mkv` segments.
       def segment_digest(segment, sequence:)
         sha = Digest::SHA256.new
@@ -83,16 +83,15 @@ module Studio
         sha.hexdigest[0, 16]
       end
 
-      # Lists files hashed into `segment_digest` (`Gemfile.lock`, `lib/studio/stage.rb`,
-      # `lib/studio/sequence/**`, and the sequence's own `*.rb` files). Intentionally omits
-      # `lib/studio/palettes.rb`, `chrome_rasterizer.mjs`, and `templates/sequence/preview.html.erb`.
+      # Lists files hashed into `segment_digest` (`Gemfile.lock`, `lib/studio.rb`,
+      # `lib/studio/**/*.rb`, and the sequence's own `*.rb` files). Intentionally omits
+      # `chrome_rasterizer.mjs` and `templates/sequence/preview.html.erb`.
       def source_files_for(sequence)
         files = []
         lockfile = File.join(Studio::ROOT, "Gemfile.lock")
         files << lockfile if File.file?(lockfile)
-        files << File.join(Studio::ROOT, "lib", "studio", "stage.rb")
-        files.concat(Dir.glob(File.join(Studio::ROOT, "lib", "studio", "sequence", "**", "*.rb")))
-        files << File.join(Studio::ROOT, "lib", "studio", "sequence.rb")
+        files << File.join(Studio::ROOT, "lib", "studio.rb")
+        files.concat(Dir.glob(File.join(Studio::ROOT, "lib", "studio", "**", "*.rb")))
 
         if sequence.source_dir && Dir.exist?(sequence.source_dir)
           files.concat(Dir.glob(File.join(sequence.source_dir, "**", "*.rb")))

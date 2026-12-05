@@ -82,15 +82,23 @@ module Studio
     end
 
     # Builds an asobi path without losing world-space position.
-    # `Asobi::Shapes#path` automatically subtracts bounding-box midpoint `(cx, cy)`
-    # to center the path at `[0, 0]`; restoring `(cx, cy)` keeps anchored geometry pinned.
+    # Delegates to `Studio::Geometry.world_path`.
     def world_path(points, smooth: false, closed: false)
-      pts = points.map { |x, y| [Float(x), Float(y)] }
-      xs = pts.map(&:first)
-      ys = pts.map(&:last)
-      cx = xs.minmax.sum / 2.0
-      cy = ys.minmax.sum / 2.0
-      Asobi.path(pts, smooth:, closed:).move(right: cx, down: cy)
+      Studio::Geometry.world_path(points, smooth:, closed:)
+    end
+
+    # Centered 2D lattice sized to this stage (`width` x `height`).
+    def grid(cols:, rows:, margin_x: 0.0, margin_y: 0.0)
+      Studio::Layout.grid(cols:, rows:, width:, height:, margin_x:, margin_y:)
+    end
+
+    # Deterministic cell-jittered scatter sized to this stage (`width` x `height`).
+    def stratified_grid(cols:, rows:, key: :scatter, rng: nil, jitter: 0.72, fill: 1.0,
+                        margin_x: 0.0, margin_y: 0.0)
+      Studio::Layout.stratified_grid(
+        cols:, rows:, width:, height:, rng: rng || self.rng(key),
+        jitter:, fill:, margin_x:, margin_y:
+      )
     end
 
     private

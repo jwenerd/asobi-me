@@ -141,3 +141,23 @@ Audit notes from PR #9 (`Studio::Sequence`) to address in a dedicated follow-up 
 1. **Add `minitest` to `Gemfile`**: `Rakefile` defines `task :test` calling `ruby test/sequence_test.rb`, which currently fails under `bundle exec rake test` (`LoadError: cannot load such file -- minitest/autorun`) because `minitest` is missing from `Gemfile` (`group :development, :test`).
 2. **Protect `exports/sequences/` from `Studio::Exporter.prune!`**: `bin/export --prune` and `bundle exec rake site` currently remove `exports/sequences/` because `Studio::Exporter.prune!` (`lib/studio/exporter.rb`) deletes any directory inside `exports/` that does not match a sketch slug.
 3. **Expand `FrameRenderer.source_files_for` cache inputs**: `lib/studio/sequence/frame_renderer.rb` currently hashes `Gemfile.lock`, `lib/studio/sequence/**/*.rb`, and `sequence.source_dir/**/*.rb`, omitting `lib/studio/palettes.rb`, `lib/studio/sequence/chrome_rasterizer.mjs`, and `templates/sequence/preview.html.erb` (and `Studio::Sequence.load` should sort `Dir.glob` results for deterministic load order).
+
+---
+
+## 7. Future Primitives & Pure-Ruby Gem Use Cases
+
+Guidelines for recognizing when a creative brief calls for either a new pure-Ruby gem from the approved list or promoting another shared module into `lib/studio/`.
+
+### Approved Pure-Ruby Gems (Unbundled Until Needed)
+
+| Gem | Trigger / When to Suggest | Creative Coding Use Cases |
+| :--- | :--- | :--- |
+| **`geom2d`** | Cutouts, boolean overlaps, exact intersections, or CAD-like vector masks that `clipped_by` or overlapping solid fills cannot express cleanly. | - **Laser-cut / stained-glass boolean shapes** (subtracting interlocking cutouts, unioning overlapping ribbons into one clean outline).<br>- **Raycasting & line-of-sight geometry** (computing exact segment intersections inside generative architectural grids or light beams).<br>- **True circular-arc-to-Bézier conversion** for plotting clean geometric lettering and mechanical gears. |
+| **`perlin_noise`** | Organic, spatially coherent motion or fields where layered sine waves look too periodic/mechanical. | - **Seamless looping 3D/4D noise fields** (sample a circle in 3D/4D noise space `n[x, y, cos(TAU*t), sin(TAU*t)]` so flow fields loop seamlessly).<br>- **Flow-field streamlines, wind/water ripples, topographic contours, and atmospheric clouds**.<br>- **Organic brush wobble / hand-drawn jitter** along strokes without sudden frame-to-frame popping. |
+| **`vector2d`** | Multi-agent simulations or physics-driven motion where `[x, y]` array math becomes noisy or error-prone. | - **Boids / flocking / murmurations** (cohesion, alignment, separation steering vectors).<br>- **Particle emitters, gravity wells, orbital slingshots, and spring-damper chains**.<br>- **Force-directed layouts** for node-link Object-to-Art diagrams. |
+
+### Candidate `lib/studio/` Primitives to Watch For (Rule of Two)
+
+- **`Studio::Camera25D` (1-point perspective + depth sorting)**: Already emerging independently in `08-lofi-space-roadway`, `11-lofi-space-roadway-reel`, and `13-starfield-mugs` (`z` depth wrapping, `VP + world / z` projection, far/near fade, and painter's-order `-z` sort). Promote if a 4th perspective-tunnel sketch or sequence scene uses the same projection loop.
+- **`Studio::Layout.toroidal_wrap` (edge-wrapping copies)**: Used in `07-chromatic-orb-overlaps` (`x ± wrap_w`, `y ± wrap_h` ghost copies when straddling canvas edges). Promote when a 2nd looping toroidal drift sketch or scene needs seamless edge wrapping.
+- **3D Surface Projection (`pitch`/`yaw`/`roll`)**: Used in `12-monstera-breeze` for botanical leaf curvature. Keep local until a 2nd 3D-tilted card/foliage/origami piece needs Euler rotation + perspective foreshortening.

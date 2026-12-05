@@ -44,6 +44,27 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Keep scene/transition class names distinct or namespaced across sequences (`Studio::Sequence.load` uses `Kernel.load` into the global namespace).
 - Keep `sequences/<slug>/SPEC.md` updated with scene durations, transitions, and stage preset.
 
+## Shared Primitives Catalog (`lib/studio/`)
+Check these shared modules before writing local math, color, curve, or grid helpers (`require_relative "../../lib/studio"`):
+- `Studio.compose(*items)` — empty-safe composition (`Asobi.nothing` on empty, flat `Asobi::Many` for pictures, `+` chain for motions).
+- `Studio::Palettes` — curated palettes (`MIDNIGHT_NEON`, `SUMI_GOLD`, `SOLAR_DRIFT`, `OCEAN_GLASS`, `BOTANICAL`, `CYBER_ROSE`) and `Palettes.bg(:night | :ink | :paper | :charcoal | :void)`.
+- `Studio::Ease` (aliased as `Studio::Sequence::Ease`) — `TAU`, `clamp`, `lerp`, `remap`, `apply(curve, u)`, curves (`:linear`, `:smoothstep`, `:smootherstep`, `:in_cubic`, `:out_cubic`, `:in_out_cubic`, `:in_out_quint`, `:out_back`, `:in_back`), `wrapped_delta`, `periodic_pulse(t, center, rise, fall)`, and `attack_decay(progress, peak_at:, decay_power:)`.
+- `Studio::Color` — `hex_to_rgb`, `rgb_to_hex`, `lerp(a, b, u, space: :oklab | :rgb)`, `sample(colors, t, space:)`, `tint(hex, amount)`, `shade(hex, amount, target:)`, and `ramp(hex, shade_target:)`.
+- `Studio::Geometry` — `world_path(points, smooth:, closed:)`, `pill(w, h)`, `arch(w, h)`, `diamond(r)`, `star_spike(length, thickness)`, `quad_bezier`, `cubic_bezier`, `sample_beziers`, `sample_polyline`, and `tapered_ribbon`.
+- `Studio::Layout` — `positions(count, span)`, `grid(cols:, rows:, width:, height:, margin_x:, margin_y:)`, `stratified_grid(...)`, and `min_distance_sample(points, count:, min_dist:, rng:)`.
+- `Stage` / `Scene` shortcuts — `world_path(...)`, `rng(key)`, `grid(...)`, and `stratified_grid(...)` (auto-binding stage `width`, `height`, and deterministic `rng`).
+
+## Growing Shared Primitives (Rule of Two & Propose-at-Hand-Back)
+1. **Reuse first**: always use existing `lib/studio/` primitives instead of copy-pasting helpers across sketches or scenes.
+2. **Recognize promotion candidates ("Rule of Two" + Generality Test)**: flag a helper for extraction when it appears in a **2nd sketch or sequence**, OR when it is a general animation/geometry building block (easing, color, curves, layouts, perspective, noise, wrapping) with **no hard-coded sketch constants** — never subject-specific artwork (e.g., mugs, leaves, or bespoke scene props).
+3. **Propose at hand-back**: finish the current sketch or sequence cleanly first, then propose the candidate primitive (module, signature, and rationale) in your final summary so the user can approve before modifying `lib/studio/`.
+
+## Approved Pure-Ruby Gems (Add Only When Needed)
+Keep `Gemfile` minimal and portable across macOS and Linux CI — **do not add native-extension gems** (`polygon_clipper`, `rgeo`, `rubyvor`). Propose adding one of these pure-Ruby, zero-native-dep gems only when a piece clearly calls for it (see `IDEAS.md` §7 for concrete triggers and use cases):
+- `geom2d` — polygon boolean ops (union/difference/intersection), line-segment intersections, and arc-to-Bézier math.
+- `perlin_noise` — N-dimensional Perlin noise (2D/3D/4D for seamless looping flow fields, terrain, clouds, or organic textures).
+- `vector2d` — immutable 2D vector arithmetic for particle physics, steering, boids, and spring simulations.
+
 ## Known Issues / Memory (Do Not Trip Over)
 - `bin/export --prune` (and `bundle exec rake site`) currently deletes `exports/sequences/` because `Studio::Exporter.prune!` treats any directory inside `exports/` not matching a sketch slug as stale.
-- `Studio::Sequence::FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio/stage.rb`, `lib/studio/sequence/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `lib/studio/palettes.rb`, `lib/studio/sequence/chrome_rasterizer.mjs`, or `templates/sequence/preview.html.erb` — pass `--force` when editing those.
+- `Studio::Sequence::FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio.rb`, `lib/studio/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `lib/studio/sequence/chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` — pass `--force` when editing those.
