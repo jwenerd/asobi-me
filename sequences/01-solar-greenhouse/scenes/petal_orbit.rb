@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# Scene 3 (Electric Cobalt): Counter-rotating geometric rings and wavy tendrils.
+# Demonstrates closed `world_path(..., closed: true)` halos and Tier 2 `#render_exit`
+# inward-tucking choreography (`Ease.in_back`).
 class PetalOrbitScene < Studio::Sequence::Scene
   TAU = 2.0 * Math::PI
   Ease = Studio::Sequence::Ease

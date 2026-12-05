@@ -4,13 +4,16 @@ require "digest"
 
 module Studio
   class Sequence
-    # Evaluates Timeline segments into SVG frame fragments inside Asobi::Memo.during
+    # Evaluates `Timeline` segments into SVG frame fragments inside `Asobi::Memo.during`
     # and computes deterministic per-segment SHA256 cache fingerprints.
     module FrameRenderer
       CACHE_VERSION = "seq-v1"
 
       module_function
 
+      # Renders every unique frame in `segment` (`loop_frames` for scenes, `total_frames` for bridges).
+      # Uses `Asobi::Memo.during` to share SVG defs/filters across the segment, and
+      # `Asobi::SVG.fragment` to emit inner SVG markup for fast DOM swapping on a fixed `<svg>` stage.
       def render_segment(segment, stage:)
         frames = Asobi::Memo.during do
           count = segment.frame_count_for_render
@@ -51,6 +54,10 @@ module Studio
         }
       end
 
+      # Computes a 16-char SHA256 cache key scoped to segment id, stage settings,
+      # scene/transition classes + options, and source files. Editing files outside
+      # `source_files_for` (e.g. `lib/studio/palettes.rb` or `chrome_rasterizer.mjs`)
+      # requires passing `--force` to bypass cached `.json` / `.mkv` segments.
       def segment_digest(segment, sequence:)
         sha = Digest::SHA256.new
         sha.update("#{CACHE_VERSION}|#{sequence.slug}|#{segment.id}|")
@@ -76,10 +83,14 @@ module Studio
         sha.hexdigest[0, 16]
       end
 
+      # Lists files hashed into `segment_digest` (`Gemfile.lock`, `lib/studio/stage.rb`,
+      # `lib/studio/sequence/**`, and the sequence's own `*.rb` files). Intentionally omits
+      # `lib/studio/palettes.rb`, `chrome_rasterizer.mjs`, and `templates/sequence/preview.html.erb`.
       def source_files_for(sequence)
         files = []
         lockfile = File.join(Studio::ROOT, "Gemfile.lock")
         files << lockfile if File.file?(lockfile)
+        files << File.join(Studio::ROOT, "lib", "studio", "stage.rb")
         files.concat(Dir.glob(File.join(Studio::ROOT, "lib", "studio", "sequence", "**", "*.rb")))
         files << File.join(Studio::ROOT, "lib", "studio", "sequence.rb")
 

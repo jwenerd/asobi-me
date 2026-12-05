@@ -1,6 +1,10 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# Compiles a sequence and builds its chunked HTML timeline player at
+# `exports/sequences/<slug>/preview.html` (cached per segment in `.cache/*.json`).
+# Pass `--no-open` in headless/CI runs and `--force` to bypass cached segments.
+
 require "optparse"
 require_relative "../lib/studio"
 

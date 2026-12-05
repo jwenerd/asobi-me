@@ -1,15 +1,17 @@
 # Asobi Creative Studio — Project Spec
 
-This workspace is a spec-driven creative coding studio built on the [`asobi`](https://asobi.myura.me/) Ruby gem (**Object to Art. Art to Object.**). Every creative piece lives in its own folder under `sketches/` with a brief `SPEC.md` and runnable `sketch.rb`.
+This workspace is a spec-driven creative coding studio built on the [`asobi`](https://asobi.myura.me/) Ruby gem (**Object to Art. Art to Object.**). Standalone creative pieces live under `sketches/` with a `SPEC.md` and `sketch.rb`, while multi-scene storyboarded animations live under `sequences/` powered by `Studio::Sequence`.
 
 ---
 
 ## 1. Environment & Tooling
 
 - **Ruby**: `3.4.1` pinned in `.ruby-version` (auto-activated via `chruby`).
-- **Gemfile**: `asobi` (`~> 0.2.1`, zero native dependencies) + `rake`.
-- **Media conversion**: `ffmpeg` (Homebrew) for converting browser-recorded `.webm` clips to `.mp4` or `.gif`.
-- **AI Agent Skill**: Official `asobi` skill installed at `.agents/skills/asobi/SKILL.md`.
+- **Gemfile**: `asobi` (`~> 0.2.1`, zero native dependencies) + `rake`, plus `rubocop`, `rubocop-performance`, and `rubocop-rake` in `:development, :test`.
+- **Media conversion**: `ffmpeg` (Homebrew) for converting browser-recorded `.webm` clips to `.mp4` or `.gif`, and stitching sequence segments into H.264 MP4s.
+- **Headless Sequence Rasterizer**: Node.js (`>= 22` for built-in global `WebSocket`, tested on v26) + Google Chrome / Chromium (override via `CHROME_BIN`) used by `bin/render-sequence`.
+- **Testing & Linting**: `bin/rubocop` (custom `Studio/*` cops included) and `ruby test/sequence_test.rb` (Minitest).
+- **AI Agent Skills**: `.agents/skills/asobi/SKILL.md` (78-word `asobi` API) and `.agents/skills/studio-sequences/SKILL.md` (`Studio::Sequence` contracts & workflow).
 
 ---
 
@@ -21,39 +23,62 @@ asobi-me/
 │   └── workflows/
 │       └── pages.yml          # GitHub Pages deploy on push to main (with export cache)
 ├── .ruby-version              # Pinned Ruby version (3.4.1)
-├── Gemfile / Gemfile.lock     # Bundled dependencies (asobi, rake; macOS + x86_64-linux)
+├── .rubocop.yml               # Studio formatting rules & custom asobi cops
+├── Gemfile / Gemfile.lock     # Bundled dependencies (asobi, rake, rubocop; macOS + x86_64-linux)
 ├── PROJECT_SPEC.md            # This studio specification
 ├── AGENTS.md                  # AI coding agent workspace instructions
 ├── README.md                  # Quick-start commands & cheat sheet
-├── Rakefile                   # Task wrappers (new, live, export, site, media)
-├── .agents/skills/asobi/      # Official asobi SKILL.md (78-word API + gotchas)
+├── Rakefile                   # Task wrappers (new, live, export, site, media, sequence:*, test)
+├── .agents/skills/
+│   ├── asobi/                 # Official asobi SKILL.md (78-word API + gotchas)
+│   └── studio-sequences/      # Studio::Sequence authoring, transitions & gotchas SKILL.md
 ├── bin/
 │   ├── setup                  # Verify Ruby + install gems
 │   ├── new-sketch             # Scaffold sketches/<slug>/ (SPEC.md + sketch.rb)
 │   ├── live                   # Start live-reloading browser preview
 │   ├── export                 # Headless SVG / standalone HTML exporter (per-sketch cached)
 │   ├── build-site             # Static gallery site builder -> _site/
-│   └── convert-video          # ffmpeg WebM -> MP4 / GIF helper
+│   ├── convert-video          # ffmpeg WebM -> MP4 / GIF helper
+│   ├── new-sequence           # Scaffold sequences/<slug>/ (SPEC.md + sequence.rb + scenes/)
+│   ├── preview-sequence       # Build & open chunked HTML timeline player
+│   ├── render-sequence        # Headless Chrome + ffmpeg cached MP4 video renderer
+│   └── rubocop                # Studio Ruby linter wrapper
 ├── lib/
-│   ├── studio.rb              # Shared loader for sketches & studio tools
+│   ├── studio.rb              # Shared loader for sketches, sequences & studio tools
+│   ├── rubocop/               # Custom Studio/* cops for asobi conventions
 │   └── studio/
 │       ├── palettes.rb        # Reusable color palettes
+│       ├── stage.rb           # Shared immutable Studio::Stage base class & format presets
+│       ├── sketch.rb          # Studio::Sketch::Stage & Studio.sketch DSL wrapper
 │       ├── exporter.rb        # Headless Asobi::Sketch evaluator & SHA256-cached exporter
-│       └── site_builder.rb    # Static gallery + viewer page generator
+│       ├── site_builder.rb    # Static gallery + viewer page generator
+│       ├── sequence.rb        # Studio::Sequence DSL & loader
+│       └── sequence/          # Stage, Scene, Element, Ease, Timeline, Transitions, Renderers, CDP script
 ├── templates/
 │   ├── SPEC.md.erb            # Per-project creative spec template
 │   ├── sketch.rb.erb          # Starter templates (generative/object/interactive)
-│   └── site/                  # Gallery index, sketch viewer shell & CSS templates
+│   ├── site/                  # Gallery index, sketch viewer shell & CSS templates
+│   └── sequence/              # Sequence SPEC, storyboard, scene & HTML timeline player templates
 ├── sketches/
 │   └── <slug>/
 │       ├── SPEC.md            # Creative brief, visual rules, gallery card metadata
-│       ├── sketch.rb          # Self-contained asobi sketch ending with `show`
+│       ├── sketch.rb          # Self-contained asobi sketch ending with `show` or `Studio.sketch`
 │       └── *.mp3 / *.wav      # Optional local audio for `play "track.mp3"`
+├── sequences/
+│   └── <slug>/
+│       ├── SPEC.md            # Sequence concept, preset, duration & scene/transition breakdown
+│       ├── sequence.rb        # Studio::Sequence.define storyboard DSL
+│       ├── scenes/*.rb        # Scene subclasses (render, optional enter/exit & elements_at)
+│       └── transitions/*.rb   # Optional custom Transition subclasses
+├── test/
+│   ├── sequence_test.rb       # Unit & integration tests for Studio::Sequence
+│   └── sketch_stage_test.rb   # Unit & integration tests for Studio::Stage & Studio.sketch
 ├── assets/
 │   ├── audio/                 # Shared audio library (copy or symlink into sketch folder)
 │   └── data/                  # Datasets (CSV/JSON/Ruby) for Object-to-Art visuals
 ├── exports/
-│   └── <slug>/                # Cached .svg, .html, .export-meta.json outputs (gitignored)
+│   ├── <slug>/                # Cached .svg, .html, .export-meta.json outputs (gitignored)
+│   └── sequences/<slug>/      # Cached preview.html, <slug>.mp4 & .cache/*.{json,mkv} (gitignored)
 └── _site/                     # Generated static GitHub Pages gallery (gitignored)
 ```
 
@@ -61,7 +86,7 @@ asobi-me/
 
 ## 3. Creative Project Lifecycle
 
-1. **Spec** — Run `bin/new-sketch <slug> [--type generative|object|interactive]` (or `bundle exec rake "new[<slug>,<type>]"`). Fill out `sketches/<slug>/SPEC.md` with the concept, mood/palette, motion/reactivity rules, and target outputs.
+1. **Spec** — Run `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic]` (or `bundle exec rake "new[<slug>,<type>,<preset>]"`). Fill out `sketches/<slug>/SPEC.md` with the concept, mood/palette, motion/reactivity rules, and target outputs.
 2. **Live Code** — Run `bin/live <slug>`. Save edits to `sketches/<slug>/sketch.rb` to see instant updates in the browser without resetting motion phase or restarting audio.
 3. **Extract Reusable Objects** — When a visual primitive or domain model proves reusable across sketches, move it into `lib/studio/<module>.rb` using `include Asobi::Art` and `def to_art`.
 4. **Export (Cached)** — Run `bin/export <slug>` (or `bin/export` for all sketches) to produce:
@@ -76,11 +101,18 @@ asobi-me/
 ## 4. Sketch Conventions
 
 - Keep every `sketches/<slug>/sketch.rb` directly runnable by `bundle exec asobi sketches/<slug>/sketch.rb`.
-- Always end a sketch with `show <picture_or_motion>, on: ..., paper: ..., grain: ...`.
+- Always end a sketch with either `show <picture_or_motion>, on: ..., paper: ..., grain: ...` or `Studio.sketch(preset: ..., on: ..., grain: ..., seed: ...) do |stage| ... end` (which wraps `Asobi::Sketch.show` using `Studio::Sketch::Stage`, a subclass of the shared `Studio::Stage`).
   - This allows both live preview (`bin/live`) and headless export (`bin/export`) to work automatically with zero boilerplate.
 - **Shared library usage**:
   ```ruby
   require_relative "../../lib/studio"
+  ```
+- **Stage & Preset DSL (optional / used by new templates)**:
+  ```ruby
+  Studio.sketch(preset: :square, on: Studio::Palettes.bg(:night), grain: true, seed: 42) do |stage|
+    rng = stage.rng(:stars)
+    # Use stage.width, stage.height, stage.half_w, stage.half_h, stage.world_path(...)
+  end
   ```
 - **Pure-Ruby domain models (Object to Art)**:
   - Define `def to_art` on your Ruby classes.
@@ -97,7 +129,81 @@ asobi-me/
 
 ---
 
-## 5. Key `asobi` Rules & Gotchas
+## 5. Multi-Scene Sequence System (`Studio::Sequence`)
+
+`Studio::Sequence` extends `asobi` for multi-scene, multi-transition storyboarded pieces (`sequences/<slug>/`) without `asobi`'s 900-frame single-Reel cap, while preserving pure immutable SVG composition.
+
+### Sketches vs. Sequences
+
+| Dimension | Sketch (`sketches/<slug>/`) | Sequence (`sequences/<slug>/`) |
+| :--- | :--- | :--- |
+| **Structure** | Single `sketch.rb` ending with `show` | `sequence.rb` DSL + `scenes/*.rb` (+ optional `transitions/*.rb`) |
+| **Max frames / playback** | Up to 900 frames in one `Asobi::Reel` | Arbitrary total duration via chunked segments (`SceneSegment` + `BridgeSegment`) |
+| **Interactivity / audio** | Native (`when_clicked`, `:mic`, `play`) | Non-interactive deterministic motion & video |
+| **Preview & export** | `bin/live`, `bin/export` (`.svg`/`.html`), `_site/` | `bin/preview-sequence` (chunked `preview.html`), `bin/render-sequence` (MP4) |
+
+### Pipeline Architecture
+
+```mermaid
+flowchart LR
+  SRC["sequences/&lt;slug&gt;/<br/>sequence.rb + scenes/*.rb"] --> LOAD["Studio::Sequence.load<br/>(auto-load + define)"]
+  LOAD --> COMPILE["Timeline.compile<br/>(SceneSegment &amp; BridgeSegment)"]
+  COMPILE --> RENDER["FrameRenderer.render_segment<br/>(Asobi::Memo + SVG.fragment)"]
+  RENDER --> PREVIEW["PreviewBuilder<br/>.cache/*.json -&gt; preview.html"]
+  RENDER --> VIDEO["VideoRenderer<br/>chrome_rasterizer.mjs (CDP)<br/>-&gt; .cache/*.mkv"]
+  VIDEO --> FFMPEG["ffmpeg concat<br/>-&gt; &lt;slug&gt;.mp4"]
+```
+
+### Sequence Lifecycle
+
+1. **Scaffold** — `bin/new-sequence <slug> [--preset reel|widescreen|square]` (or `bundle exec rake "sequence:new[<slug>,<preset>]"`).
+2. **Author** — Implement `Scene` subclasses in `sequences/<slug>/scenes/*.rb` and wire scenes/transitions in `sequences/<slug>/sequence.rb` (see `sequences/01-solar-greenhouse/` as the pilot reference).
+3. **Preview** — `bin/preview-sequence <slug> [--no-open] [--force]` builds a self-contained chunked HTML timeline player (`exports/sequences/<slug>/preview.html`) with play/pause (`Space`), frame stepping (`←`/`→`), timeline scrubbing, and scene jump buttons.
+4. **Render Video** — `bin/render-sequence <slug> [--force] [--repeat N] [--out PATH]` rasterizes each uncached segment in one persistent Headless Chrome page via `chrome_rasterizer.mjs` into lossless `.cache/*.mkv` segments and stitches them with `ffmpeg` into `exports/sequences/<slug>/<slug>.mp4`.
+5. **Lint & Test** — Run `bin/rubocop`, `ruby test/sequence_test.rb`, and `ruby test/sketch_stage_test.rb`.
+
+### Locked `Stage` Presets
+
+A `Sequence` creates one frozen `Studio::Sequence::Stage` (inheriting from the shared `Studio::Stage` base class in `lib/studio/stage.rb`) shared across all scenes and transitions:
+
+| Preset | Logical `paper` | `scale` | Output Pixels | Aspect |
+| :--- | :--- | :--- | :--- | :--- |
+| `:reel` | `[270, 480]` | `4` | `1080×1920` | 9:16 |
+| `:widescreen` | `[480, 270]` | `4` | `1920×1080` | 16:9 |
+| `:square` | `[360, 360]` | `3` | `1080×1080` | 1:1 |
+| `:landscape` | `[400, 300]` | `3` | `1200×900` | 4:3 |
+| `:classic` | `[220, 220]` | `4` | `880×880` | 1:1 |
+
+Custom `paper: [w, h]`, `scale:`, `fps:` (default `30`), `grain:` (default `false`), and `seed:` (default `42`) can be passed to `Studio::Sequence.define`. Scenes get `width`, `height`, `half_w`, `half_h`, `fps`, `world_path(points, smooth:, closed:)` (to keep world-space anchor coordinates instead of `Asobi.path`'s auto-centering), and `rng(subkey = nil)` (SHA256-isolated `::Random`).
+
+### 3-Tier Progressive Opt-In `Scene` Contract & Timing
+
+- **Tier 1 (Required)**: `#background` returning a 6-digit hex string (`"#rrggbb"`) and `#render(t)` returning `Asobi::Art` for `t ∈ [0, 1)`. Never call `show` inside a scene.
+- **Tier 2 (Optional — for `:choreography`)**: `#render_enter(t, u)` and `#render_exit(t, u)` (`u ∈ (0, 1)`), with default opacity-fade fallbacks.
+- **Tier 3 (Optional — for `:swarm_morph`)**: `#elements_at(t)` returning `Array<Studio::Sequence::Element>` (`:circle`, `:square`, `:rect`, `:pill`, `:arch`, `:diamond`, `:petal`, `:star`).
+- **Integer-Frame & Live Continuity**: `Timeline.compile` quantizes durations to integer frames (`[(duration * fps).round, 1].max`), renders each scene once per loop (`loop_frames`) and repeats it `loops` times in preview/concat, and appends a `1.5s` `:choreography` closing bridge when `loop: true` and `> 1` scenes omit a trailing transition. Across any `b`-frame bridge, `u = (idx + 1) / (b + 1)` stays strictly inside `(0, 1)` while `t_from` advances via live post-roll and `t_to` leads via live pre-roll so boundary frames never duplicate or stutter.
+
+### Built-In Transitions
+
+| Kind | Options (Defaults) | Scene Hooks Used | Notes |
+| :--- | :--- | :--- | :--- |
+| `:choreography` | `overlap: 0.35`, `ease: :in_out_cubic`, `bg_ease: ease` | `render_exit`, `render_enter` | Overlapping exit/enter windows around `u = 0.5` |
+| `:camera` | `mode: :pan`, `direction: :up`, `zoom: 3.0`, `focal: [0.0, 0.0]`, `ease: :in_out_cubic` | `render` | Pan (`:up/:down/:left/:right`) with 160px gradient seam band, or `:zoom_in`/`:zoom_out` |
+| `:swarm_morph` | `ease: :in_out_cubic`, `swirl: 0.35`, `stagger: 0.30`, `edge_fade: 0.18` | `elements_at`, `render` | Curved swirl arcs via `:circle` beads + OKLab color; falls back to `:crossfade` if empty |
+| `:crossfade` | `ease: :in_out_cubic` | `render` | Smooth opacity dissolve + OKLab background blend |
+| `:cut` | — | `render` | Hard cut at `u = 0.5` |
+
+Custom transitions subclass `Studio::Sequence::Transition` in `sequences/<slug>/transitions/*.rb` and implement `#render(from_scene:, to_scene:, t_from:, t_to:, u:, stage:)` returning `{ picture:, background: }`.
+
+### Caching & Known Caveats
+
+- **Per-segment SHA256 caching**: `PreviewBuilder` caches `.cache/<seg_id>_<digest>.json` and `VideoRenderer` caches `.cache/<seg_id>_<digest>.mkv` using `FrameRenderer.segment_digest` (which hashes `Gemfile.lock`, `lib/studio/stage.rb`, `lib/studio/sequence/**`, and `sequences/<slug>/**`). Changes to `lib/studio/palettes.rb`, `chrome_rasterizer.mjs`, or `templates/sequence/preview.html.erb` are not in the digest, so pass `--force` after editing them.
+- **Known issue — `bundle exec rake test`**: `minitest` is not in `Gemfile`, so `bundle exec rake test` raises `LoadError`. Run `ruby test/sequence_test.rb` and `ruby test/sketch_stage_test.rb` directly.
+- **Known issue — `bin/export --prune` / `rake site`**: `Studio::Exporter.prune!` currently removes any subdirectory in `exports/` not matching a sketch slug, which deletes `exports/sequences/`.
+
+---
+
+## 6. Key `asobi` Rules & Gotchas
 
 - Origin `[0, 0]` is at the center; positive `y` points **down** (`move(up: 20)` subtracts `y`).
 - Motion durations (`every:`) must be **non-negative** (`>= 0`). Use `clockwise: false` for reverse rotation/orbit.
@@ -106,7 +212,7 @@ asobi-me/
 
 ---
 
-## 6. Reference Links
+## 7. Reference Links
 
 - Official site: https://asobi.myura.me/
 - Step-by-step Guide: https://asobi.myura.me/guide

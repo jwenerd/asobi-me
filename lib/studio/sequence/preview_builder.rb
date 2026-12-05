@@ -7,7 +7,8 @@ require "json"
 
 module Studio
   class Sequence
-    # Builds the self-contained chunked Timeline Player HTML for local previewing.
+    # Builds the self-contained chunked Timeline Player HTML (`exports/sequences/<slug>/preview.html`).
+    # Caches rendered segment SVG frames per SHA256 digest in `.cache/<seg_id>_<digest>.json`.
     module PreviewBuilder
       TEMPLATE_PATH = File.join(Studio::ROOT, "templates", "sequence", "preview.html.erb")
 
@@ -15,6 +16,8 @@ module Studio
 
       module_function
 
+      # Compiles `sequence`, renders any uncached segments, and writes `preview.html`.
+      # Pass `force: true` to ignore `.cache/*.json` segments.
       def build(sequence, out_root: File.join(Studio::EXPORTS_DIR, "sequences"), force: false)
         compiled = sequence.compile
         stage = sequence.stage
@@ -43,6 +46,7 @@ module Studio
           "segments"     => rendered_segments
         }
 
+        # Escape `<` so SVG payloads inside inline `<script>` JSON cannot close the tag prematurely.
         payload_json = JSON.generate(payload).gsub("<", "\\u003c")
         html = render_template(sequence:, stage:, compiled:, payload_json:)
         html_path = File.join(out_dir, "preview.html")
@@ -63,6 +67,7 @@ module Studio
         ERB.new(template, trim_mode: "-").result(ctx.template_binding)
       end
 
+      # Isolated ERB evaluation scope exposing template locals and HTML escaping helper `#h`.
       class TemplateContext
         def initialize(locals)
           locals.each do |key, value|

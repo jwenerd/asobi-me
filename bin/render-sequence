@@ -1,6 +1,10 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+# Renders a sequence to H.264 MP4 (`exports/sequences/<slug>/<slug>.mp4` by default)
+# via Headless Chrome (`chrome_rasterizer.mjs`) + lossless `.cache/*.mkv` + `ffmpeg`.
+# Requires Node >= 22, Chrome/Chromium (override via `CHROME_BIN`), and `ffmpeg`.
+
 require "optparse"
 require_relative "../lib/studio"
 

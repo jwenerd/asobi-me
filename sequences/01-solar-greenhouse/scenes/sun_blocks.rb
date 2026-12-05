@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# Scene 1 (Warm Cream): Bauhaus blocks, sun discs, and a midsection ribbon.
+# Demonstrates Tier 2 `#render_enter`, Tier 3 `#elements_at` (shared directly with
+# `#render_layers` to feed `:swarm_morph`), and `world_path` for anchored curves.
 class SunBlocksScene < Studio::Sequence::Scene
   TAU = 2.0 * Math::PI
   Ease = Studio::Sequence::Ease

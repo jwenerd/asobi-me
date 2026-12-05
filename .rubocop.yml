@@ -63,9 +63,9 @@ Lint/NumberConversion:
     - "bin/**/*"
     - "lib/**/*"
 
-# Creative-coding sketches legitimately define multiple domain classes in one
-# sketch.rb, use standard short math parameters (t, x, y, dx, dy, r, etc.),
-# and use `::Random` to avoid shadowing by `Asobi::Random` inside sketch eval.
+# Creative-coding sketches and sequence scenes legitimately define multiple domain
+# classes in one file, use short math parameters (t, u, x, y, dx, dy, r, etc.),
+# and use `::Random` to avoid shadowing by `Asobi::Random` inside eval contexts.
 Style/OneClassPerFile:
   Exclude:
     - "sketches/**/*"
@@ -107,7 +107,8 @@ Performance/Sum:
     - "sketches/**/*"
     - "sequences/**/*"
 
-# Custom studio cops for `asobi` sketch conventions & runtime gotchas
+# Custom studio cops for `asobi` sketch conventions & runtime gotchas.
+# Scoped to `sketches/**/*` (sequences do not call top-level `show`, `rand`, or reactive `sounding`).
 Studio/TopLevelRandomInSketch:
   Enabled: true
   Include:

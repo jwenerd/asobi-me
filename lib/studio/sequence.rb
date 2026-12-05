@@ -12,9 +12,17 @@ require "studio/sequence/video_renderer"
 
 module Studio
   # Multi-scene sequence container, storyboard DSL, and loader.
+  #
+  # A sequence locks one immutable `Stage` (paper, scale, fps, grain, seed) and
+  # collects an ordered list of `#scene` and `#transition` entries via
+  # `Studio::Sequence.define`. Call `#compile` to quantize durations into an
+  # exact integer-frame `Timeline` (auto-wrapping closing transitions when
+  # `loop: true`).
   class Sequence
     attr_reader :slug, :title, :stage, :entries, :source_dir
 
+    # Creates a sequence and locks its immutable `Stage`.
+    # When `paper:` or `scale:` is omitted, dimensions resolve from `Stage::PRESETS[preset]`.
     def initialize(slug:, title: nil, preset: :reel, paper: nil, scale: nil, fps: 30,
                    grain: false, seed: 42, loop: true, source_dir: nil)
       @slug = slug.to_s
@@ -27,6 +35,9 @@ module Studio
 
     def loop? = @loop
 
+    # Appends a `Scene` entry. `duration:` is quantized to integer frames (`loop_frames`);
+    # `loops:` repeats that pre-rendered loop without re-evaluating frames; any extra
+    # keyword arguments are forwarded to `scene_class.new(stage, **)` via `scene.options`.
     def scene(name, scene_class, duration:, loops: 1, **)
       unless scene_class.is_a?(Class) && scene_class <= Scene
         raise ArgumentError, "Expected a Studio::Sequence::Scene subclass for :#{name}, got #{scene_class.inspect}"
@@ -50,6 +61,9 @@ module Studio
       self
     end
 
+    # Appends a `Transition` bridge between adjacent scenes. Must follow a scene
+    # (never first or consecutive). Extra keyword arguments are forwarded to
+    # `Transitions.build(kind_or_class, **)` (stored in `transition.options`).
     def transition(kind_or_class, duration: 1.5, **)
       raise ArgumentError, "Transition cannot appear before the first scene" if @entries.empty?
       if @entries.last[:kind] == :transition
@@ -68,17 +82,26 @@ module Studio
       self
     end
 
+    # Compiles entries into exact integer-frame `SceneSegment` and `BridgeSegment` entries.
     def compile
       Timeline.compile(self)
     end
 
     class << self
+      # Evaluates a sequence DSL block (`scene`, `transition`) and returns the Sequence.
       def define(slug:, **, &block)
         seq = new(slug:, **)
         seq.instance_eval(&block) if block
         seq
       end
 
+      # Loads `sequences/<slug>/sequence.rb` (or an explicit file path).
+      #
+      # Auto-loads all `scenes/**/*.rb` and `transitions/**/*.rb` files in the sequence
+      # directory via `Kernel.load` into the global namespace before evaluating
+      # `sequence.rb` against `TOPLEVEL_BINDING`. Keep scene/transition class names
+      # distinct across sequences if multiple sequences are loaded in one process.
+      # Sets `@source_dir` so `FrameRenderer.segment_digest` hashes all local `.rb` files.
       def load(slug_or_path)
         path = resolve_sequence_path(slug_or_path)
         dir = File.dirname(path)

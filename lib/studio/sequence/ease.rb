@@ -22,6 +22,8 @@ module Studio
         fa + (fb - fa) * Float(u)
       end
 
+      # Linearly remaps `value` from `[in_min, in_max]` into `[out_min, out_max]`.
+      # Guards against zero-width input spans and clamps `u` to `[0, 1]` by default.
       def remap(value, in_min, in_max, out_min = 0.0, out_max = 1.0, clamp_result: true)
         span = Float(in_max - in_min)
         u = span.abs < 1e-12 ? 0.0 : (Float(value) - Float(in_min)) / span
@@ -71,22 +73,27 @@ module Studio
         end
       end
 
+      # Cubic ease-out with intentional overshoot past `1.0` before settling.
       def out_back(u, overshoot: 1.70158)
         c = clamp(u) - 1.0
         1.0 + (overshoot + 1.0) * (c**3) + overshoot * (c**2)
       end
 
+      # Cubic ease-in with intentional anticipation dip below `0.0` before advancing.
       def in_back(u, overshoot: 1.70158)
         c = clamp(u)
         (overshoot + 1.0) * (c**3) - overshoot * (c**2)
       end
 
+      # Shortest signed circular distance from `center` to `t` on `[0, 1)`, returning `[-0.5, 0.5]`.
       def wrapped_delta(t, center)
         d = (Float(t) - Float(center)) % 1.0
         d -= 1.0 if d > 0.5
         d
       end
 
+      # Seam-safe asymmetric raised-cosine pulse peaking at `1.0` when `t == center`,
+      # rising over `rise` and decaying over `fall` across the `t = 0 / 1` loop boundary.
       def periodic_pulse(t, center, rise, fall)
         d = wrapped_delta(t, center)
         u = d < 0.0 ? 1.0 + d / Float(rise) : 1.0 - d / Float(fall)
@@ -95,11 +102,13 @@ module Studio
         0.5 - 0.5 * Math.cos(Math::PI * u)
       end
 
+      # Named easing curves accepted by `Ease.apply` and built-in transitions.
       CURVES = %i[
         linear smoothstep smootherstep in_cubic out_cubic in_out_cubic
         in_out_quint out_back in_back
       ].freeze
 
+      # Evaluates a named curve from `CURVES` (defaults nil to `:linear`).
       def apply(name, u)
         sym = (name || :linear).to_sym
         raise ArgumentError, "Unknown ease curve: #{name.inspect}" unless CURVES.include?(sym)
@@ -108,7 +117,10 @@ module Studio
       end
 
       # --- Perceptual OKLab Color Interpolation ----------------------------
+      # Uses Björn Ottosson's OKLab color space (sRGB -> linear -> LMS -> OKLab)
+      # so cross-palette blends stay perceptually smooth without muddy sRGB midpoints.
 
+      # Parses `#rgb` or `#rrggbb` into `[r, g, b]` integers (`0..255`).
       def hex_to_rgb(hex)
         clean = hex.to_s.strip.delete_prefix("#")
         clean = clean.chars.map { |ch| ch * 2 }.join if clean.length == 3
@@ -170,6 +182,8 @@ module Studio
         [linear_to_srgb(r), linear_to_srgb(g), linear_to_srgb(bl)]
       end
 
+      # Perceptually blends two hex colors (`#rgb` / `#rrggbb`) in OKLab for `u` in `[0, 1]`,
+      # returning a lowercase `#rrggbb` string (exact inputs at `u <= 0` / `u >= 1`).
       def lerp_color(hex_a, hex_b, u)
         c = clamp(u)
         return hex_a if c <= 0.0

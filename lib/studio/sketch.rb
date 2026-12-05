@@ -12,6 +12,8 @@ module Studio
 
       def initialize(preset: :square, paper: nil, scale: nil, fps: 30, grain: nil, seed: 42,
                      on: :white, controls: true)
+        # Preserve `raw_grain` (including `nil`) for `Asobi::Sketch.show`, while coercing
+        # `grain` to boolean/numeric for `Studio::Stage#grain_svg` generation.
         super(
           preset:,
           paper:,
@@ -25,6 +27,7 @@ module Studio
         )
       end
 
+      # Options forwarded directly to `Asobi::Sketch.show` / `Asobi::Reel`.
       def show_options
         { on: @on, paper: @paper, grain: @raw_grain, controls: @controls }
       end
@@ -41,6 +44,9 @@ module Studio
 
   module_function
 
+  # Evaluates a standalone sketch inside an immutable `Studio::Sketch::Stage` and registers
+  # the resulting `Asobi::Art` or `Asobi::Motion` with `Asobi::Sketch.show` so `bin/live`,
+  # `bin/export`, and `bin/build-site` work seamlessly without trailing `show` boilerplate.
   def sketch(preset: :square, paper: nil, scale: nil, fps: 30, on: :white, grain: nil, seed: 42,
              controls: true)
     raise ArgumentError, "Studio.sketch requires a block" unless block_given?

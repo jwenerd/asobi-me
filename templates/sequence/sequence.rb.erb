@@ -2,6 +2,10 @@
 
 require_relative "../../lib/studio"
 
+# Multi-scene sequence storyboard.
+# Presets: :reel (1080x1920), :widescreen (1920x1080), :square (1080x1080).
+# Built-in transitions: :choreography, :camera, :swarm_morph, :crossfade, :cut.
+# When `loop: true`, the final transition wraps cleanly back to the opening scene.
 Studio::Sequence.define(
   slug:   "<%= slug %>",
   title:  "<%= title %>",

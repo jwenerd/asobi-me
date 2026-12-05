@@ -2,6 +2,8 @@
 
 require_relative "../../lib/studio"
 
+# Canonical 4-scene 9:16 pilot sequence exercising :swarm_morph, :camera, and
+# :choreography transitions across a seamless 45.0s / 1,350-frame mega-loop.
 Studio::Sequence.define(
   slug:   "01-solar-greenhouse",
   title:  "Solar Greenhouse",

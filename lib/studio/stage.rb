@@ -7,6 +7,13 @@ module Studio
   # export `scale`, `fps`, `grain`, and deterministic derived RNG seeds across both
   # standalone sketches (`Studio::Sketch::Stage`) and multi-scene sequences (`Studio::Sequence::Stage`).
   class Stage
+    # Compact logical `paper` coordinates keep stroke widths and radii consistent across
+    # presets, while `scale` multiplies up to target pixel dimensions:
+    #   :reel       -> [270, 480] * 4 = 1080x1920 (9:16 vertical)
+    #   :widescreen -> [480, 270] * 4 = 1920x1080 (16:9 horizontal)
+    #   :square     -> [360, 360] * 3 = 1080x1080 (1:1 square)
+    #   :landscape  -> [400, 300] * 3 = 1200x900  (4:3 horizontal)
+    #   :classic    -> [220, 220] * 4 = 880x880   (1:1 compact studio card)
     PRESETS = {
       reel:       { paper: [270, 480].freeze, scale: 4 }.freeze,
       widescreen: { paper: [480, 270].freeze, scale: 4 }.freeze,
@@ -58,12 +65,17 @@ module Studio
       @output_height = (@height * @scale).round
       @grain = grain
       @seed = Integer(seed)
+      # Centered SVG viewBox `[-half_w, -half_h, width, height]` matching asobi's `[0, 0]` origin.
       @view_box = Asobi::SVG.view(nil, paper: @paper).map { |v| Float(v).round(3) }.freeze
+      # Precompute static grain overlay once per stage so frames only swap `#layer` markup.
       @grain_svg = build_grain_svg.freeze
+      # Subclass hook runs before `freeze` so subclasses can bind extra immutable state.
       configure(**)
       freeze
     end
 
+    # Returns a deterministic `::Random` isolated to `key` via SHA256(seed:key),
+    # so adding or reordering scenes/layers never perturbs another stream.
     def rng(key)
       digest = Digest::SHA256.hexdigest("#{seed}:#{key}")
       ::Random.new(Integer(digest[0, 16], 16))

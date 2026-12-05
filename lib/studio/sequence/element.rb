@@ -2,12 +2,17 @@
 
 module Studio
   class Sequence
+    # Primitive shapes supported by `Element#to_art` and `SwarmMorph`.
     ELEMENT_SHAPES = %i[circle square rect pill arch diamond petal star].freeze
 
-    # Immutable geometric element descriptor used by Element Swarm Morph transitions.
+    # Immutable geometric element descriptor used by `SwarmMorph` transitions (and
+    # optionally shared directly with a scene's own `#render(t)` geometry).
     Element = Data.define(
       :x, :y, :radius, :color, :opacity, :shape, :rotation, :width, :height
     ) do
+      # Constructs a normalized `Element`. `width` and `height` default to `2 * radius`
+      # when omitted; `:circle`, `:diamond`, and `:star` use `radius`, while `:rect`,
+      # `:pill`, `:arch`, and `:petal` use `width`/`height` (`:square` uses the larger).
       def self.build(
         x: 0.0,
         y: 0.0,
@@ -36,6 +41,10 @@ module Studio
         )
       end
 
+      # Interpolates between `from_el` and `to_el` over `u` in `[0.0, 1.0]`:
+      # - Position follows a perpendicular sine-arch arc (`swirl * dist * dir`, peaking at `u = 0.5`).
+      # - Shape performs a 3-phase handoff (`< 0.35` source -> `0.35..0.65` `:circle` seed bead -> `> 0.65` target).
+      # - Color blends perceptually via `Ease.lerp_color` (OKLab); dimensions clamp above zero.
       def self.interpolate(from_el, to_el, u, swirl: 0.0, dir: 1.0)
         c = Ease.clamp(u)
         dx = to_el.x - from_el.x
@@ -62,6 +71,7 @@ module Studio
                   :circle
                 end
 
+        # Minimum size floors (`0.5` / `1.0`) prevent degenerate zero-area SVG primitives.
         build(
           x:,
           y:,
@@ -75,7 +85,9 @@ module Studio
         )
       end
 
+      # Materializes this descriptor into an `Asobi::Art` centered at `(x, y)`.
       def to_art
+        # Cull sub-pixel or near-invisible particles early to keep SVG output compact.
         return Asobi.nothing if opacity <= 0.005 || radius <= 0.05
 
         pic =
@@ -91,8 +103,10 @@ module Studio
           when :arch
             arch_art(width, height)
           when :diamond
+            # Inscribed diagonal of `radius * sqrt(2)` matches circle half-extent.
             Asobi.square(radius * 1.414).rotate(45)
           when :petal
+            # `Asobi.petal` anchors at its base; shift down so the petal rotates around its midpoint.
             Asobi.petal(height, width).move(down: height / 2.0)
           when :star
             Asobi.star(points: 6, radius:, inner: radius * 0.45)
@@ -106,6 +120,7 @@ module Studio
 
       private
 
+      # Capsule built from a center rect capped with two end circles (collapses to a circle when `span <= 0.01`).
       def pill_art(w, h)
         if w >= h
           r = h / 2.0
@@ -122,6 +137,7 @@ module Studio
         end
       end
 
+      # Flat-bottomed arch built from a top dome circle overlapping a rectangular base stem.
       def arch_art(w, h)
         r = w / 2.0
         stem_h = [h - r, 0.0].max

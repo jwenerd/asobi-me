@@ -131,3 +131,13 @@ Enhance audio-reactive (`:mic` / `:music`) development inside `bin/playground`:
 1. **Parameterized Generative Bloom**: Sliders for petal count, inner radius, twist angle, glow size, color gradient, and loop duration — great for testing fast preview + full-loop rebuild + write-back to `sketch.rb`.
 2. **Audio-Reactive VJ Rings / Grid**: `by(:mic, :low / :mid / :high / :pitch)` + `on_beat` paired with the playground's live FFT meters, device picker, and silent beat-tap tester.
 3. **MIDI Visual Pad / Synth Instrument**: Grid of reactive shapes (`when_pressed` + `sounding` notes/drums) triggered by either computer keyboard or a MIDI controller pad/keyboard, with CC knobs modulating glow/scale/color.
+
+---
+
+## 6. Known Follow-Up Fixes (Sequence System Audit)
+
+Audit notes from PR #9 (`Studio::Sequence`) to address in a dedicated follow-up code PR:
+
+1. **Add `minitest` to `Gemfile`**: `Rakefile` defines `task :test` calling `ruby test/sequence_test.rb`, which currently fails under `bundle exec rake test` (`LoadError: cannot load such file -- minitest/autorun`) because `minitest` is missing from `Gemfile` (`group :development, :test`).
+2. **Protect `exports/sequences/` from `Studio::Exporter.prune!`**: `bin/export --prune` and `bundle exec rake site` currently remove `exports/sequences/` because `Studio::Exporter.prune!` (`lib/studio/exporter.rb`) deletes any directory inside `exports/` that does not match a sketch slug.
+3. **Expand `FrameRenderer.source_files_for` cache inputs**: `lib/studio/sequence/frame_renderer.rb` currently hashes `Gemfile.lock`, `lib/studio/sequence/**/*.rb`, and `sequence.source_dir/**/*.rb`, omitting `lib/studio/palettes.rb`, `lib/studio/sequence/chrome_rasterizer.mjs`, and `templates/sequence/preview.html.erb` (and `Studio::Sequence.load` should sort `Dir.glob` results for deterministic load order).
