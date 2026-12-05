@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= h(sequence.title) %> — Asobi Sequence Preview</title>
+  <style>
+    :root {
+      --bg: #0c0d12;
+      --panel: #151722;
+      --border: #272b3d;
+      --text: #eceff7;
+      --muted: #8b93ad;
+      --accent: #ff6b4a;
+      --scene: #3b82f6;
+      --bridge: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      overflow: hidden;
+    }
+    .layout {
+      display: grid;
+      grid-template-rows: 48px 1fr auto;
+      height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+    }
+    header .title {
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    header .meta {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    main {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      min-height: 0;
+    }
+    .stage-wrap {
+      position: relative;
+      height: 100%;
+      max-height: 100%;
+      max-width: 100%;
+      aspect-ratio: <%= stage.width %> / <%= stage.height %>;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    svg#stage {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    footer {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 12px 18px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .timeline-track {
+      position: relative;
+      height: 26px;
+      background: #0e1018;
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      user-select: none;
+    }
+    .seg-block {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      padding: 0 6px;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-right: 1px solid rgba(12, 13, 18, 0.7);
+      color: rgba(255, 255, 255, 0.9);
+    }
+    .seg-block.scene { background: rgba(59, 130, 246, 0.28); }
+    .seg-block.bridge { background: rgba(168, 85, 247, 0.24); color: rgba(255, 255, 255, 0.72); }
+    .seg-block.active.scene { background: rgba(59, 130, 246, 0.55); }
+    .seg-block.active.bridge { background: rgba(168, 85, 247, 0.50); }
+    .playhead {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--accent);
+      pointer-events: none;
+      box-shadow: 0 0 8px var(--accent);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button {
+      background: #1f2333;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:hover { background: #2a2f45; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.jump.active {
+      border-color: var(--scene);
+      background: rgba(59, 130, 246, 0.25);
+    }
+    .hud {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <header>
+      <div class="title"><%= h(sequence.title) %> <span class="meta">(<%= h(sequence.slug) %>)</span></div>
+      <div class="meta">
+        <%= stage.output_width %>&times;<%= stage.output_height %> &middot;
+        <%= stage.fps %> fps &middot;
+        <%= format("%.2fs", compiled.total_duration) %> (<%= compiled.total_frames %> frames)
+        <%= sequence.loop? ? "&middot; Loop" : "" %>
+      </div>
+    </header>
+
+    <main>
+      <div class="stage-wrap">
+        <svg id="stage" xmlns="http://www.w3.org/2000/svg"
+             viewBox="<%= stage.view_box.join(" ") %>"
+             stroke-linejoin="round" stroke-linecap="round">
+          <rect id="bg" x="<%= stage.view_box[0] %>" y="<%= stage.view_box[1] %>"
+                width="<%= stage.view_box[2] %>" height="<%= stage.view_box[3] %>" fill="#000"/>
+          <g id="layer"></g>
+          <g id="grain"><%= stage.grain_svg %></g>
+        </svg>
+      </div>
+    </main>
+
+    <footer>
+      <div class="timeline-track" id="track">
+        <div class="playhead" id="playhead"></div>
+      </div>
+      <div class="controls">
+        <div class="btn-group">
+          <button class="primary" id="playBtn">Pause</button>
+          <button id="prevBtn" title="Previous frame (Left Arrow)">&larr;</button>
+          <button id="nextBtn" title="Next frame (Right Arrow)">&rarr;</button>
+          <span class="hud" id="hud">0 / <%= compiled.total_frames %></span>
+        </div>
+        <div class="btn-group" id="jumps"></div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const DATA = <%= payload_json %>;
+    const totalFrames = DATA.total_frames;
+    const fps = DATA.fps;
+    const segments = DATA.segments;
+
+    const bgEl = document.getElementById("bg");
+    const layerEl = document.getElementById("layer");
+    const trackEl = document.getElementById("track");
+    const playheadEl = document.getElementById("playhead");
+    const playBtn = document.getElementById("playBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const hudEl = document.getElementById("hud");
+    const jumpsEl = document.getElementById("jumps");
+
+    const blockEls = [];
+    const jumpEls = new Map();
+
+    segments.forEach((seg, idx) => {
+      const pct = (seg.total_frames / totalFrames) * 100;
+      const block = document.createElement("div");
+      block.className = `seg-block ${seg.kind}`;
+      block.style.width = `${pct}%`;
+      block.title = `${seg.label} (${seg.total_frames}f)`;
+      block.textContent = seg.kind === "scene" ? seg.label : "→";
+      trackEl.insertBefore(block, playheadEl);
+      blockEls.push(block);
+
+      if (seg.kind === "scene") {
+        const btn = document.createElement("button");
+        btn.className = "jump";
+        btn.textContent = seg.label;
+        btn.addEventListener("click", () => {
+          frameIndex = seg.start_frame;
+          renderFrame(frameIndex);
+        });
+        jumpsEl.appendChild(btn);
+        jumpEls.set(idx, btn);
+      }
+    });
+
+    function findSegment(globalFrame) {
+      for (let i = 0; i < segments.length; i++) {
+        const s = segments[i];
+        if (globalFrame >= s.start_frame && globalFrame < s.end_frame) {
+          return [i, s];
+        }
+      }
+      return [0, segments[0]];
+    }
+
+    let frameIndex = 0;
+    let playing = true;
+    let lastTime = performance.now();
+    let acc = 0;
+    let lastRenderedSeg = -1;
+
+    function renderFrame(idx) {
+      const fIdx = ((idx % totalFrames) + totalFrames) % totalFrames;
+      const [segIdx, seg] = findSegment(fIdx);
+      const localIdx = (fIdx - seg.start_frame) % seg.frames.length;
+      const frame = seg.frames[localIdx];
+
+      bgEl.setAttribute("fill", frame.bg);
+      layerEl.innerHTML = frame.svg;
+
+      playheadEl.style.left = `${(fIdx / totalFrames) * 100}%`;
+      const secs = (fIdx / fps).toFixed(2);
+      hudEl.textContent = `${secs}s · frame ${fIdx + 1}/${totalFrames} · ${seg.label}`;
+
+      if (lastRenderedSeg !== segIdx) {
+        blockEls.forEach((b, i) => b.classList.toggle("active", i === segIdx));
+        jumpEls.forEach((btn, i) => btn.classList.toggle("active", i === segIdx));
+        lastRenderedSeg = segIdx;
+      }
+    }
+
+    function setPlaying(next) {
+      playing = next;
+      playBtn.textContent = playing ? "Pause" : "Play";
+      lastTime = performance.now();
+    }
+
+    playBtn.addEventListener("click", () => setPlaying(!playing));
+    prevBtn.addEventListener("click", () => {
+      setPlaying(false);
+      frameIndex = (frameIndex - 1 + totalFrames) % totalFrames;
+      renderFrame(frameIndex);
+    });
+    nextBtn.addEventListener("click", () => {
+      setPlaying(false);
+      frameIndex = (frameIndex + 1) % totalFrames;
+      renderFrame(frameIndex);
+    });
+
+    let scrubbing = false;
+    function scrubToClientX(clientX) {
+      const rect = trackEl.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(0.99999, (clientX - rect.left) / rect.width));
+      frameIndex = Math.floor(ratio * totalFrames);
+      renderFrame(frameIndex);
+    }
+
+    trackEl.addEventListener("pointerdown", (e) => {
+      scrubbing = true;
+      setPlaying(false);
+      trackEl.setPointerCapture(e.pointerId);
+      scrubToClientX(e.clientX);
+    });
+    trackEl.addEventListener("pointermove", (e) => {
+      if (scrubbing) scrubToClientX(e.clientX);
+    });
+    trackEl.addEventListener("pointerup", () => { scrubbing = false; });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space") {
+        e.preventDefault();
+        setPlaying(!playing);
+      } else if (e.code === "ArrowLeft") {
+        e.preventDefault();
+        setPlaying(false);
+        frameIndex = (frameIndex - 1 + totalFrames) % totalFrames;
+        renderFrame(frameIndex);
+      } else if (e.code === "ArrowRight") {
+        e.preventDefault();
+        setPlaying(false);
+        frameIndex = (frameIndex + 1) % totalFrames;
+        renderFrame(frameIndex);
+      }
+    });
+
+    function tick(now) {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+      if (playing) {
+        acc += dt;
+        const step = 1 / fps;
+        if (acc >= step) {
+          const advance = Math.floor(acc / step);
+          acc -= advance * step;
+          frameIndex = (frameIndex + advance) % totalFrames;
+          renderFrame(frameIndex);
+        }
+      }
+      requestAnimationFrame(tick);
+    }
+
+    renderFrame(0);
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

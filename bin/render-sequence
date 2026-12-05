@@ -1,0 +1,49 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "optparse"
+require_relative "../lib/studio"
+
+options = { force: false, repeat: 1, out: nil }
+parser = OptionParser.new do |o|
+  o.banner = "Usage: bin/render-sequence <slug-or-path> [--force] [--repeat N] [--out PATH]"
+  o.on("-f", "--force", "Re-render and re-rasterize all segments") do
+    options[:force] = true
+  end
+  o.on("-r", "--repeat N", Integer, "Repeat the full sequence N times in the output MP4 (default: 1)") do |n|
+    options[:repeat] = n
+  end
+  o.on("-o", "--out PATH", "Output MP4 file path") do |path|
+    options[:out] = path
+  end
+  o.on("-h", "--help", "Show help") do
+    puts o
+    exit 0
+  end
+end
+
+parser.parse!(ARGV)
+target = ARGV.shift
+if target.nil? || target.strip.empty?
+  warn parser.banner
+  exit 1
+end
+
+sequence = Studio::Sequence.load(target)
+result = Studio::Sequence::VideoRenderer.render(
+  sequence,
+  out_path: options[:out],
+  force:    options[:force],
+  repeat:   options[:repeat]
+)
+
+puts "[#{result.slug}] rendered #{result.total_frames} frames " \
+     "(#{format('%.2fs', result.total_duration)} @ #{sequence.stage.fps}fps, " \
+     "#{sequence.stage.output_width}x#{sequence.stage.output_height})"
+result.segments.each do |seg|
+  tag = seg.cached ? "cached" : "rendered"
+  puts format("  %-34s %3df x%d (%s)", seg.id, seg.frames, seg.loops, tag)
+end
+rel = result.mp4_path.sub("#{Studio::ROOT}/", "")
+size_mb = (File.size(result.mp4_path) / (1024.0 * 1024.0)).round(2)
+puts "  -> #{rel} (#{size_mb} MB)"

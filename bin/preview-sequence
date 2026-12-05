@@ -1,0 +1,41 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "optparse"
+require_relative "../lib/studio"
+
+options = { open_browser: true, force: false }
+parser = OptionParser.new do |o|
+  o.banner = "Usage: bin/preview-sequence <slug-or-path> [--no-open] [--force]"
+  o.on("--no-open", "Build preview HTML without opening the browser") do
+    options[:open_browser] = false
+  end
+  o.on("-f", "--force", "Re-render cached SVG segments") do
+    options[:force] = true
+  end
+  o.on("-h", "--help", "Show help") do
+    puts o
+    exit 0
+  end
+end
+
+parser.parse!(ARGV)
+target = ARGV.shift
+if target.nil? || target.strip.empty?
+  warn parser.banner
+  exit 1
+end
+
+sequence = Studio::Sequence.load(target)
+result = Studio::Sequence::PreviewBuilder.build(sequence, force: options[:force])
+
+rel = result.html_path.sub("#{Studio::ROOT}/", "")
+size_kb = (File.size(result.html_path) / 1024.0).round(1)
+puts "[#{result.slug}] preview built (#{result.segments_count} segments, " \
+     "#{result.total_frames} frames, #{format('%.2fs', result.total_duration)})"
+puts "  -> #{rel} (#{size_kb} KB)"
+
+if options[:open_browser]
+  opener = RbConfig::CONFIG["host_os"]&.match?(/darwin/i) ? "open" : "xdg-open"
+  system(opener, result.html_path)
+end

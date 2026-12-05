@@ -88,4 +88,49 @@ task :format do
   sh(File.join(Studio::ROOT, "bin", "rubocop"), "-a")
 end
 
+desc "List all sequences in sequences/"
+task :sequences do
+  seqs = Dir.glob(File.join(Studio::SEQUENCES_DIR, "*", "sequence.rb"))
+  if seqs.empty?
+    puts "No sequences yet. Create one with: bin/new-sequence my-sequence"
+  else
+    seqs.each do |path|
+      slug = File.basename(File.dirname(path))
+      spec = File.join(File.dirname(path), "SPEC.md")
+      status = File.file?(spec) ? "SPEC.md" : "no spec"
+      puts format("  %-30s (%s)  %s", slug, status, path.sub("#{Studio::ROOT}/", ""))
+    end
+  end
+end
+
+namespace :sequence do
+  desc "Scaffold a new sequence: rake 'sequence:new[slug,preset]'"
+  task :new, [:slug, :preset] do |_t, args|
+    abort "Usage: bundle exec rake 'sequence:new[my-seq,reel]'" if args[:slug].to_s.empty?
+
+    cmd = [File.join(Studio::ROOT, "bin", "new-sequence"), args[:slug]]
+    cmd += ["--preset", args[:preset]] unless args[:preset].to_s.empty?
+    sh(*cmd)
+  end
+
+  desc "Build and open HTML timeline preview: rake 'sequence:preview[slug]'"
+  task :preview, [:slug] do |_t, args|
+    abort "Usage: bundle exec rake 'sequence:preview[01-solar-greenhouse]'" if args[:slug].to_s.empty?
+
+    sh(File.join(Studio::ROOT, "bin", "preview-sequence"), args[:slug])
+  end
+
+  desc "Render sequence MP4 video: rake 'sequence:render[slug]'"
+  task :render, [:slug] do |_t, args|
+    abort "Usage: bundle exec rake 'sequence:render[01-solar-greenhouse]'" if args[:slug].to_s.empty?
+
+    sh(File.join(Studio::ROOT, "bin", "render-sequence"), args[:slug])
+  end
+end
+
+desc "Run sequence unit and integration tests"
+task :test do
+  ruby File.join(Studio::ROOT, "test", "sequence_test.rb")
+end
+
 task default: :list
