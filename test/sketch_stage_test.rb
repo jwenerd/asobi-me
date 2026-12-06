@@ -67,6 +67,12 @@ class SketchStageTest < Minitest::Test
     assert_equal true, shown.grain
     assert_equal false, shown.controls
 
+    clipped_svg = piece.at(0.0).to_svg(paper: [270, 480])
+    assert_includes clipped_svg, '<rect x="-135" y="-240" width="270" height="480"/></mask>'
+
+    unclipped = Studio.sketch(preset: :reel, clip: false) { |_s| circle(24).colored("#ffbe0b") }
+    refute_includes unclipped.to_svg(paper: [270, 480]), "</mask>"
+
     Dir.mktmpdir do |tmpdir|
       sketch_dir = File.join(tmpdir, "99-dsl-smoke")
       out_root = File.join(tmpdir, "exports")
