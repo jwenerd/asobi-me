@@ -198,6 +198,20 @@
       border-color: var(--scene);
       background: rgba(59, 130, 246, 0.25);
     }
+    input.frame-input {
+      width: 68px;
+      background: #10121b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    input.frame-input:focus {
+      outline: none;
+      border-color: var(--scene);
+    }
     .hud {
       font-size: 12px;
       color: var(--muted);
@@ -265,6 +279,8 @@
           <button class="primary" id="playBtn">Pause</button>
           <button id="prevBtn" title="Previous frame (Left Arrow)">&larr;</button>
           <button id="nextBtn" title="Next frame (Right Arrow)">&rarr;</button>
+          <input class="frame-input" id="frameInput" type="number" min="0" max="<%= compiled.total_frames - 1 %>" value="0" aria-label="Go to frame" title="0-based frame index (Enter to jump)">
+          <button id="goFrameBtn" title="Jump to frame">Go</button>
           <% end -%>
           <span class="hud" id="hud">0 / <%= compiled.total_frames %></span>
         </div>
@@ -299,6 +315,8 @@
     const advancedControlsEl = document.getElementById("advancedControls");
     const prevBtn = document.getElementById("prevBtn");
     const nextBtn = document.getElementById("nextBtn");
+    const frameInput = document.getElementById("frameInput");
+    const goFrameBtn = document.getElementById("goFrameBtn");
     const hudEl = document.getElementById("hud");
     const jumpsEl = document.getElementById("jumps");
 
@@ -354,6 +372,9 @@
 
       bgEl.setAttribute("fill", frame.bg);
       layerEl.innerHTML = frame.svg;
+      if (frameInput && document.activeElement !== frameInput) {
+        frameInput.value = String(fIdx);
+      }
 
       playheadEl.style.left = `${(fIdx / totalFrames) * 100}%`;
       if (GALLERY_MODE) {
@@ -396,20 +417,41 @@
       });
     }
 
+    function jumpToFrame(idx, pause = true) {
+      if (!Number.isFinite(idx)) return;
+      if (pause) setPlaying(false);
+      frameIndex = ((Math.trunc(idx) % totalFrames) + totalFrames) % totalFrames;
+      renderFrame(frameIndex);
+    }
+
+    function parseFrameParams() {
+      const search = new URLSearchParams(window.location.search);
+      const hashText = window.location.hash.replace(/^#/, "");
+      const hash = hashText.includes("=") ? new URLSearchParams(hashText) : null;
+      const rawFrame = (hash && hash.get("frame")) || search.get("frame");
+      const rawPaused = (hash && hash.get("paused")) || search.get("paused");
+      const parsedFrame = rawFrame !== null ? parseInt(rawFrame, 10) : NaN;
+      const hasFrame = Number.isFinite(parsedFrame);
+      const shouldPause = rawPaused === "1" || rawPaused === "true" || (hasFrame && rawPaused !== "0");
+      return { frame: hasFrame ? parsedFrame : null, paused: shouldPause };
+    }
+
     playBtn.addEventListener("click", () => setPlaying(!playing));
     if (prevBtn) {
-      prevBtn.addEventListener("click", () => {
-        setPlaying(false);
-        frameIndex = (frameIndex - 1 + totalFrames) % totalFrames;
-        renderFrame(frameIndex);
-      });
+      prevBtn.addEventListener("click", () => jumpToFrame(frameIndex - 1));
     }
     if (nextBtn) {
-      nextBtn.addEventListener("click", () => {
-        setPlaying(false);
-        frameIndex = (frameIndex + 1) % totalFrames;
-        renderFrame(frameIndex);
+      nextBtn.addEventListener("click", () => jumpToFrame(frameIndex + 1));
+    }
+    if (goFrameBtn && frameInput) {
+      goFrameBtn.addEventListener("click", () => jumpToFrame(parseInt(frameInput.value, 10)));
+      frameInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          jumpToFrame(parseInt(frameInput.value, 10));
+        }
       });
+      frameInput.addEventListener("change", () => jumpToFrame(parseInt(frameInput.value, 10)));
     }
 
     // Pointer drag scrubbing along the segment bar & Space / Left / Right keyboard controls.
@@ -433,20 +475,22 @@
     trackEl.addEventListener("pointerup", () => { scrubbing = false; });
 
     window.addEventListener("keydown", (e) => {
+      if (e.target && e.target.tagName === "INPUT") return;
       if (e.code === "Space") {
         e.preventDefault();
         setPlaying(!playing);
       } else if (e.code === "ArrowLeft") {
         e.preventDefault();
-        setPlaying(false);
-        frameIndex = (frameIndex - 1 + totalFrames) % totalFrames;
-        renderFrame(frameIndex);
+        jumpToFrame(frameIndex - 1);
       } else if (e.code === "ArrowRight") {
         e.preventDefault();
-        setPlaying(false);
-        frameIndex = (frameIndex + 1) % totalFrames;
-        renderFrame(frameIndex);
+        jumpToFrame(frameIndex + 1);
       }
+    });
+
+    window.addEventListener("hashchange", () => {
+      const params = parseFrameParams();
+      if (params.frame !== null) jumpToFrame(params.frame, params.paused);
     });
 
     // Fixed-timestep playback accumulator locked to `DATA.fps` regardless of display refresh rate.
@@ -466,7 +510,13 @@
       requestAnimationFrame(tick);
     }
 
-    renderFrame(0);
+    const initialParams = parseFrameParams();
+    if (initialParams.paused) setPlaying(false);
+    if (initialParams.frame !== null) {
+      jumpToFrame(initialParams.frame, initialParams.paused);
+    } else {
+      renderFrame(0);
+    }
     requestAnimationFrame(tick);
   </script>
 </body>
