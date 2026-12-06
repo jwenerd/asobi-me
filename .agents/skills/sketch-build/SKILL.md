@@ -48,7 +48,7 @@ source /opt/homebrew/opt/chruby/share/chruby/chruby.sh && chruby 3.4.1
 ```
 
 1. **Lint**: Run `bin/rubocop sketches/<slug>/sketch.rb` and fix every offense until it exits `0`.
-2. **Never run `bin/live` or bare `bundle exec asobi` in headless checks** (it starts a blocking server).
+2. **Never run `bin/live` or bare `bundle exec asobi` during headless checks** (it starts a blocking server; launch `bin/live <slug>` only at Step 5 as a background daemon for human review).
 3. **Hero keyframes first (if specified in `SPEC.md`)**:
    ```sh
    bin/export <slug> --at <seconds> --force
@@ -61,7 +61,7 @@ source /opt/homebrew/opt/chruby/share/chruby/chruby.sh && chruby 3.4.1
 
 ## Step 4 — Browser Visual QA (Opt-In / Debugging Only)
 
-Skip this step by default — hand the user `bin/live <slug>` and links to the exported `.svg` / `.html` outputs so they can review visually without extra browser token burn.
+Skip automated `browser`-subagent QA by default — rely on `bin/export` outputs and launch `bin/live <slug>` at hand-back for human review without extra browser token burn.
 
 Run browser inspection (via the `browser` subagent) **only when**:
 - The user explicitly asks you to inspect or QA the sketch in the browser, OR
@@ -79,4 +79,5 @@ Update `sketches/<slug>/SPEC.md` so gallery metadata and iteration history stay 
 2. Check off completed boxes (`[x]`) under `## Export Targets`.
 3. Update `## Concept`, `## Visual Direction` (including `Canvas / Paper` `[W, H]`), or `## Motion / Object-to-Art Design` if any parameters evolved during build/QA so `Studio::SiteBuilder` cards match the actual piece.
 4. Append a versioned note (`- v1: ...`, `- v2: ...`, etc.) under `## Notes & Iterations`.
-5. In your final reply, share clickable links to `sketch.rb`, `SPEC.md`, and the exported `.html`/`.svg` artifacts, summarize what checks passed (plus any opt-in visual QA findings if run), propose any Rule-of-Two primitive candidates for `lib/studio/` (if a general reusable helper emerged; do not modify `lib/studio/` without user approval), and provide `bin/live <slug>` for interactive live review.
+5. Launch `bin/live <slug>` as a background daemon (`IsDaemon: true`) so the live browser preview opens for human review (unless running in a headless/CI-only environment).
+6. In your final reply, share clickable links to `sketch.rb`, `SPEC.md`, and the exported `.html`/`.svg` artifacts, summarize what checks passed (plus any opt-in visual QA findings if run), propose any Rule-of-Two primitive candidates for `lib/studio/` (if a general reusable helper emerged; do not modify `lib/studio/` without user approval), and include the running live preview URL.

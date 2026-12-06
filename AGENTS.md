@@ -40,6 +40,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 ## Studio Rules
 - Every sketch in `sketches/<slug>/sketch.rb` must end with `show ...` or a `Studio.sketch(...) { |stage| ... }` block so both `bin/live` and `bin/export` work seamlessly.
 - Never run `bundle exec asobi` without `--no-open` or `ASOBI_LIVE=0` in headless/CI checks (it starts a blocking server). Use `bin/export <slug>` to verify sketches render without errors.
+- At the end of an interactive sketch build or iteration (after `bin/rubocop`, `bin/export`, and `SPEC.md` sync pass), launch `bin/live <slug>` as a background daemon (`IsDaemon: true`) so the browser preview opens for human review.
 - Keep `sketches/<slug>/SPEC.md` updated when changing a sketch's creative concept, parameters, canvas dimensions, or export targets — its header fields (`# Title`, `Category`, `Created`, `Status`, `Canvas / Paper`, `## Concept`) automatically populate the published GitHub Pages gallery cards.
 - Keep `exports/` and `_site/` gitignored; GitHub Actions (`.github/workflows/pages.yml`) builds and deploys `_site/` on pushes to `main`.
 
