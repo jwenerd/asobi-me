@@ -108,4 +108,4 @@ end
 - **Use `rng(:subkey)`** instead of `Kernel#rand` or `Random.new` for deterministic renders.
 - **Global class loading**: `Studio::Sequence.load` uses `Kernel.load` on `scenes/**/*.rb` and `transitions/**/*.rb` into the global namespace — keep scene/transition class names distinct or namespaced across sequences.
 - **Cache invalidation caveat**: `FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio.rb`, `lib/studio/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` — pass `--force` after editing those.
-- **Reference pilot**: Study [sequences/01-solar-greenhouse/](../../sequences/01-solar-greenhouse/sequence.rb) for canonical examples of all tiers and transitions.
+- **Reference pilot**: Study [sequences/01-solar-greenhouse/](../../../sequences/01-solar-greenhouse/sequence.rb) for canonical examples of all tiers and transitions.

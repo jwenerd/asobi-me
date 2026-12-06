@@ -2,6 +2,11 @@
 
 This repository is a Ruby creative coding studio powered by the `asobi` gem (`>= 0.2.1`).
 
+## Exploring Ideas, Concepts & Technical Proposals (`ideas/`)
+1. Browse `ideas/README.md` for active creative concepts (`ideas/concepts/`), candidate sketch & sequence seeds (`ideas/sketches/`, `ideas/sequences/`), and engineering/plugin proposals (`ideas/technical/`).
+2. Use `.agents/skills/studio-ideas/SKILL.md` when brainstorming broad aesthetic/interactive worlds, spinning out future sketch or sequence seeds, or proposing studio capabilities before committing to a `SPEC.md`.
+3. Use `.agents/skills/idea-cleanup/SKILL.md` after implementing a technical proposal (or shipping a seed) to promote lasting rules into `PROJECT_SPEC.md` / `AGENTS.md`, archive finished `ideas/` docs into `ideas/archive/`, and unblock waiting seeds.
+
 ## Before Writing or Editing Sketches
 1. Read `.agents/skills/asobi/SKILL.md` for the full 78-word `asobi` API vocabulary and critical gotchas.
 2. When ideating, planning, or writing a new spec from a rough or detailed idea, use `.agents/skills/sketch-grill/SKILL.md` to produce `sketches/<NN>-<slug>/SPEC.md`.
@@ -62,7 +67,7 @@ Check these shared modules before writing local math, color, curve, or grid help
 3. **Propose at hand-back**: finish the current sketch or sequence cleanly first, then propose the candidate primitive (module, signature, and rationale) in your final summary so the user can approve before modifying `lib/studio/`.
 
 ## Approved Pure-Ruby Gems (Add Only When Needed)
-Keep `Gemfile` minimal and portable across macOS and Linux CI — **do not add native-extension gems** (`polygon_clipper`, `rgeo`, `rubyvor`). Propose adding one of these pure-Ruby, zero-native-dep gems only when a piece clearly calls for it (see `IDEAS.md` §7 for concrete triggers and use cases):
+Keep `Gemfile` minimal and portable across macOS and Linux CI — **do not add native-extension gems** (`polygon_clipper`, `rgeo`, `rubyvor`). Propose adding one of these pure-Ruby, zero-native-dep gems only when a piece clearly calls for it (see `ideas/technical/shared-primitives-and-gems.md` for concrete triggers and use cases):
 - `geom2d` — polygon boolean ops (union/difference/intersection), line-segment intersections, and arc-to-Bézier math.
 - `perlin_noise` — N-dimensional Perlin noise (2D/3D/4D for seamless looping flow fields, terrain, clouds, or organic textures).
 - `vector2d` — immutable 2D vector arithmetic for particle physics, steering, boids, and spring simulations.

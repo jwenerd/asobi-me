@@ -22,8 +22,12 @@ Run these lookups silently first so you never ask about settled facts or repo co
 
 1. List `sketches/` to find the highest existing `NN-` prefix and compute the next zero-padded two-digit number (e.g., `11-*` -> `12-`).
 2. If the user references an existing sketch to branch or remix, read its `SPEC.md` and `sketch.rb`.
-3. Read `lib/studio/palettes.rb` and `.agents/skills/asobi/SKILL.md` so visual proposals and feasibility checks stay grounded in curated studio palettes and the 78-word `asobi` vocabulary.
-4. Extract every detail already settled in the user's prompt so you skip resolved branches.
+3. If the user references (or matches) a project seed in `ideas/sketches/<slug>.md`, read that seed, its parent `ideas/concepts/<slug>.md` (if linked), and any linked `ideas/technical/<slug>.md` docs.
+   - **Unbuilt Technical Dependency Gate**: If the seed links to an unbuilt `ideas/technical/<slug>.md` capability, flag it immediately before interviewing and call `ask_question` with:
+     1. `(Recommended) Scope a self-contained v1 now (save full vision for v2)` — adapt the piece using today's native `asobi` + `lib/studio/` capabilities (using the seed's `v1 Fallback` if present) and note the `v2` upgrade in `SPEC.md`.
+     2. `Pause and build the technical feature first` — stop grilling so the user can plan/implement the `ideas/technical/` proposal first.
+4. Read `lib/studio/palettes.rb` and `.agents/skills/asobi/SKILL.md` so visual proposals and feasibility checks stay grounded in curated studio palettes and the 78-word `asobi` vocabulary.
+5. Extract every detail already settled in the user's prompt (and seed doc) so you skip resolved branches.
 
 ## Step 1 — Adaptive Co-Creative Interview Rules
 
@@ -56,6 +60,9 @@ Run these lookups silently first so you never ask about settled facts or repo co
    - `- **Canvas / Paper**: \`[W, H]\`` (must contain `[W, H]`)
    - A clean, single first paragraph under `## Concept`
 4. Populate `## Build Plan & Verification` with a concrete back-to-front layer stack, Ruby structure/primitives (using `.agents/skills/asobi/SKILL.md`), deterministic seed & frame budget math, `--at` hero keyframe timestamp(s), and visual QA checkpoints.
+5. **Graduate `ideas/sketches/` seed (if applicable)**:
+   - If the full vision of `ideas/sketches/<seed>.md` was grilled into `SPEC.md`, move the seed into `ideas/archive/sketches/<seed>.md` (`Status: Archived`, `Shipped In: sketches/<NN>-<slug>/SPEC.md`), update its parent `ideas/concepts/` doc (`Built Pieces`), and refresh `ideas/README.md`.
+   - If scoped to a `v1` fallback while awaiting an unbuilt `ideas/technical/` unlock for `v2`, keep `ideas/sketches/<seed>.md` active with a note pointing to `sketches/<NN>-<slug>/SPEC.md` for `v1` and sync `ideas/README.md`.
 
 ## Step 4 — Handoff Gate
 
