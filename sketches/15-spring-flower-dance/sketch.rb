@@ -566,6 +566,7 @@ Studio.sketch(preset: :reel, on: SpringFlowerDance::SKY_SPRING, grain: false, se
   canopy_leaves = SpringFlowerDance.generate_leaves(stage.rng(:spring_canopy))
   hill = SpringFlowerDance.render_hill
   trunk = SpringFlowerDance.render_trunk
+  stage_clip = Asobi.rect(stage.width, stage.height)
 
   nothing.animate(every: SpringFlowerDance::LOOP_DURATION) do |_picture, t|
     sec = t * SpringFlowerDance::LOOP_DURATION
@@ -584,6 +585,6 @@ Studio.sketch(preset: :reel, on: SpringFlowerDance::SKY_SPRING, grain: false, se
       SpringFlowerDance.render_flowers(sec, sway_phase),
       SpringFlowerDance.render_frogs(sec, sway_phase),
       SpringFlowerDance.render_butterflies(t, sec)
-    )
+    ).clipped_by(stage_clip)
   end
 end
