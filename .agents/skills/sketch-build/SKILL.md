@@ -3,18 +3,19 @@ name: sketch-build
 description: >-
   Build a new `sketches/<slug>/sketch.rb` from `SPEC.md` or run versioned v2/v3
   iterations on an existing asobi sketch, passing RuboCop, headless `bin/export`,
-  browser visual QA against `SPEC.md`, and syncing `SPEC.md` for the GitHub Pages gallery.
-  Use when implementing a grilled sketch spec or iterating on an existing sketch.
+  opt-in browser visual QA (when requested or debugging), and syncing `SPEC.md` for
+  the GitHub Pages gallery. Use when implementing a grilled sketch spec or iterating
+  on an existing sketch.
 ---
 
 # Sketch Build (`sketch-build`)
 
-Implement or iterate on `sketches/<slug>/sketch.rb` from `sketches/<slug>/SPEC.md`, verify it with RuboCop, headless `bin/export`, and browser visual QA, and keep `SPEC.md` synced for `Studio::SiteBuilder`.
+Implement or iterate on `sketches/<slug>/sketch.rb` from `sketches/<slug>/SPEC.md`, verify it with RuboCop and headless `bin/export`, run browser visual QA only when requested or debugging a visual issue, and keep `SPEC.md` synced for `Studio::SiteBuilder`.
 
 ## Modes
 
 - **Initial Build**: `sketches/<slug>/SPEC.md` exists without `sketch.rb` (typically handed off from `sketch-grill`). Implement `sketch.rb` from the spec and build plan.
-- **Iteration (`v2`, `v3`, ...)**: `sketches/<slug>/sketch.rb` already exists. Read both `sketch.rb` and `SPEC.md`, apply the requested visual/motion refinements, re-run full lint/export/visual QA, and append a versioned entry under `## Notes & Iterations`.
+- **Iteration (`v2`, `v3`, ...)**: `sketches/<slug>/sketch.rb` already exists. Read both `sketch.rb` and `SPEC.md`, apply the requested visual/motion refinements, re-run lint and export (plus browser QA if requested), and append a versioned entry under `## Notes & Iterations`.
 
 ## Step 1 — Pre-Flight & Contract Check
 
@@ -58,16 +59,17 @@ source /opt/homebrew/opt/chruby/share/chruby/chruby.sh && chruby 3.4.1
    ```
    Running `bin/export <slug> --force` last is essential because `--at` overwrites `.export-meta.json` and writes `<slug>_at_Xs.svg`. Ending with the primary export guarantees `exports/<slug>/<slug>.svg` and `exports/<slug>/<slug>.html` are fresh and cached for `Studio::SiteBuilder`.
 
-## Step 4 — Browser Visual QA Against `SPEC.md`
+## Step 4 — Browser Visual QA (Opt-In / Debugging Only)
 
-Inspect the exported outputs (`exports/<slug>/<slug>.html` and any `.svg` / `_at_Xs.svg` keyframes) in the browser (using the browser subagent/tool) against `SPEC.md`'s `## Visual Direction` and `## Build Plan & Verification`:
+Skip this step by default — hand the user `bin/live <slug>` and links to the exported `.svg` / `.html` outputs so they can review visually without extra browser token burn.
 
-- **Aspect ratio, framing & safe zones**: verify margins, focal balance, and 9:16 Reel/Story safe zones if applicable.
-- **Contrast, palette & effects**: verify foreground/background legibility, `glowing`/`blurred`/`grain` balance, and color fidelity.
-- **Geometry & clipping**: check for off-center `path` drift, unintended overlaps, clipped edges, or empty dead zones.
-- **Motion & hero moment**: verify smooth seamless looping and confirm the signature hero beat reads clearly at the expected timestamp.
+Run browser inspection (via the `browser` subagent) **only when**:
+- The user explicitly asks you to inspect or QA the sketch in the browser, OR
+- You are actively debugging a visual/layout bug reported by the user or uncovered during export.
 
-If any visual defect appears, refine `sketch.rb` and repeat Steps 3 and 4 before concluding.
+When inspecting `exports/<slug>/<slug>.html` and `.svg` / `_at_Xs.svg` keyframes against `SPEC.md`:
+- Check aspect ratio, framing & Reel safe zones (`9:16`), contrast/palette/effects, geometry/clipping, and seamless loop / hero moment timing.
+- If any visual defect appears, refine `sketch.rb` and repeat Step 3 (`bin/rubocop` + `bin/export`).
 
 ## Step 5 — Sync `SPEC.md` & Hand Back
 
@@ -77,4 +79,4 @@ Update `sketches/<slug>/SPEC.md` so gallery metadata and iteration history stay 
 2. Check off completed boxes (`[x]`) under `## Export Targets`.
 3. Update `## Concept`, `## Visual Direction` (including `Canvas / Paper` `[W, H]`), or `## Motion / Object-to-Art Design` if any parameters evolved during build/QA so `Studio::SiteBuilder` cards match the actual piece.
 4. Append a versioned note (`- v1: ...`, `- v2: ...`, etc.) under `## Notes & Iterations`.
-5. In your final reply, share clickable links to `sketch.rb`, `SPEC.md`, and the exported `.html`/`.svg` artifacts, summarize what visual QA verified or refined, propose any Rule-of-Two primitive candidates for `lib/studio/` (if a general reusable helper emerged; do not modify `lib/studio/` without user approval), and provide `bin/live <slug>` for interactive live review.
+5. In your final reply, share clickable links to `sketch.rb`, `SPEC.md`, and the exported `.html`/`.svg` artifacts, summarize what checks passed (plus any opt-in visual QA findings if run), propose any Rule-of-Two primitive candidates for `lib/studio/` (if a general reusable helper emerged; do not modify `lib/studio/` without user approval), and provide `bin/live <slug>` for interactive live review.

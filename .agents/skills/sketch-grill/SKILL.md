@@ -14,7 +14,7 @@ Turn a rough spark or detailed outline into a build-ready `sketches/<NN>-<slug>/
 ## Scope Boundary
 
 - This skill covers **standalone sketches (`sketches/<slug>/`) only**.
-- If the user's idea clearly needs multi-scene storyboards, structured transitions (`:choreography`, `:camera`, `:swarm_morph`), or `> 900` frames (`> 30s` at 30 fps), pause and ask whether to trim it into a single-loop sketch or switch to `.agents/skills/studio-sequences/SKILL.md`.
+- If the user's idea clearly needs multi-scene storyboards, structured transitions (`:choreography`, `:camera`, `:swarm_morph`), or `> 900` frames (`> 30s` at 30 fps), pause and ask whether to trim it into a single-loop sketch or switch to `.agents/skills/sequence-grill/SKILL.md` (with `.agents/skills/studio-sequences/SKILL.md`).
 
 ## Step 0 — Silent Discovery (Before Asking Any Questions)
 

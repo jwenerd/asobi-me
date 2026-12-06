@@ -5,12 +5,14 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 ## Before Writing or Editing Sketches
 1. Read `.agents/skills/asobi/SKILL.md` for the full 78-word `asobi` API vocabulary and critical gotchas.
 2. When ideating, planning, or writing a new spec from a rough or detailed idea, use `.agents/skills/sketch-grill/SKILL.md` to produce `sketches/<NN>-<slug>/SPEC.md`.
-3. When building `sketch.rb` from `SPEC.md` or iterating (`v2`/`v3`) on an existing sketch, use `.agents/skills/sketch-build/SKILL.md` (lint, headless export, browser visual QA, and `SPEC.md` sync).
+3. When building `sketch.rb` from `SPEC.md` or iterating (`v2`/`v3`) on an existing sketch, use `.agents/skills/sketch-build/SKILL.md` (lint, headless export, opt-in browser visual QA, and `SPEC.md` sync).
 4. Follow the studio structure and conventions documented in `PROJECT_SPEC.md`.
 
 ## Before Writing or Editing Sequences
 1. Read `.agents/skills/studio-sequences/SKILL.md` for the `Studio::Sequence` contracts (`Stage`, 3-tier `Scene`, `Element`, `Ease`, `Timeline`, and built-in transitions).
-2. Read `PROJECT_SPEC.md` (Section 5) and inspect `sequences/01-solar-greenhouse/` as the canonical pilot reference.
+2. When ideating, planning, or writing a new sequence spec from a rough or detailed idea, use `.agents/skills/sequence-grill/SKILL.md` to produce `sequences/<NN>-<slug>/SPEC.md`.
+3. When building `sequence.rb` and its scenes/transitions from `SPEC.md` or iterating (`v2`/`v3`) on an existing sequence, use `.agents/skills/sequence-build/SKILL.md` (lint, headless export, opt-in browser visual QA, optional MP4 render, and `SPEC.md` sync).
+4. Read `PROJECT_SPEC.md` (Section 5) and inspect `sequences/01-solar-greenhouse/` as the canonical pilot reference.
 
 ## Environment & Commands
 - Ruby version is pinned to `3.4.1` in `.ruby-version` (managed by `chruby` at `~/.rubies/ruby-3.4.1`).
