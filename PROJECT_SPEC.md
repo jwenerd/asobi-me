@@ -11,7 +11,7 @@ This workspace is a spec-driven creative coding studio built on the [`asobi`](ht
 - **Media conversion**: `ffmpeg` (Homebrew) for converting browser-recorded `.webm` clips to `.mp4` or `.gif`, and stitching sequence segments into H.264 MP4s.
 - **Headless Sequence Rasterizer**: Node.js (`>= 22` for built-in global `WebSocket`, tested on v26) + Google Chrome / Chromium (override via `CHROME_BIN`) used by `bin/render-sequence`.
 - **Testing & Linting**: `bin/rubocop` (custom `Studio/*` cops included) and `bundle exec rake test` (Minitest).
-- **AI Agent Skills**: `.agents/skills/asobi/SKILL.md` (78-word `asobi` API), `.agents/skills/sketch-grill/SKILL.md` (interactive sketch spec grilling), `.agents/skills/sketch-build/SKILL.md` (spec-to-sketch build, visual QA & iteration), and `.agents/skills/studio-sequences/SKILL.md` (`Studio::Sequence` contracts & workflow).
+- **AI Agent Skills**: `.agents/skills/asobi/SKILL.md` (78-word `asobi` API), `.agents/skills/studio-ideas/SKILL.md` (concepts, sketch/sequence seeds & technical proposals in `ideas/`), `.agents/skills/idea-cleanup/SKILL.md` (post-implementation archiving & unblocking), `.agents/skills/sketch-grill/SKILL.md` & `.agents/skills/sketch-build/SKILL.md` (sketch spec grilling & build), and `.agents/skills/studio-sequences/SKILL.md`, `.agents/skills/sequence-grill/SKILL.md`, & `.agents/skills/sequence-build/SKILL.md` (`Studio::Sequence` contracts, spec grilling & build).
 
 ---
 
@@ -31,9 +31,20 @@ asobi-me/
 ├── Rakefile                   # Task wrappers (new, live, export, site, media, sequence:*, test)
 ├── .agents/skills/
 │   ├── asobi/                 # Official asobi SKILL.md (78-word API + gotchas)
-│   ├── sketch-grill/          # Interactive spec interview -> build-ready SPEC.md
+│   ├── studio-ideas/          # Brainstorm & manage ideas/{concepts,sketches,sequences,technical}/
+│   ├── idea-cleanup/          # Archive shipped ideas, promote contracts & unblock waiting seeds
+│   ├── sketch-grill/          # Interactive sketch spec interview -> build-ready SPEC.md
 │   ├── sketch-build/          # Spec-to-sketch build, export, visual QA & iteration
-│   └── studio-sequences/      # Studio::Sequence authoring, transitions & gotchas SKILL.md
+│   ├── studio-sequences/      # Studio::Sequence authoring, transitions & gotchas SKILL.md
+│   ├── sequence-grill/        # Interactive sequence spec interview -> build-ready SPEC.md
+│   └── sequence-build/        # Spec-to-sequence build, preview, MP4 render & iteration
+├── ideas/
+│   ├── README.md              # Central dashboard across concepts, seeds & technical proposals
+│   ├── concepts/              # Living aesthetic worlds & interactive philosophies
+│   ├── sketches/              # Candidate sketch seeds (with optional technical dependency links)
+│   ├── sequences/             # Candidate sequence seeds (with optional technical dependency links)
+│   ├── technical/             # Engineering proposals, studio plugins, tooling & gem watch-lists
+│   └── archive/               # Completed technical proposals & graduated project seeds
 ├── bin/
 │   ├── setup                  # Verify Ruby + install gems
 │   ├── new-sketch             # Scaffold sketches/<slug>/ (SPEC.md + sketch.rb)
@@ -92,7 +103,8 @@ asobi-me/
 
 ## 3. Creative Project Lifecycle
 
-1. **Spec (`sketch-grill` or manual)** — Either invoke the `sketch-grill` skill to be interviewed one question at a time and produce a build-ready `sketches/<NN>-<slug>/SPEC.md`, or scaffold manually via `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic]` (`bundle exec rake "new[<slug>,<type>,<preset>]"`). Fill out `sketches/<slug>/SPEC.md` with the concept, mood/palette, motion/reactivity rules, build plan, and target outputs.
+0. **Explore & Seed (`studio-ideas`, optional)** — Riff on broad creative worlds (`ideas/concepts/`), spin out future sketch or sequence seeds (`ideas/sketches/`, `ideas/sequences/`), and capture enabling studio capabilities (`ideas/technical/`). When a technical proposal ships, run `idea-cleanup` to promote lasting rules here, move the finished proposal into `ideas/archive/`, and flip waiting seeds to `Ready to Grill`.
+1. **Spec (`sketch-grill` / `sequence-grill` or manual)** — Invoke `sketch-grill` (or `sequence-grill`) to turn a fresh spark or an `ideas/` seed into a build-ready `sketches/<NN>-<slug>/SPEC.md` (or `sequences/<NN>-<slug>/SPEC.md`), or scaffold manually via `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic]` (`bundle exec rake "new[<slug>,<type>,<preset>]"`). Fill out `SPEC.md` with the concept, mood/palette, motion/reactivity rules, build plan, and target outputs.
 2. **Build & Live Code (`sketch-build` + `bin/live`)** — Hand off `SPEC.md` to the `sketch-build` skill (which writes/iterates `sketch.rb`, passes `bin/rubocop` and `bin/export`, runs browser visual QA, and syncs `SPEC.md`), or run `bin/live <slug>` to save edits to `sketches/<slug>/sketch.rb` with instant browser reload without resetting motion phase or restarting audio.
 3. **Extract Reusable Primitives (Rule of Two)** — Reuse existing helpers in `lib/studio/` (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Palettes`, and `Stage` shortcuts) before adding local helpers. When a general math, color, curve, or layout primitive appears in a second sketch/sequence (with no sketch-specific constants or subject-specific artwork), propose promoting it into `lib/studio/` at hand-back for user approval.
 4. **Export (Cached)** — Run `bin/export <slug>` (or `bin/export` for all sketches) to produce:
@@ -208,7 +220,19 @@ Custom transitions subclass `Studio::Sequence::Transition` in `sequences/<slug>/
 
 ---
 
-## 6. Key `asobi` Rules & Gotchas
+## 6. `asobi` Runtime Model, Native Reactivity & Gotchas
+
+### How `asobi` Works (Reel + Reactive Parts)
+Unlike p5.js or Processing, **`asobi` does not execute Ruby in the browser during playback**:
+1. **Ruby compiles a `Reel`**: Evaluating `sketch.rb` produces a JSON `Reel` of pre-rendered SVG frame fragments (up to `900` frames at `30` fps) plus optional nested reactive `parts` referenced via `<!--asobi:p1-->` markers (`1` loop for event triggers, or `61` frames spanning `0.0..1.0` for continuous `by(...)` value inputs; nested markers compose up to `MAX_DEPTH = 32`).
+2. **Browser plays the `Reel`**: Zero-dependency `AsobiPlayer` (`player.js`) swaps SVG fragments, runs Web Audio FFT analysis (`:mic` and `:music`) and 16-voice pluck/drum synthesis (`sounding`), records `.mp4`/`.webm` (`R`), and hot-swaps updated Reels over SSE (`/events`) in `bin/live` without resetting clock phase or restarting audio.
+
+### Native Interactivity & Audio Summary
+- **Pointer & Keyboard**: `when_clicked`, `while_hovered`, `when_pressed("a" | :space | nil)`, and `0.0..1.0` value scrubbing via `by(:mouse_x)` / `by(:mouse_y)`.
+- **Audio Input (`:mic`) & Track Playback (`play` / `:music`)**: Beat onset trigger `on_beat(:mic | :music)` (20–250 Hz) and auto-leveled `0.0..1.0` analyzers `by(:mic | :music, :low | :mid | :high | :pitch)` (`play "track.mp3"` embeds up to 20 MB in standalone `.html`).
+- **Web Audio Synth (`sounding`)**: `:pop`, `:kick`, `:snare`, `:hat`, `:clap`, `:bell`, or notes `:c1..:b7` (`:c4`, `:cs4`, `"Bb3"`).
+
+### Key Rules & Gotchas
 
 - Origin `[0, 0]` is at the center; positive `y` points **down** (`move(up: 20)` subtracts `y`).
 - Motion durations (`every:`) must be **non-negative** (`>= 0`). Use `clockwise: false` for reverse rotation/orbit.
