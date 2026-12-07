@@ -21,6 +21,20 @@ RUN mkdir -p /root/.gemini && printf '%s\n' \
   '  },' \
   '  "model": {' \
   '    "maxSessionTurns": 12' \
+  '  },' \
+  '  "modelConfigs": {' \
+  '    "customOverrides": [' \
+  '      {' \
+  '        "match": { "model": "gemini-4-neon" },' \
+  '        "modelConfig": {' \
+  '          "generateContentConfig": {' \
+  '            "thinkingConfig": {' \
+  '              "thinkingLevel": "MEDIUM"' \
+  '            }' \
+  '          }' \
+  '        }' \
+  '      }' \
+  '    ]' \
   '  }' \
   '}' > /root/.gemini/settings.json
 
