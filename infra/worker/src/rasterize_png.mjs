@@ -162,7 +162,15 @@ export async function rasterizeSvgToPng({ svgPath, outPngPath, maxDim = 960 }) {
     return { outPngPath, width, height };
   } finally {
     cdp?.close();
-    proc.kill("SIGKILL");
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    if (proc.exitCode === null && proc.signalCode === null) {
+      const exited = new Promise((resolve) => proc.once("exit", resolve));
+      proc.kill("SIGKILL");
+      await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 2000))]);
+    }
+    try {
+      fs.rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch {
+      // Best-effort temp dir cleanup; never fail a completed screenshot.
+    }
   }
 }
