@@ -153,7 +153,8 @@ class SiteBuilderTest < Minitest::Test
       assert_includes sketch_html, 'data-mp4-key="sketch/01-demo-sketch"'
       assert_includes sketch_html, 'data-mp4-eligible="false"'
       assert_includes sketch_html, '<pre class="code-block highlight"><code>'
-      assert_includes sketch_html, '<span class="s2">"#1d4ed8"</span>'
+      assert_includes sketch_html,
+                      '<span class="hex-swatch" style="--swatch: #1d4ed8" aria-hidden="true"></span>"#1d4ed8"'
       assert_includes sketch_html, '<div class="spec-prose">'
       assert_includes sketch_html, "<h1>01 — Demo Sketch</h1>"
       assert_includes sketch_html, "<h2>Concept</h2>"
@@ -252,7 +253,7 @@ class SiteBuilderTest < Minitest::Test
     md = <<~MD
       # 19 — Spec Title
 
-      Variation of [08-lofi-space-roadway](../08-lofi-space-roadway/SPEC.md) with **bold**, *italic*, `world_path(*pts)`, and [docs](https://example.com/a_b).
+      Variation of [08-lofi-space-roadway](../08-lofi-space-roadway/SPEC.md) with **bold**, *italic*, `world_path(*pts)`, `#f7f4ea`, and [docs](https://example.com/a_b).
 
       ## Layers
       - **Outer**:
@@ -274,6 +275,9 @@ class SiteBuilderTest < Minitest::Test
     assert_includes html, "<strong>bold</strong>"
     assert_includes html, "<em>italic</em>"
     assert_includes html, "<code>world_path(*pts)</code>"
+    assert_includes html,
+                    '<code class="hex-code">' \
+                    '<span class="hex-swatch" style="--swatch: #f7f4ea" aria-hidden="true"></span>#f7f4ea</code>'
     assert_includes html, '<a href="../08-lofi-space-roadway/">08-lofi-space-roadway</a>'
     assert_includes html, '<a href="https://example.com/a_b" target="_blank" rel="noopener noreferrer">docs</a>'
     assert_includes html, "<ol>\n      <li>First nested step</li>"
@@ -286,7 +290,9 @@ class SiteBuilderTest < Minitest::Test
     html = Studio::SiteBuilder.highlight_ruby("show circle(40).colored(\"#1d4ed8\")\n")
 
     assert_includes html, '<span class="mi">40</span>'
-    assert_includes html, '<span class="s2">"#1d4ed8"</span>'
+    assert_includes html,
+                    '<span class="s2">' \
+                    '<span class="hex-swatch" style="--swatch: #1d4ed8" aria-hidden="true"></span>"#1d4ed8"</span>'
   end
 
   private

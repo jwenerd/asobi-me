@@ -393,11 +393,14 @@ module Studio
 
     RUBY_LEXER = Rouge::Lexers::Ruby.new
     ROUGE_FORMATTER = Rouge::Formatters::HTML.new
+    HEX_COLOR_RE = /\#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})/
+    SPEC_HEX_CODE_RE = %r{<code>(#{HEX_COLOR_RE})</code>}
+    RUBY_HEX_STRING_RE = %r{<span class="(s1|s2)">(["'])(#{HEX_COLOR_RE})\2</span>}
 
     def highlight_ruby(code)
       return "" if code.nil? || code.empty?
 
-      ROUGE_FORMATTER.format(RUBY_LEXER.lex(code))
+      decorate_ruby_hex_swatches(ROUGE_FORMATTER.format(RUBY_LEXER.lex(code)))
     end
 
     def render_spec_markdown(text)
@@ -411,10 +414,32 @@ module Studio
         syntax_highlighter: :rouge
       ).to_html
 
-      html.gsub(/<a href="([^"]+)">/) do
+      html = html.gsub(/<a href="([^"]+)">/) do
         url = rewrite_spec_link(Regexp.last_match(1))
         attrs = url.start_with?("http://", "https://") ? ' target="_blank" rel="noopener noreferrer"' : ""
         %(<a href="#{url}"#{attrs}>)
+      end
+
+      decorate_spec_hex_swatches(html)
+    end
+
+    def hex_swatch_span(hex)
+      %(<span class="hex-swatch" style="--swatch: #{hex}" aria-hidden="true"></span>)
+    end
+
+    def decorate_spec_hex_swatches(html)
+      html.gsub(SPEC_HEX_CODE_RE) do
+        hex = Regexp.last_match(1)
+        %(<code class="hex-code">#{hex_swatch_span(hex)}#{hex}</code>)
+      end
+    end
+
+    def decorate_ruby_hex_swatches(html)
+      html.gsub(RUBY_HEX_STRING_RE) do
+        token_class = Regexp.last_match(1)
+        quote = Regexp.last_match(2)
+        hex = Regexp.last_match(3)
+        %(<span class="#{token_class}">#{hex_swatch_span(hex)}#{quote}#{hex}#{quote}</span>)
       end
     end
 

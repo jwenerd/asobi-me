@@ -934,6 +934,22 @@ a:hover {
   text-decoration: underline wavy var(--pen-vermilion);
 }
 
+/* Inline hex color swatches (specs + Ruby source) */
+.hex-swatch {
+  display: inline-block;
+  width: 0.74em;
+  height: 0.74em;
+  margin-right: 0.35em;
+  vertical-align: -0.09em;
+  background-color: var(--swatch);
+  border: 1px solid rgba(22, 24, 28, 0.35);
+  border-radius: 1px;
+}
+
+.spec-prose code.hex-code {
+  white-space: nowrap;
+}
+
 .spec-prose {
   max-width: 78ch;
   font-family: var(--font-mono);
