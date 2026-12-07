@@ -11,19 +11,19 @@ An ultra-minimalist study in stillness and negative space: a single sculpted sag
 ## Visual Direction
 - **Palette**: Crisp Minimalist Flat-Vector (Option 1A)
   - Background: pure white (`#ffffff`) with zero horizon or background clutter
-  - Saguaro cactus: desert botanical sage (`#4f7748`), sunlit rib highlight (`#6a9461`), deep rib shadow (`#3a5a40`), pleat creases & spine ticks (`#2d4732`), whisper-faint contact shadow (`#e8ebe6`)
+  - Saguaro cactus: single flat desert botanical sage fill (`#4f7748`), pleat creases & spine ticks (`#2d4732`), whisper-faint contact shadow (`#e8ebe6`)
   - Bird (lone focal accent): vermilion-red (`#d94e34`), warm ochre breast highlight (`#ec8f45`), deep vermilion covert (`#b83c26`), charcoal-umber wing/tail/beak/feet (`#2a2423`), dark ink eye (`#1b1817`) with pure white catchlight
 - **Background**: `#ffffff` (pure blank white)
 - **Canvas / Paper**: `[360, 360]` (`:square`, 3× = 1080×1080)
-- **Texture / Effects**: Crisp grainless flat-vector finish (`grain: false`) with clean negative space, subtle vertical rib shading, sparse outer spine ticks, and zero decorative props.
+- **Texture / Effects**: Crisp grainless flat-vector finish (`grain: false`) with clean negative space, pure flat sage fill (no highlights or 3D shading), fine vertical pleat lines, sparse outer spine ticks, and zero decorative props.
 
 ## Motion / Object-to-Art Design
 - **Core primitives / Ruby classes**:
   - Self-contained `SaguaroBird` module inside `sketches/18-saguaro-bird/sketch.rb` built on `lib/studio` (`Studio.sketch(preset: :square, ...)`, `Studio.compose`, `Studio::Ease`, `Studio::Geometry`).
-  - Uses `Studio::Geometry.world_path`, `cubic_bezier`, `tapered_ribbon`, and `pill`, plus `Asobi.circle`, `Asobi.ellipse`, and `Asobi.nothing`.
+  - Uses `Studio::Geometry.world_path`, `cubic_bezier`, and `tapered_ribbon`, plus `Asobi.circle`, `Asobi.ellipse`, and `Asobi.nothing`.
 - **Layers / Systems**:
   - **Grounding Shadow**: A single whisper-faint elliptical contact shadow directly beneath the saguaro trunk base (`#e8ebe6`, `opacity(0.45)`).
-  - **Sculpted Saguaro Cactus**: Asymmetric desert saguaro anchored near lower-center (`x = -6`, base `y = 124`, crown `y = -78`) with a lower left arm, a taller right arm, vertical pleat lines, subtle two-tone rib shading, and sparse delicate spine ticks. The taller right arm pivots smoothly from its trunk joint to respond with a damped spring recoil whenever the bird lands or pushes off.
+  - **Flat-Vector Saguaro Cactus**: Asymmetric desert saguaro anchored near lower-center (`x = -6`, base `y = 124`, crown `y = -78`) with a lower left arm, a taller right arm, flat sage fill, vertical pleat lines, and sparse delicate spine ticks. The taller right arm pivots smoothly from its trunk joint to respond with a damped spring recoil whenever the bird lands or pushes off.
   - **Small Vermilion Bird**: Articulated vector songbird with plump vermilion body, ochre belly accent, tiny crown crest, expressive head/beak/eye (with head tilt and blink while perched), dynamic flapping/flaring/folded wings, pivoting tail, and tucked/extended/perched legs locked to the right arm tip.
 - **Motion / Loop duration**: `9.0s` seamless loop (`270` frames at `30` fps, Option 2A):
   1. **Stillness (`0.00..0.12`)**: Empty saguaro standing calmly in pure white space.
@@ -53,3 +53,4 @@ An ultra-minimalist study in stillness and negative space: a single sculpted sag
 
 ## Notes & Iterations
 - v1: Built `18-saguaro-bird` from locked thread spec (1A Crisp Minimalist Flat-Vector, 2A Seamless 9s Loop with Takeoff, 3A `[360, 360]` Square) with pure `#ffffff` ground, sculpted sage saguaro with elastic right arm recoil, and a vermilion bird that swoops in, lands, rests quietly, and flutters off-frame.
+- v2: Removed the cylindrical highlight (`lit_rib`) and shadow (`shade_rib`) strips from the saguaro trunk and arms so the cactus renders as a clean, matte flat-vector sage silhouette with crisp pleat lines and sparse spine ticks.

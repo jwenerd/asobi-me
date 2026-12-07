@@ -13,8 +13,6 @@ module SaguaroBird
   SHADOW_SOFT    = "#e8ebe6"
 
   CACTUS_BASE    = "#4f7748"
-  CACTUS_LIGHT   = "#6a9461"
-  CACTUS_SHADE   = "#3a5a40"
   CACTUS_PLEAT   = "#2d4732"
 
   BIRD_RED       = "#d94e34"
@@ -119,30 +117,6 @@ module SaguaroBird
     base_fill = Geom.world_path(body_poly, smooth: true, closed: true).colored(CACTUS_BASE) +
                 Asobi.circle(10.2).colored(CACTUS_BASE).move(right: tip[0], down: tip[1])
 
-    # Subtle lit outer rib on left side of the vertical rise.
-    lit_spine = Geom.cubic_bezier(
-      [TRUNK_X - 38.0, 23.0],
-      [TRUNK_X - 53.0, 16.0],
-      [TRUNK_X - 53.5, 4.0],
-      [TRUNK_X - 53.5, -17.0],
-      steps: 14
-    )
-    lit_rib = Geom.world_path(Geom.tapered_ribbon(lit_spine, start_hw: 2.2, end_hw: 2.5),
-                              smooth: true, closed: true)
-                .colored(CACTUS_LIGHT).opacity(0.55)
-
-    # Subtle inner shadow along the underside of the bend.
-    shade_spine = Geom.cubic_bezier(
-      [TRUNK_X - 10.0, 34.0],
-      [TRUNK_X - 36.0, 34.0],
-      [TRUNK_X - 42.5, 21.0],
-      [TRUNK_X - 42.5, -16.0],
-      steps: 14
-    )
-    shade_rib = Geom.world_path(Geom.tapered_ribbon(shade_spine, start_hw: 3.0, end_hw: 2.6),
-                                smooth: true, closed: true)
-                  .colored(CACTUS_SHADE).opacity(0.52)
-
     pleat_a = Geom.world_path(
       Geom.cubic_bezier([TRUNK_X - 16.0, 27.0], [TRUNK_X - 43.0, 26.0],
                         [TRUNK_X - 48.0, 12.0], [TRUNK_X - 48.0, -24.0], steps: 14),
@@ -163,7 +137,7 @@ module SaguaroBird
       spine_tick(TRUNK_X - 48.0, -28.0, -90, length: 2.6)
     ].sum(Asobi.nothing)
 
-    base_fill + lit_rib + shade_rib + pleat_a + pleat_b + ticks
+    base_fill + pleat_a + pleat_b + ticks
   end
 
   # Built in local coordinates around RIGHT_PIVOT so `.rotate(recoil_deg)` flexes cleanly.
@@ -180,30 +154,6 @@ module SaguaroBird
 
     base_fill = Geom.world_path(body_poly, smooth: true, closed: true).colored(CACTUS_BASE) +
                 Asobi.circle(10.2).colored(CACTUS_BASE).move(right: tip[0], down: tip[1])
-
-    # Lit rib along the inner-left edge of the rising right arm.
-    lit_spine = Geom.cubic_bezier(
-      [14.0, -5.0],
-      [31.0, -6.0],
-      [34.5, -16.0],
-      [34.5, -49.0],
-      steps: 14
-    )
-    lit_rib = Geom.world_path(Geom.tapered_ribbon(lit_spine, start_hw: 2.4, end_hw: 2.5),
-                              smooth: true, closed: true)
-                .colored(CACTUS_LIGHT).opacity(0.55)
-
-    # Shaded rib along the outer-right underside of the bend.
-    shade_spine = Geom.cubic_bezier(
-      [4.0, 6.2],
-      [35.0, 6.2],
-      [45.5, -8.0],
-      [45.5, -48.0],
-      steps: 14
-    )
-    shade_rib = Geom.world_path(Geom.tapered_ribbon(shade_spine, start_hw: 3.1, end_hw: 2.8),
-                                smooth: true, closed: true)
-                  .colored(CACTUS_SHADE).opacity(0.58)
 
     pleat_a = Geom.world_path(
       Geom.cubic_bezier([10.0, -0.5], [35.0, -1.0], [40.0, -14.0], [40.0, -56.0], steps: 14),
@@ -223,7 +173,7 @@ module SaguaroBird
       spine_tick(29.8, -24.0, 180)
     ].sum(Asobi.nothing)
 
-    base_fill + lit_rib + shade_rib + pleat_a + pleat_b + ticks
+    base_fill + pleat_a + pleat_b + ticks
   end
 
   def build_trunk
@@ -239,12 +189,6 @@ module SaguaroBird
            Asobi.circle(TRUNK_R).colored(CACTUS_BASE).move(right: TRUNK_X, down: TRUNK_TOP_Y) +
            Asobi.ellipse((TRUNK_R - 1.2) * 2.0, 6.0).colored(CACTUS_BASE)
              .move(right: TRUNK_X, down: TRUNK_BASE_Y - 2.0)
-
-    # Sunlit left vertical rib highlight & shaded right vertical rib.
-    lit_rib = Geom.pill(5.8, 174.0).colored(CACTUS_LIGHT).opacity(0.58)
-                .move(right: TRUNK_X - 8.2, down: 27.0)
-    shade_rib = Geom.pill(6.8, 174.0).colored(CACTUS_SHADE).opacity(0.62)
-                  .move(right: TRUNK_X + 8.6, down: 27.0)
 
     # Subtle vertical pleat lines running along the trunk ribs.
     pleats = [-9.8, -3.2, 3.2, 9.8].map do |dx|
@@ -267,7 +211,7 @@ module SaguaroBird
       spine_tick(TRUNK_X + 7.5, TRUNK_TOP_Y - 14.2, -62, length: 2.7)
     ]
 
-    body + lit_rib + shade_rib + pleats + (left_ticks + right_ticks + crown_ticks).sum(Asobi.nothing)
+    body + pleats + (left_ticks + right_ticks + crown_ticks).sum(Asobi.nothing)
   end
 
   def render_saguaro(left_arm, right_arm_local, trunk, recoil_deg)
