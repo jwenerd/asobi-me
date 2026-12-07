@@ -1,11 +1,11 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 
-export function runCmd(cmd, args, { cwd, env = process.env, input = undefined } = {}) {
+export function runCmd(cmd, args, { cwd, env = process.env } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
       cwd,
       env,
-      stdio: ["pipe", "pipe", "pipe"]
+      stdio: ["ignore", "pipe", "pipe"]
     });
     const stdoutChunks = [];
     const stderrChunks = [];
@@ -22,12 +22,6 @@ export function runCmd(cmd, args, { cwd, env = process.env, input = undefined } 
       }
       resolve(stdout);
     });
-
-    if (input !== undefined) {
-      child.stdin.end(input);
-    } else {
-      child.stdin.end();
-    }
   });
 }
 

@@ -126,8 +126,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
       resetSession: parsed.resetSession,
       issueNumber: issue.number,
       prNumber: null,
-      commentId: null,
-      triggerBody: issue.body ?? ""
+      commentId: null
     };
   }
 
@@ -165,8 +164,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
         issueNumber: issue.number,
         prNumber: issue.number,
         commentId: comment.id,
-        branch: prHeadRef ?? "",
-        triggerBody: comment?.body ?? ""
+        branch: prHeadRef ?? ""
       };
     }
 
@@ -186,8 +184,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
         issueNumber: issue.number,
         prNumber: null,
         commentId: comment.id,
-        branch: `agent/issue-${issue.number}`,
-        triggerBody: comment?.body ?? ""
+        branch: `agent/issue-${issue.number}`
       };
     }
 
@@ -201,8 +198,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
       resetSession: parsed.resetSession,
       issueNumber: issue.number,
       prNumber: null,
-      commentId: comment.id,
-      triggerBody: comment?.body ?? ""
+      commentId: comment.id
     };
   }
 

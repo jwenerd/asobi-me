@@ -8,6 +8,7 @@ import { cloneRepo } from "./src/git.mjs";
 import {
   createComment,
   deleteComment,
+  getComment,
   getInstallationToken,
   getIssue,
   listIssueComments,
@@ -143,10 +144,19 @@ async function runCloudWorker() {
     await tracker.startStep("Cloning repository & reading thread");
 
     const issue = await getIssue({ repoSlug, issueNumber, token });
-    const comments = await listIssueComments({ repoSlug, issueNumber, token });
-    const triggerSource = commentId
-      ? (comments.find((c) => c.id === commentId)?.body ?? "")
-      : (issue.body ?? "");
+    let triggerSource = issue.body ?? "";
+    if (commentId) {
+      const triggerComment = await getComment({ repoSlug, commentId, token });
+      triggerSource = triggerComment?.body ?? "";
+    }
+
+    let cachedComments = null;
+    const loadComments = async () => {
+      if (!cachedComments) {
+        cachedComments = await listIssueComments({ repoSlug, issueNumber, token });
+      }
+      return cachedComments;
+    };
 
     const urls = extractAttachmentUrls(triggerSource);
     const attachmentPaths = await downloadAttachments({ urls, destDir: attachDir, token });
@@ -167,7 +177,7 @@ async function runCloudWorker() {
       sessionsBucket,
       resetSession,
       issue,
-      comments,
+      loadComments,
       triggerSource,
       attachmentPaths,
       attachmentDirs,

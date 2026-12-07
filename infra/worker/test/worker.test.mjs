@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { parseSlashCommands, resolveModel } from "../src/commands.mjs";
-import { contentTypeFor, publicGcsUrl } from "../src/gcs.mjs";
+import { contentTypeFor, downloadDirectory, publicGcsUrl, uploadDirectory } from "../src/gcs.mjs";
 import { parseGeminiOutput, runGeminiWithSession } from "../src/gemini.mjs";
 import { detectPieceFromPaths, parsePorcelainFiles } from "../src/git.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
@@ -167,7 +167,7 @@ test("formatDuration and StatusTracker render elapsed milestones, heartbeat, and
 });
 
 test("formatToolActivity, createGeminiStreamParser, and StatusTracker track streamed tool calls", async () => {
-  assert.equal(formatToolActivity("read_file", { file_path: "/tmp/asobi-work-7/repo/Gemfile" }), "Read `Gemfile`");
+  assert.equal(formatToolActivity("read_file", { file_path: "/workspace/repo/Gemfile" }), "Read `Gemfile`");
   assert.equal(formatToolActivity("write_file", { file_path: "sketches/18-saguaro/sketch.rb" }), "Write `sketches/18-saguaro/sketch.rb`");
   assert.equal(formatToolActivity("replace", { file_path: "SPEC.md" }), "Edit `SPEC.md`");
   assert.equal(formatToolActivity("run_shell_command", { command: "bundle exec bin/rubocop" }), "Run `bundle exec bin/rubocop`");
@@ -230,7 +230,9 @@ test("buildRepoMap, inlined static prefix, and buildResumePrompt delta skills wo
   assert.match(fullPrompt, /### Inlined Reference: `AGENTS\.md`/);
   assert.match(fullPrompt, /### Inlined Reference: `\.agents\/skills\/sketch-grill\/SKILL\.md`/);
   assert.match(fullPrompt, /### Inlined Reference: `\.agents\/skills\/studio-ideas\/SKILL\.md`/);
-  assert.ok(fullPrompt.indexOf("Inlined Studio Context & Skills") < fullPrompt.indexOf("GitHub Thread Context"));
+  assert.ok(fullPrompt.indexOf("Inlined Studio Context") < fullPrompt.indexOf("Skills:"));
+  assert.ok(fullPrompt.indexOf("Skills:") < fullPrompt.indexOf("Inlined Lane Skills"));
+  assert.ok(fullPrompt.indexOf("Inlined Lane Skills") < fullPrompt.indexOf("GitHub Thread Context"));
 
   // Resuming concept -> concept should NOT re-inline already-loaded skills or full transcript
   const samePhase = buildResumePrompt({
@@ -324,9 +326,9 @@ test("parsePorcelainFiles and detectPieceFromPaths parse git status and sketch/s
 test("stripTrailingUxFooter, ensureUxFooter, and parseGeminiOutput handle edge cases", () => {
   const withFooter = "Great idea!\n\n---\n\n### What I did\n- Foo\n\n### Next steps / Options\n- Bar";
   assert.equal(stripTrailingUxFooter(withFooter), "Great idea!");
-  assert.equal(ensureUxFooter(withFooter, { isConcept: true, issueNumber: 5 }), withFooter);
+  assert.equal(ensureUxFooter(withFooter, { issueNumber: 5 }), withFooter);
 
-  const appended = ensureUxFooter("Short reply", { isConcept: true, issueNumber: 5 });
+  const appended = ensureUxFooter("Short reply", { issueNumber: 5 });
   assert.match(appended, /Short reply/);
   assert.match(appended, /### What I did/);
   assert.match(appended, /Issue #5/);
@@ -372,12 +374,17 @@ test("runGeminiWithSession handles fresh turns, resume, fallback, /fresh reset, 
   assert.deepEqual(calls1, [false]);
   assert.equal(uploadedMeta.turnCount, 1);
 
-  // 2. Resumed turn (prior session exists)
+  // 2. Resumed turn (prior session exists) — should NOT call loadComments()
   let uploadedMeta2 = null;
+  let loadCommentsCalledOnResume = false;
   const calls2 = [];
   const out2 = await runGeminiWithSession({
     ...baseArgs,
     mode: "build_sketch",
+    loadComments: async () => {
+      loadCommentsCalledOnResume = true;
+      return [];
+    },
     deps: {
       downloadSession: async () => ({
         resumedAvailable: true,
@@ -397,16 +404,22 @@ test("runGeminiWithSession handles fresh turns, resume, fallback, /fresh reset, 
   });
   assert.equal(out2, "Resumed reply");
   assert.deepEqual(calls2, [true]);
+  assert.equal(loadCommentsCalledOnResume, false);
   assert.equal(uploadedMeta2.turnCount, 3);
   assert.ok(uploadedMeta2.loadedSkills.includes(".agents/skills/asobi/SKILL.md"));
   assert.ok(uploadedMeta2.loadedSkills.includes(".agents/skills/sketch-grill/SKILL.md"));
 
-  // 3. Resume failure falls back to fresh session and resets turnCount to 1
+  // 3. Resume failure falls back to fresh session, loads comments lazily, and resets turnCount to 1
   let clearedCount = 0;
+  let loadCommentsCalledOnFallback = false;
   let uploadedMeta3 = null;
   const calls3 = [];
   const out3 = await runGeminiWithSession({
     ...baseArgs,
+    loadComments: async () => {
+      loadCommentsCalledOnFallback = true;
+      return [{ id: 1, user: { login: "jwenerd" }, body: "Prior comment" }];
+    },
     deps: {
       downloadSession: async () => ({
         resumedAvailable: true,
@@ -419,6 +432,7 @@ test("runGeminiWithSession handles fresh turns, resume, fallback, /fresh reset, 
       invokeGemini: async (opts) => {
         calls3.push(opts.resume);
         if (opts.resume) throw new Error("corrupt session");
+        assert.match(opts.prompt, /Prior comment/);
         return "Fallback reply";
       },
       uploadSession: async ({ meta }) => {
@@ -430,6 +444,7 @@ test("runGeminiWithSession handles fresh turns, resume, fallback, /fresh reset, 
   assert.equal(out3, "Fallback reply");
   assert.deepEqual(calls3, [true, false]);
   assert.equal(clearedCount, 1);
+  assert.equal(loadCommentsCalledOnFallback, true);
   assert.equal(uploadedMeta3.turnCount, 1);
 
   // 4. /fresh (resetSession: true) skips download and clears local sessions
@@ -617,5 +632,59 @@ test("runRenderLoops caches hits, updates manifest incrementally, deletes supers
     assert.ok(manifestWrites.length >= 2);
   } finally {
     fs.rmSync(tmpRepo, { recursive: true, force: true });
+  }
+});
+
+test("uploadDirectory and downloadDirectory transfer files concurrently with bounded pool", async () => {
+  const tmpSrc = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-gcs-src-"));
+  const tmpDst = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-gcs-dst-"));
+  try {
+    fs.mkdirSync(path.join(tmpSrc, "nested"), { recursive: true });
+    fs.writeFileSync(path.join(tmpSrc, "a.html"), "<h1>a</h1>");
+    fs.writeFileSync(path.join(tmpSrc, "b.svg"), "<svg/>");
+    fs.writeFileSync(path.join(tmpSrc, "nested", "c.json"), '{"ok":true}');
+
+    const store = new Map();
+    const fakeStorage = {
+      bucket: () => ({
+        upload: async (localPath, { destination }) => {
+          store.set(destination, fs.readFileSync(localPath));
+        },
+        getFiles: async ({ prefix }) => [
+          [...store.keys()]
+            .filter((k) => k.startsWith(prefix))
+            .map((name) => ({
+              name,
+              download: async ({ destination }) => {
+                fs.writeFileSync(destination, store.get(name));
+              }
+            }))
+        ]
+      })
+    };
+
+    const up = await uploadDirectory({
+      bucketName: "test-bucket",
+      localDir: tmpSrc,
+      prefix: "pr-previews/pr-1",
+      concurrency: 2,
+      storage: fakeStorage
+    });
+    assert.equal(up.uploaded.length, 3);
+    assert.equal(store.size, 3);
+
+    const down = await downloadDirectory({
+      bucketName: "test-bucket",
+      prefix: "pr-previews/pr-1",
+      localDir: tmpDst,
+      concurrency: 2,
+      storage: fakeStorage
+    });
+    assert.equal(down.downloaded.length, 3);
+    assert.equal(fs.readFileSync(path.join(tmpDst, "a.html"), "utf8"), "<h1>a</h1>");
+    assert.equal(fs.readFileSync(path.join(tmpDst, "nested", "c.json"), "utf8"), '{"ok":true}');
+  } finally {
+    fs.rmSync(tmpSrc, { recursive: true, force: true });
+    fs.rmSync(tmpDst, { recursive: true, force: true });
   }
 });

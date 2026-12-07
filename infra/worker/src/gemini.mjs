@@ -120,6 +120,7 @@ export async function runGeminiWithSession({
   bankKind = "",
   issue,
   comments = [],
+  loadComments = null,
   attachmentPaths = [],
   triggerBody = "",
   existingBranchFiles = [],
@@ -193,13 +194,14 @@ export async function runGeminiWithSession({
   }
 
   if (!usedResume) {
+    const resolvedComments = typeof loadComments === "function" ? await loadComments() : comments;
     const fullPrompt = buildAgentPrompt({
       mode,
       skillName,
       buildTarget,
       bankKind,
       issue,
-      comments,
+      comments: resolvedComments,
       attachmentPaths,
       triggerBody,
       existingBranchFiles,

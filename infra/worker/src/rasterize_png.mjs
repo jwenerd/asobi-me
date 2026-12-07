@@ -49,7 +49,6 @@ class CDPClient {
     this.ws = new WebSocket(wsUrl);
     this.nextId = 1;
     this.pending = new Map();
-    this.events = [];
   }
 
   async connect() {
@@ -64,8 +63,6 @@ class CDPClient {
         this.pending.delete(msg.id);
         if (msg.error) reject(new Error(msg.error.message || "CDP error"));
         else resolve(msg.result);
-      } else if (msg.method) {
-        this.events.push(msg);
       }
     });
   }

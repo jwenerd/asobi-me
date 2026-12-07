@@ -32,10 +32,6 @@ resource "google_cloud_run_v2_job" "concept" {
           value = var.repo_slug
         }
         env {
-          name  = "PREVIEW_BUCKET"
-          value = google_storage_bucket.previews.name
-        }
-        env {
           name  = "SESSIONS_BUCKET"
           value = google_storage_bucket.sessions.name
         }

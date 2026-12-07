@@ -149,24 +149,18 @@ export function stripTrailingUxFooter(markdown) {
     .trim();
 }
 
-export function ensureUxFooter(markdown, { isConcept, issueNumber }) {
+export function ensureUxFooter(markdown, { issueNumber }) {
   if (/###\s+What I did/i.test(markdown) && /###\s+Next steps/i.test(markdown)) {
     return markdown;
   }
   const footer = formatTurnFooter({
-    summaryBullets: [
-      isConcept
-        ? `Brainstormed concept updates for Issue #${issueNumber}.`
-        : "Updated thread artifacts."
-    ],
-    options: isConcept
-      ? [
-          "Reply in this thread to refine the idea or answer the questions above.",
-          "Comment `/bank` to save this concept to `ideas/` via PR without building code yet.",
-          "Comment `/build sketch` or `/build sequence` to generate code and a live Draft PR preview.",
-          "Prefix any reply with `/fast` to use the faster model."
-        ]
-      : ["Reply in this PR thread to iterate, or `/preview` to refresh visuals."]
+    summaryBullets: [`Brainstormed concept updates for Issue #${issueNumber}.`],
+    options: [
+      "Reply in this thread to refine the idea or answer the questions above.",
+      "Comment `/bank` to save this concept to `ideas/` via PR without building code yet.",
+      "Comment `/build sketch` or `/build sequence` to generate code and a live Draft PR preview.",
+      "Prefix any reply with `/fast` to use the faster model."
+    ]
   });
   return `${markdown.trim()}\n\n${footer}`;
 }
@@ -245,12 +239,14 @@ export function buildAgentPrompt({
 }) {
   const skills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles });
   const sortedSkills = [...skills].sort();
-  const inlined = inlineMarkdownFiles(repoDir, ["AGENTS.md", ...sortedSkills]);
+  const inlinedAgents = inlineMarkdownFiles(repoDir, ["AGENTS.md"]);
+  const inlinedSkills = inlineMarkdownFiles(repoDir, sortedSkills);
+  const hasInlinedDocs = inlinedAgents.inlinedPaths.length > 0 || inlinedSkills.inlinedPaths.length > 0;
   const repoMap = buildRepoMap(repoDir);
   const transcript = formatThreadTranscript(issue, comments);
   const imageSection = buildImageSection(attachmentPaths);
 
-  const skillReadRule = inlined.inlinedPaths.length > 0
+  const skillReadRule = hasInlinedDocs
     ? "- `AGENTS.md` and the required skill file(s) are ALREADY INLINED below — do NOT spend tool calls re-reading them unless you need an additional unlisted file."
     : "- Always read `AGENTS.md` and the listed `.agents/skills/*/SKILL.md` file(s) before acting.";
 
@@ -274,14 +270,15 @@ export function buildAgentPrompt({
 
   const taskInstructions = buildTaskInstructions({ mode, bankKind, issue, existingBranchFiles });
 
-  // Static prefix first (deterministic across issues/turns for Gemini implicit prompt caching),
-  // followed by dynamic per-turn context.
+  // Static cross-mode prefix first (Overrides + UX + AGENTS.md) so even different modes
+  // share Gemini's implicit prompt cache, followed by lane skills and dynamic per-turn context.
   return [
     "# Asobi Cloud Creative Agent Invocation",
-    `Skills: ${sortedSkills.map((s) => `\`${s}\``).join(", ")}`,
     headlessOverrides,
     uxContract,
-    inlined.text ? `## Inlined Studio Context & Skills\n\n${inlined.text}` : "",
+    inlinedAgents.text ? `## Inlined Studio Context\n\n${inlinedAgents.text}` : "",
+    `Skills: ${sortedSkills.map((s) => `\`${s}\``).join(", ")}`,
+    inlinedSkills.text ? `## Inlined Lane Skills\n\n${inlinedSkills.text}` : "",
     repoMap,
     taskInstructions,
     imageSection,
