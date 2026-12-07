@@ -24,23 +24,39 @@ export function createAppJwt(appId, privateKeyPem, nowSec = Math.floor(Date.now(
 }
 
 async function ghFetch(path, { method = "GET", token, body, accept = "application/vnd.github+json" } = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers: {
-      Accept: accept,
-      Authorization: `Bearer ${token}`,
-      "User-Agent": "asobi-agent-webhook",
-      "X-GitHub-Api-Version": "2022-11-28",
-      ...(body ? { "Content-Type": "application/json" } : {})
-    },
-    body: body ? JSON.stringify(body) : undefined
-  });
+  const maxAttempts = 3;
+  let lastError;
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(`GitHub API ${method} ${path} failed (${res.status}): ${text}`);
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const res = await fetch(`${API_BASE}${path}`, {
+        method,
+        headers: {
+          Accept: accept,
+          Authorization: `Bearer ${token}`,
+          Connection: "close",
+          "User-Agent": "asobi-agent-webhook",
+          "X-GitHub-Api-Version": "2022-11-28",
+          ...(body ? { "Content-Type": "application/json" } : {})
+        },
+        body: body ? JSON.stringify(body) : undefined
+      });
+
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(`GitHub API ${method} ${path} failed (${res.status}): ${text}`);
+      }
+      return res.status === 204 ? null : res.json();
+    } catch (err) {
+      lastError = err;
+      const isTransientNetwork = err?.name === "TypeError" || /fetch failed|UND_ERR_SOCKET|ECONNRESET/i.test(String(err?.message));
+      if (!isTransientNetwork || attempt === maxAttempts) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 300 * attempt));
+    }
   }
-  return res.status === 204 ? null : res.json();
+  throw lastError;
 }
 
 /**
