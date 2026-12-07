@@ -111,6 +111,12 @@ function detectChangedFiles(cwd) {
   return [...new Set([...diffOut.split(/\r?\n/).filter(Boolean), ...untracked])];
 }
 
+function stripTrailingUxFooter(markdown) {
+  return String(markdown ?? "")
+    .replace(/(?:\r?\n+---)?\r?\n+###\s+What I did[\s\S]*$/i, "")
+    .trim();
+}
+
 function ensureUxFooter(markdown, { isConcept, issueNumber }) {
   if (/###\s+What I did/i.test(markdown) && /###\s+Next steps/i.test(markdown)) {
     return markdown;
@@ -209,7 +215,7 @@ async function runCloudWorker() {
     const attachmentDirs = attachmentPaths.length > 0 ? [attachDir] : [];
 
     const cloneUrl = `https://x-access-token:${token}@github.com/${repoSlug}.git`;
-    runCmd("git", ["clone", "--depth", "50", cloneUrl, repoDir]);
+    runCmd("git", ["clone", "--depth", "50", "--no-single-branch", cloneUrl, repoDir]);
     runCmd("git", ["config", "user.name", "asobi-agent[bot]"], { cwd: repoDir });
     runCmd("git", ["config", "user.email", "asobi-agent[bot]@users.noreply.github.com"], { cwd: repoDir });
 
@@ -266,7 +272,7 @@ async function runCloudWorker() {
       }
 
       const commentBody = [
-        summary || `Banked concept from #${issueNumber} into \`ideas/\`.`,
+        stripTrailingUxFooter(summary) || `Banked concept from #${issueNumber} into \`ideas/\`.`,
         "",
         `**PR:** ${pr.html_url}`,
         "",
@@ -295,7 +301,7 @@ async function runCloudWorker() {
       encoding: "utf8"
     });
     if (remoteBranchCheck.stdout.trim()) {
-      runCmd("git", ["fetch", "origin", branch], { cwd: repoDir });
+      runCmd("git", ["fetch", "origin", `${branch}:refs/remotes/origin/${branch}`], { cwd: repoDir });
       runCmd("git", ["checkout", "-B", branch, `origin/${branch}`], { cwd: repoDir });
     } else {
       runCmd("git", ["checkout", "-B", branch], { cwd: repoDir });
@@ -419,7 +425,7 @@ async function runCloudWorker() {
     }
 
     const prComment = [
-      geminiSummary || `Built and verified \`${piece.slug}\`.`,
+      stripTrailingUxFooter(geminiSummary) || `Built and verified \`${piece.slug}\`.`,
       "",
       `**Interactive Preview:** ${previewUrl}`,
       thumbUrl ? `\n![Preview Thumbnail](${thumbUrl})` : "",
