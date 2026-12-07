@@ -1,6 +1,6 @@
 # Asobi Cloud Creative Agent (`infra/`)
 
-GitHub-native, mobile-friendly creative coding agent for `jwenerd/asobi-me` powered by:
+GitHub-native creative coding agent for `jwenerd/asobi-me` powered by:
 - **Cloud Run Function (`infra/webhook/`)** — verifies `X-Hub-Signature-256`, enforces `jwenerd` allowlist, reacts with 👀, applies `agent:running`, dispatches Cloud Run Jobs, and cleans up GCS PR previews when PRs close.
 - **Cloud Run Jobs (`infra/worker/` + `infra/docker/`)** — runs headless Gemini CLI (`@google/gemini-cli`) against `.agents/skills/` to brainstorm concepts on Issues, `/bank` concepts into `ideas/`, `/build sketch` or `/build sequence` into Draft PRs with focused GCS HTML previews + PNG thumbnails, and `/render` sequence MP4s.
 - **Terraform (`infra/deploy/terraform/`)** — provisions Artifact Registry, public 30-day-TTL GCS bucket, Secret Manager shells, IAM service accounts, Cloud Run Function, and Cloud Run Jobs.
@@ -104,5 +104,5 @@ Paste the printed `webhook_url` into the GitHub App's **Webhook URL** field and 
 
 ## Troubleshooting
 - **Image pulls fail during initial `terraform apply`:** Run step 2 (`-target=...`) and step 3 (`gcloud builds submit`) before the full `terraform apply` so `concept:latest` and `build:latest` already exist in Artifact Registry.
-- **Label `agent:running` stuck after manual cancel:** Remove the `agent:running` label from the Issue/PR in GitHub UI/Mobile; normal job failures and timeouts clear it automatically via `finally`.
+- **Label `agent:running` stuck after manual cancel:** Remove the `agent:running` label from the Issue/PR in GitHub; normal job failures and timeouts clear it automatically via `finally`.
 - **Cloud Run execution logs:** Failed turns post a direct Cloud Run Job log link in the Issue/PR comment.

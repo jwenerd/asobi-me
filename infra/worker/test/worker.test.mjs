@@ -9,6 +9,7 @@ import { contentTypeFor, publicGcsUrl } from "../src/gcs.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
 import { buildAgentPrompt, formatTurnFooter, resolveSkillPaths } from "../src/prompts.mjs";
 import { parseSvgDimensions } from "../src/rasterize_png.mjs";
+import { formatDuration, StatusTracker } from "../src/status.mjs";
 
 test("resolveModel selects Pro defaults, FAST_MODEL on /fast, and explicit overrides", () => {
   const env = {
@@ -111,4 +112,35 @@ test("buildAgentPrompt injects Headless Overrides, UX Contract, skills, and atta
   assert.match(footer, /### What I did/);
   assert.match(footer, /- Did X/);
   assert.match(footer, /Try `\/render`/);
+});
+
+test("formatDuration and StatusTracker render elapsed milestones, heartbeat, and final timing", async () => {
+  assert.equal(formatDuration(450), "0s");
+  assert.equal(formatDuration(12400), "12s");
+  assert.equal(formatDuration(85000), "1m 25s");
+  assert.equal(formatDuration(3720000), "1h 2m");
+
+  const updates = [];
+  const tracker = new StatusTracker({
+    command: "build_sequence",
+    model: "gemini-4-neon",
+    startedAtMs: 1000,
+    logUrl: "https://console.cloud.google.com/logs/test",
+    onUpdate: async (body) => {
+      updates.push(body);
+    }
+  });
+
+  await tracker.startStep("Cloning repository & reading thread", 2000);
+  await tracker.startStep("Running Gemini (gemini-4-neon)", 6000);
+  await tracker.flush(21000);
+
+  assert.equal(updates.length, 3);
+  assert.match(updates[2], /👀 \*\*Working on it\*\* — `build_sequence` \(`gemini-4-neon`\)/);
+  assert.match(updates[2], /- ✅ Cloning repository & reading thread \(`4s`\)/);
+  assert.match(updates[2], /- 🔄 Running Gemini \(gemini-4-neon\) \(`15s` elapsed\)/);
+  assert.match(updates[2], /Elapsed: 20s · \[Live Cloud Run logs\]/);
+
+  assert.equal(tracker.formatFinalTiming(86000), "_Completed in 1m 25s · `gemini-4-neon`_");
+  assert.equal(tracker.formatFinalTiming(86000, { includeModel: false }), "_Completed in 1m 25s_");
 });

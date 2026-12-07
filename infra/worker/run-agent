@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,17 +10,20 @@ import {
   addLabels,
   createComment,
   createPullRequest,
+  deleteComment,
   findOpenPrForBranch,
   getInstallationToken,
   getIssue,
   getPullRequest,
   listIssueComments,
   removeLabel,
-  swapReaction
+  swapReaction,
+  updateComment
 } from "./src/github.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "./src/images.mjs";
 import { buildAgentPrompt, formatTurnFooter } from "./src/prompts.mjs";
 import { rasterizeSvgToPng } from "./src/rasterize_png.mjs";
+import { StatusTracker } from "./src/status.mjs";
 
 function parseCliArgs(argv) {
   const args = { localFixture: null, dryRun: false, invokeGemini: false };
@@ -38,18 +41,34 @@ function parseCliArgs(argv) {
 }
 
 function runCmd(cmd, args, { cwd, env = process.env, input = undefined } = {}) {
-  const res = spawnSync(cmd, args, {
-    cwd,
-    env,
-    input,
-    encoding: "utf8",
-    maxBuffer: 20 * 1024 * 1024
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, {
+      cwd,
+      env,
+      stdio: ["pipe", "pipe", "pipe"]
+    });
+    const stdoutChunks = [];
+    const stderrChunks = [];
+
+    child.stdout.on("data", (chunk) => stdoutChunks.push(chunk));
+    child.stderr.on("data", (chunk) => stderrChunks.push(chunk));
+    child.on("error", reject);
+    child.on("close", (code) => {
+      const stdout = Buffer.concat(stdoutChunks).toString("utf8");
+      const stderr = Buffer.concat(stderrChunks).toString("utf8");
+      if (code !== 0) {
+        reject(new Error(`${cmd} ${args.join(" ")} failed (${code}):\n${stderr || stdout}`));
+        return;
+      }
+      resolve(stdout);
+    });
+
+    if (input !== undefined) {
+      child.stdin.end(input);
+    } else {
+      child.stdin.end();
+    }
   });
-  if (res.error) throw res.error;
-  if (res.status !== 0) {
-    throw new Error(`${cmd} ${args.join(" ")} failed (${res.status}):\n${res.stderr || res.stdout}`);
-  }
-  return res.stdout;
 }
 
 function parseGeminiOutput(rawStdout) {
@@ -72,7 +91,7 @@ function parseGeminiOutput(rawStdout) {
   return trimmed;
 }
 
-function invokeGemini({ prompt, model, cwd, attachmentDirs = [] }) {
+async function invokeGemini({ prompt, model, cwd, attachmentDirs = [] }) {
   const args = [
     "-p",
     prompt,
@@ -87,7 +106,7 @@ function invokeGemini({ prompt, model, cwd, attachmentDirs = [] }) {
   for (const dir of attachmentDirs) {
     args.push("--include-directories", dir);
   }
-  const stdout = runCmd("gemini", args, { cwd });
+  const stdout = await runCmd("gemini", args, { cwd });
   return parseGeminiOutput(stdout);
 }
 
@@ -165,7 +184,7 @@ async function runLocalFixture(cli) {
   console.log(prompt.slice(0, 800));
 
   if (cli.invokeGemini && !cli.dryRun) {
-    const out = invokeGemini({ prompt, model, cwd: process.cwd() });
+    const out = await invokeGemini({ prompt, model, cwd: process.cwd() });
     console.log("--- Gemini Response ---");
     console.log(out);
   }
@@ -192,6 +211,8 @@ async function runCloudWorker() {
   const skillName = process.env.SKILL_NAME || "";
   const modelOverride = process.env.MODEL_OVERRIDE || "";
   const previewBucket = process.env.PREVIEW_BUCKET;
+  const statusCommentId = process.env.STATUS_COMMENT_ID ? Number(process.env.STATUS_COMMENT_ID) : null;
+  const startedAtMs = Number(process.env.DISPATCHED_AT_MS) || Date.now();
 
   if (!appId || !privateKeyPem || !issueNumber) {
     throw new Error("Missing required GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, or ISSUE_NUMBER.");
@@ -203,7 +224,37 @@ async function runCloudWorker() {
   const attachDir = path.join(workspaceRoot, "attachments");
   let succeeded = false;
 
+  const model = resolveModel({ jobType, modelOverride, env: process.env });
+  const usesGemini = command !== "preview" && command !== "render";
+  const logUrl = buildCloudRunLogUrl({
+    projectId: process.env.GCP_PROJECT_ID,
+    region: process.env.GCP_REGION || "us-central1",
+    jobName: process.env.CLOUD_RUN_JOB,
+    executionName: process.env.CLOUD_RUN_EXECUTION
+  });
+  const tracker = new StatusTracker({
+    command,
+    model: usesGemini ? model : null,
+    startedAtMs,
+    logUrl,
+    onUpdate: statusCommentId
+      ? (body) => updateComment({ repoSlug, commentId: statusCommentId, body, token })
+      : null
+  });
+
+  async function publishFinalReply({ targetIssueNumber, body, replaceStatus = true, includeModel = usesGemini }) {
+    tracker.stopHeartbeat();
+    const finalBody = `${String(body).trim()}\n\n${tracker.formatFinalTiming(Date.now(), { includeModel })}`;
+    await createComment({ repoSlug, issueNumber: targetIssueNumber, body: finalBody, token });
+    if (replaceStatus && statusCommentId) {
+      await deleteComment({ repoSlug, commentId: statusCommentId, token }).catch(() => {});
+    }
+  }
+
   try {
+    tracker.startHeartbeat(25000);
+    await tracker.startStep("Cloning repository & reading thread");
+
     const issue = await getIssue({ repoSlug, issueNumber, token });
     const comments = await listIssueComments({ repoSlug, issueNumber, token });
     const triggerSource = commentId
@@ -215,13 +266,12 @@ async function runCloudWorker() {
     const attachmentDirs = attachmentPaths.length > 0 ? [attachDir] : [];
 
     const cloneUrl = `https://x-access-token:${token}@github.com/${repoSlug}.git`;
-    runCmd("git", ["clone", "--depth", "50", "--no-single-branch", cloneUrl, repoDir]);
-    runCmd("git", ["config", "user.name", "asobi-agent[bot]"], { cwd: repoDir });
-    runCmd("git", ["config", "user.email", "asobi-agent[bot]@users.noreply.github.com"], { cwd: repoDir });
-
-    const model = resolveModel({ jobType, modelOverride, env: process.env });
+    await runCmd("git", ["clone", "--depth", "50", "--no-single-branch", cloneUrl, repoDir]);
+    await runCmd("git", ["config", "user.name", "asobi-agent[bot]"], { cwd: repoDir });
+    await runCmd("git", ["config", "user.email", "asobi-agent[bot]@users.noreply.github.com"], { cwd: repoDir });
 
     if (command === "concept" || (command === "skill" && jobType === "concept")) {
+      await tracker.startStep(`Running Gemini (${model})`);
       const prompt = buildAgentPrompt({
         mode: command === "skill" ? "skill" : "concept",
         skillName,
@@ -231,16 +281,17 @@ async function runCloudWorker() {
         attachmentPaths,
         triggerBody: triggerSource
       });
-      const rawReply = invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs });
+      const rawReply = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs });
       const finalReply = ensureUxFooter(rawReply, { isConcept: true, issueNumber });
-      await createComment({ repoSlug, issueNumber, body: finalReply, token });
+      await publishFinalReply({ targetIssueNumber: issueNumber, body: finalReply, replaceStatus: true });
       succeeded = true;
       return;
     }
 
     if (command === "bank") {
       const bankBranch = `agent/bank-issue-${issueNumber}`;
-      runCmd("git", ["checkout", "-B", bankBranch], { cwd: repoDir });
+      await runCmd("git", ["checkout", "-B", bankBranch], { cwd: repoDir });
+      await tracker.startStep(`Running Gemini (${model})`);
       const prompt = buildAgentPrompt({
         mode: "bank",
         bankKind,
@@ -249,14 +300,15 @@ async function runCloudWorker() {
         attachmentPaths,
         triggerBody: triggerSource
       });
-      const summary = invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs });
-      runCmd("git", ["add", "-A"], { cwd: repoDir });
-      const status = runCmd("git", ["status", "--porcelain"], { cwd: repoDir }).trim();
+      const summary = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs });
+      await tracker.startStep(`Pushing branch ${bankBranch} & opening PR`);
+      await runCmd("git", ["add", "-A"], { cwd: repoDir });
+      const status = (await runCmd("git", ["status", "--porcelain"], { cwd: repoDir })).trim();
       if (!status) {
         throw new Error("`/bank` produced no changes under `ideas/`.");
       }
-      runCmd("git", ["commit", "-m", `docs(ideas): bank concept from #${issueNumber}`], { cwd: repoDir });
-      runCmd("git", ["push", "-u", "origin", bankBranch, "--force-with-lease"], { cwd: repoDir });
+      await runCmd("git", ["commit", "-m", `docs(ideas): bank concept from #${issueNumber}`], { cwd: repoDir });
+      await runCmd("git", ["push", "-u", "origin", bankBranch, "--force-with-lease"], { cwd: repoDir });
 
       let pr = await findOpenPrForBranch({ repoSlug, branch: bankBranch, token });
       if (!pr) {
@@ -282,12 +334,12 @@ async function runCloudWorker() {
             `Opened PR #${pr.number} (\`Closes #${issueNumber}\`).`
           ],
           options: [
-            `Merge PR #${pr.number} from GitHub Mobile to archive the idea and close this issue.`,
+            `Merge PR #${pr.number} when ready to archive the idea and close this issue.`,
             "Or comment `/build sketch` or `/build sequence` here to build code now instead."
           ]
         })
       ].join("\n");
-      await createComment({ repoSlug, issueNumber, body: commentBody, token });
+      await publishFinalReply({ targetIssueNumber: issueNumber, body: commentBody, replaceStatus: true });
       succeeded = true;
       return;
     }
@@ -301,10 +353,10 @@ async function runCloudWorker() {
       encoding: "utf8"
     });
     if (remoteBranchCheck.stdout.trim()) {
-      runCmd("git", ["fetch", "origin", `${branch}:refs/remotes/origin/${branch}`], { cwd: repoDir });
-      runCmd("git", ["checkout", "-B", branch, `origin/${branch}`], { cwd: repoDir });
+      await runCmd("git", ["fetch", "origin", `${branch}:refs/remotes/origin/${branch}`], { cwd: repoDir });
+      await runCmd("git", ["checkout", "-B", branch, `origin/${branch}`], { cwd: repoDir });
     } else {
-      runCmd("git", ["checkout", "-B", branch], { cwd: repoDir });
+      await runCmd("git", ["checkout", "-B", branch], { cwd: repoDir });
     }
 
     let geminiSummary = "";
@@ -314,6 +366,7 @@ async function runCloudWorker() {
         ? command
         : (command === "skill" ? "skill" : "pr_iterate");
 
+      await tracker.startStep(`Running Gemini (${model})`);
       const prompt = buildAgentPrompt({
         mode,
         skillName,
@@ -324,17 +377,18 @@ async function runCloudWorker() {
         triggerBody: triggerSource,
         existingBranchFiles: existingChanged
       });
-      geminiSummary = invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs });
+      geminiSummary = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs });
 
-      // Gate checks before committing
-      runCmd("bundle", ["exec", "bin/rubocop"], { cwd: repoDir });
-      runCmd("bundle", ["exec", "rake", "test"], { cwd: repoDir });
+      await tracker.startStep("Running RuboCop & test suite");
+      await runCmd("bundle", ["exec", "bin/rubocop"], { cwd: repoDir });
+      await runCmd("bundle", ["exec", "rake", "test"], { cwd: repoDir });
 
-      runCmd("git", ["add", "-A"], { cwd: repoDir });
-      const dirty = runCmd("git", ["status", "--porcelain"], { cwd: repoDir }).trim();
+      await tracker.startStep(`Committing & pushing branch ${branch}`);
+      await runCmd("git", ["add", "-A"], { cwd: repoDir });
+      const dirty = (await runCmd("git", ["status", "--porcelain"], { cwd: repoDir })).trim();
       if (dirty) {
-        runCmd("git", ["commit", "-m", `feat(studio): update from #${issueNumber}`], { cwd: repoDir });
-        runCmd("git", ["push", "-u", "origin", branch], { cwd: repoDir });
+        await runCmd("git", ["commit", "-m", `feat(studio): update from #${issueNumber}`], { cwd: repoDir });
+        await runCmd("git", ["push", "-u", "origin", branch], { cwd: repoDir });
       }
     }
 
@@ -367,11 +421,13 @@ async function runCloudWorker() {
       if (piece.kind !== "sequence") {
         throw new Error("`/render` currently supports `sequences/<slug>/` pieces.");
       }
-      runCmd("bundle", ["exec", "bin/render-sequence", piece.slug], { cwd: repoDir });
+      await tracker.startStep(`Rendering H.264 MP4 via Chromium + ffmpeg (${piece.slug})`);
+      await runCmd("bundle", ["exec", "bin/render-sequence", piece.slug], { cwd: repoDir });
       const mp4Path = path.join(repoDir, "exports", "sequences", piece.slug, `${piece.slug}.mp4`);
       if (!fs.existsSync(mp4Path)) {
         throw new Error(`Expected rendered MP4 not found at ${mp4Path}`);
       }
+      await tracker.startStep("Uploading rendered MP4 to GCS");
       const mp4Url = previewBucket
         ? await uploadFile({ bucketName: previewBucket, localPath: mp4Path, objectPath: `${prefix}/${piece.slug}.mp4` })
         : mp4Path;
@@ -389,18 +445,19 @@ async function runCloudWorker() {
           options: [
             "Reply with feedback to tweak timing, colors, or transitions.",
             "Comment `/preview` to refresh the interactive HTML preview.",
-            "Mark Ready for Review and merge on GitHub Mobile when satisfied."
+            "Mark Ready for Review and merge when satisfied."
           ]
         })
       ].join("\n");
-      await createComment({ repoSlug, issueNumber: prNum, body: renderMsg, token });
+      await publishFinalReply({ targetIssueNumber: prNum, body: renderMsg, replaceStatus: true, includeModel: false });
       succeeded = true;
       return;
     }
 
     // Export + focused site build + PNG thumbnail + GCS upload
+    await tracker.startStep(`Building focused HTML preview & PNG thumbnail (${piece.slug})`);
     const siteOutDir = path.join(workspaceRoot, "pr-site");
-    runCmd("bundle", ["exec", "bin/build-site", "--only", piece.slug, "--out", siteOutDir], { cwd: repoDir });
+    await runCmd("bundle", ["exec", "bin/build-site", "--only", piece.slug, "--out", siteOutDir], { cwd: repoDir });
 
     const svgRel = piece.kind === "sequence"
       ? path.join("sequences", piece.slug, "preview.svg")
@@ -412,6 +469,7 @@ async function runCloudWorker() {
       await rasterizeSvgToPng({ svgPath, outPngPath: thumbLocal });
     }
 
+    await tracker.startStep("Uploading preview artifacts to GCS");
     let previewUrl = "(GCS bucket not configured)";
     if (previewBucket) {
       const uploaded = await uploadDirectory({ bucketName: previewBucket, localDir: siteOutDir, prefix });
@@ -441,12 +499,16 @@ async function runCloudWorker() {
           "Comment `/preview` to rebuild the HTML preview and PNG thumbnail.",
           piece.kind === "sequence" ? "Comment `/render` to render and upload a full H.264 MP4." : null,
           "Prefix any reply with `/fast` to use the faster model.",
-          "Ready to publish? Mark Ready for Review and Merge on GitHub Mobile."
+          "Ready to publish? Mark Ready for Review and merge when satisfied."
         ].filter(Boolean)
       })
     ].filter(Boolean).join("\n");
 
-    await createComment({ repoSlug, issueNumber: prNum, body: prComment, token });
+    await publishFinalReply({
+      targetIssueNumber: prNum,
+      body: prComment,
+      replaceStatus: Boolean(prNumberEnv)
+    });
 
     if (!prNumberEnv) {
       await removeLabel({ repoSlug, issueNumber, label: "agent:concept", token });
@@ -467,18 +529,16 @@ async function runCloudWorker() {
           ]
         })
       ].join("\n");
-      await createComment({ repoSlug, issueNumber, body: issueLinkComment, token });
+      await publishFinalReply({
+        targetIssueNumber: issueNumber,
+        body: issueLinkComment,
+        replaceStatus: true
+      });
     }
 
     succeeded = true;
   } catch (err) {
     console.error("Worker execution failed:", err);
-    const logUrl = buildCloudRunLogUrl({
-      projectId: process.env.GCP_PROJECT_ID,
-      region: process.env.GCP_REGION || "us-central1",
-      jobName: process.env.CLOUD_RUN_JOB,
-      executionName: process.env.CLOUD_RUN_EXECUTION
-    });
     const errorMsg = [
       `Agent run failed: \`${err.message.split("\n")[0]}\``,
       logUrl ? `\n[View Cloud Run execution logs](${logUrl})` : "",
@@ -492,9 +552,15 @@ async function runCloudWorker() {
       })
     ].filter(Boolean).join("\n");
 
-    await createComment({ repoSlug, issueNumber, body: errorMsg, token }).catch(() => {});
+    await publishFinalReply({
+      targetIssueNumber: issueNumber,
+      body: errorMsg,
+      replaceStatus: true,
+      includeModel: false
+    }).catch(() => {});
     process.exitCode = 1;
   } finally {
+    tracker.stopHeartbeat();
     await swapReaction({
       repoSlug,
       issueNumber,

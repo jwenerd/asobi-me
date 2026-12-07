@@ -5,9 +5,11 @@ import { Storage } from "@google-cloud/storage";
 import {
   addLabel,
   addReaction,
+  createComment,
   getInstallationToken,
   getPullRequest,
-  removeLabel
+  removeLabel,
+  updateComment
 } from "./src/github.mjs";
 import { routeGitHubEvent } from "./src/router.mjs";
 import { DeliveryDeduper, isAllowedActor, verifySignature } from "./src/verify.mjs";
@@ -37,6 +39,7 @@ functions.http("githubWebhook", async (req, res) => {
 
   let lockIssueNumber = null;
   let lockRepoSlug = null;
+  let statusCommentId = null;
   let cachedToken = null;
 
   try {
@@ -100,7 +103,17 @@ functions.http("githubWebhook", async (req, res) => {
     }
 
     const token = await ensureToken();
-    await Promise.all([
+    const dispatchedAtMs = Date.now();
+    const statusLabel = decision.command || decision.jobType;
+    const initialStatusBody = [
+      `👀 **Working on it** — \`${statusLabel}\``,
+      "",
+      `- 🔄 Starting Cloud Run job (\`${decision.jobType}\`)`,
+      "",
+      "_Elapsed: 0s · Status updates automatically while running._"
+    ].join("\n");
+
+    const [, , statusComment] = await Promise.all([
       addReaction({
         repoSlug,
         issueNumber: decision.issueNumber,
@@ -113,9 +126,19 @@ functions.http("githubWebhook", async (req, res) => {
         issueNumber: decision.issueNumber,
         label: "agent:running",
         token
+      }),
+      createComment({
+        repoSlug,
+        issueNumber: decision.issueNumber,
+        body: initialStatusBody,
+        token
+      }).catch((err) => {
+        console.warn("Non-fatal error creating initial status comment:", err.message);
+        return null;
       })
     ]);
     lockIssueNumber = decision.issueNumber;
+    statusCommentId = statusComment?.id ?? null;
 
     const projectId = envRequired("GCP_PROJECT_ID");
     const region = process.env.GCP_REGION || "us-central1";
@@ -137,7 +160,9 @@ functions.http("githubWebhook", async (req, res) => {
       { name: "COMMENT_ID", value: String(decision.commentId || "") },
       { name: "AGENT_BRANCH", value: String(decision.branch || "") },
       { name: "INSTALLATION_ID", value: String(installationId || "") },
-      { name: "GITHUB_DELIVERY_ID", value: String(deliveryId || "") }
+      { name: "GITHUB_DELIVERY_ID", value: String(deliveryId || "") },
+      { name: "STATUS_COMMENT_ID", value: String(statusCommentId || "") },
+      { name: "DISPATCHED_AT_MS", value: String(dispatchedAtMs) }
     ];
 
     // Initiates the Cloud Run Job execution without waiting for job completion.
@@ -155,6 +180,14 @@ functions.http("githubWebhook", async (req, res) => {
       execution: operation?.metadata?.name || operation?.name || fullJobName
     });
   } catch (err) {
+    if (statusCommentId && lockRepoSlug && cachedToken) {
+      await updateComment({
+        repoSlug: lockRepoSlug,
+        commentId: statusCommentId,
+        body: `😕 Failed to dispatch Cloud Run job: \`${err.message}\``,
+        token: cachedToken
+      }).catch(() => {});
+    }
     if (lockIssueNumber && lockRepoSlug && cachedToken) {
       await removeLabel({ repoSlug: lockRepoSlug, issueNumber: lockIssueNumber, label: "agent:running", token: cachedToken }).catch(() => {});
     }

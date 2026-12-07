@@ -1,6 +1,6 @@
 ---
 name: Creative Concept
-about: Brainstorm a new asobi-me sketch or sequence from GitHub Mobile or Web
+about: Brainstorm a new asobi-me sketch or sequence with asobi-agent
 title: "[Concept] "
 labels: ["agent:concept"]
 ---
@@ -13,4 +13,4 @@ labels: ["agent:concept"]
 undecided
 
 ### Reference Photos (Optional)
-<!-- Attach photos or screenshots directly from your phone or desktop. -->
+<!-- Attach photos or screenshots directly. -->

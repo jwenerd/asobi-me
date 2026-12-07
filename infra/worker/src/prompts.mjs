@@ -79,7 +79,7 @@ export function buildAgentPrompt({
 
   const headlessOverrides = [
     "## Headless Cloud Run Overrides (MANDATORY)",
-    "- You are running headlessly inside a Cloud Run Job triggered from GitHub Mobile/Web.",
+    "- You are running headlessly inside a Cloud Run Job triggered from GitHub.",
     "- NEVER launch `bin/live`, `open`, `xdg-open`, or any browser preview server.",
     "- NEVER use interactive CLI UI tools like `ask_question` or wait for stdin.",
     "- NEVER run `git push`, `gh`, or post comments directly to GitHub — the outer Node worker handles git commits/pushes, PRs, GCS uploads, and posting comments.",
@@ -88,7 +88,7 @@ export function buildAgentPrompt({
 
   const uxContract = [
     "## Conversational UX Contract",
-    "- Your final response MUST be clean GitHub-flavored Markdown suitable for GitHub Mobile.",
+    "- Your final response MUST be clean, scannable GitHub-flavored Markdown.",
     "- Always end your final Markdown response with two sections:",
     "  1. `### What I did` — concise bullets of what you explored, decided, or changed.",
     "  2. `### Next steps / Options` — concrete options and exact slash commands the user can reply with next."
@@ -100,7 +100,7 @@ export function buildAgentPrompt({
       "## Task: Concept Brainstorming & Grilling (Read-Only Repo)",
       "- Do NOT create or modify repository files on a concept turn; only read existing files/skills as needed.",
       "- Follow the grill/idea skill to shape a clear creative direction (concept, palette, motion/structure, format: sketch vs sequence).",
-      "- Ask at most 2–3 sharp, high-leverage clarifying questions (with a recommended answer for each) so the user can reply quickly from GitHub Mobile.",
+      "- Ask at most 2–3 sharp, high-leverage clarifying questions (with a recommended answer for each) so the user can reply quickly.",
       "- In `### Next steps / Options`, include: answering the questions, `/bank` (to save the idea to `ideas/`), `/build sketch`, `/build sequence`, or `/fast`."
     ].join("\n");
   } else if (mode === "bank") {

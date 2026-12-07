@@ -90,6 +90,27 @@ export async function createComment({ repoSlug, issueNumber, body, token }) {
   });
 }
 
+export async function updateComment({ repoSlug, commentId, body, token }) {
+  return ghFetch(`/repos/${repoSlug}/issues/comments/${commentId}`, {
+    method: "PATCH",
+    token,
+    body: { body }
+  });
+}
+
+export async function deleteComment({ repoSlug, commentId, token }) {
+  try {
+    await ghFetch(`/repos/${repoSlug}/issues/comments/${commentId}`, {
+      method: "DELETE",
+      token
+    });
+  } catch (err) {
+    if (!String(err.message).includes("(404)")) {
+      throw err;
+    }
+  }
+}
+
 export async function addLabels({ repoSlug, issueNumber, labels, token }) {
   return ghFetch(`/repos/${repoSlug}/issues/${issueNumber}/labels`, {
     method: "POST",
