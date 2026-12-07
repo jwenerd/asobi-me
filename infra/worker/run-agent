@@ -21,7 +21,7 @@ import { runBankLane } from "./src/lanes/bank.mjs";
 import { runBuildLane } from "./src/lanes/build.mjs";
 import { runConceptLane } from "./src/lanes/concept.mjs";
 import { buildAgentPrompt, formatTurnFooter } from "./src/prompts.mjs";
-import { StatusTracker } from "./src/status.mjs";
+import { buildCloudRunLogUrl, StatusTracker } from "./src/status.mjs";
 
 function parseCliArgs(argv) {
   const args = { localFixture: null, dryRun: false, invokeGemini: false };
@@ -36,12 +36,6 @@ function parseCliArgs(argv) {
     }
   }
   return args;
-}
-
-function buildCloudRunLogUrl({ projectId, region, jobName, executionName }) {
-  if (!projectId || !jobName) return null;
-  const execSegment = executionName ? `/executions/${encodeURIComponent(executionName)}` : "";
-  return `https://console.cloud.google.com/run/jobs/details/${region}/${jobName}${execSegment}/logs?project=${projectId}`;
 }
 
 async function runLocalFixture(cli) {

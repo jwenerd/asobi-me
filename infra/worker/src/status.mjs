@@ -250,3 +250,11 @@ export class StatusTracker {
     }
   }
 }
+
+export function buildCloudRunLogUrl({ projectId, region = "us-central1", jobName, executionName }) {
+  if (!projectId || (!executionName && !jobName)) return null;
+  if (executionName) {
+    return `https://console.cloud.google.com/run/jobs/executions/details/${encodeURIComponent(region)}/${encodeURIComponent(executionName)}/logs?project=${encodeURIComponent(projectId)}`;
+  }
+  return `https://console.cloud.google.com/run/jobs/details/${encodeURIComponent(region)}/${encodeURIComponent(jobName)}/logs?project=${encodeURIComponent(projectId)}`;
+}
