@@ -16,7 +16,7 @@ A charming 18.3-second shared-world kawaii character sequence combining `20-kawa
 - **Style & Finish**: Soft flat-pastel kawaii botanical illustration (`grain: false`) matching `19-kawaii-blinking-leek`, `20-kawaii-leek-hi-liz`, and `04-kawaii-leek-dance`, with lineless creamy-white stubby limbs (`#f7f4ea` + `#e8e0cc` shade), crisp dark ink (`#2b2d42`) eyes/outlines, and rounded lowercase vector lettering (`Fredoka-SemiBold.ttf` via `Studio::Typography`, `font: :cute`).
 - **Background**: Warm stationery paper (`#faf6ee`, `Studio::Palettes.bg(:paper)`), locked across every scene and transition.
 - **Palettes**:
-  - Bulb & stubby limbs: warm cream (`#f7f4ea`), soft cream highlight (`#fffdf8`), warm bulb shade (`#e8e0cc`), wispy rootlets (`#cfc3aa`), contact shadow (`#dfd6c3` / `#cfc4ae`)
+  - Bulb & stubby limbs: warm cream (`#f7f4ea`), warm bulb shade (`#e8e0cc`), wispy rootlets (`#cfc3aa`), contact shadow (`#dfd6c3` / `#cfc4ae`)
   - Stalk & fanned leaves: pale celadon (`#dce6c6`), sage (`#a3b18a`), fresh leek green (`#7fa074`), leaf green (`#588157`), deep leaf shadow (`#3a5a40`)
   - Kawaii face & greeting mouth: deep ink (`#2b2d42`), catchlights (`#ffffff`), pastel blush (`#ffb3c1`), deep berry-ink mouth cavity (`#3d2638`), rosy tongue & dance mouth (`#ff8fa3`)
   - Speech bubble & typography: crisp white fill (`#ffffff`), warm paper drop shadow (`#dfd6c3`), deep ink (`#2b2d42`) border and `"hi liz"` vector glyphs
@@ -47,3 +47,4 @@ A charming 18.3-second shared-world kawaii character sequence combining `20-kawa
 
 ## Notes & Iterations
 - v1: Built `05-kawaii-leek-hi-liz-dance` from locked thread choices (`1A` new sequence `05`, `2C` early stubby-arm wave during `"hi liz"` followed by leg-reveal hop, `3A` `18.3s` / `549` frames at `30` fps), unifying `20-kawaii-leek-hi-liz` (`Studio::Typography` Fredoka `"hi liz"` speech bubble + rosy `"D"` greeting mouth) and `04-kawaii-leek-dance` (in-place bouncy groove + floating pastel musical notes + tuck-in jump) into one seamless shared-world mega-loop.
+- v2: Removed the left-side `bulb_highlight` white gloss ellipse (and unused `BULB_LIGHT` constant) from `KawaiiLeekHiLizDance::World.render_body` while preserving `bulb_shade` so the cream bulb stays clean below the left eye across all scenes and transitions.

@@ -14,7 +14,6 @@ module KawaiiLeekHiLizDance
 
     ROOT_COLOR    = "#cfc3aa"
     BULB_CREAM    = "#f7f4ea"
-    BULB_LIGHT    = "#fffdf8"
     BULB_SHADE    = "#e8e0cc"
 
     STALK_PALE    = "#dce6c6"
@@ -318,10 +317,6 @@ module KawaiiLeekHiLizDance
       bulb_shade = Geom.world_path(scale_pts(BULB_SHADE_PTS, sx, sy), smooth: true, closed: true)
                      .colored(BULB_SHADE).opacity(0.75)
 
-      bulb_highlight = Asobi.ellipse(10.0 * sx, 24.0 * sy).colored(BULB_LIGHT).opacity(0.8)
-                         .rotate(-12.0)
-                         .move(right: -21.5 * sx, down: -30.0 * sy)
-
       collar_left = Geom.world_path(scale_pts(COLLAR_LEFT_PTS, sx, sy), smooth: true, closed: true)
                       .colored(STALK_FRESH).opacity(0.65)
       collar_right = Geom.world_path(scale_pts(COLLAR_RIGHT_PTS, sx, sy), smooth: true, closed: true)
@@ -335,7 +330,6 @@ module KawaiiLeekHiLizDance
         celadon_band,
         bulb_fill,
         bulb_shade,
-        bulb_highlight,
         collar_left,
         collar_right,
         collar_crease
