@@ -5,9 +5,8 @@ require_relative "../../lib/studio"
 # 18 — Tucson Sunset
 # Southwest flat silkscreen poster (480x270 widescreen, 12.0s seamless loop):
 # a low autumn sun tucked behind a Tucson mountain saddle radiates frameless
-# solid-color stained-glass wedges across the sky while a single domino-like line
-# of dark sage-charcoal saguaro cacti climbs a faceted 2D rock ridge, gently
-# swaying one after another in a dry evening desert breeze.
+# solid-color stained-glass wedges across the sky while a static ascending line
+# of dark sage-charcoal saguaro cacti stands rooted behind a faceted 2D rock ridge.
 
 module TucsonSunset
   # Dry Autumn Southwest Sky Palette (solid flat silkscreen wedges)
@@ -17,6 +16,11 @@ module TucsonSunset
   SKY_CORAL     = "#D95D39"
   SKY_ROSE      = "#C76B6B"
   SKY_SLATE     = "#5C7A82"
+
+  # Distant Mountain Atmospheric Planes (sun-washed haze for silhouette separation)
+  FAR_BASE        = "#D68A6E"
+  FAR_SUN         = "#E2A673"
+  FAR_SHADOW      = "#A86458"
 
   # 2D Rock Mountain Planes
   ROCK_OCHRE      = "#C97A40"
@@ -37,10 +41,6 @@ module TucsonSunset
   WEDGE_CYCLE     = 4
   ROTATION_SPAN   = WEDGE_DEG * WEDGE_CYCLE # 45.0 deg = exact 4-wedge symmetry period
   WEDGE_PAD_DEG   = 0.28                    # tiny overlap prevents SVG hairline seams
-
-  BREEZE_CYCLES   = 2.0
-  DOMINO_PHASE    = 0.48
-  MAX_SWAY_DEG    = 3.8
 
   SKY_TIERS = [
     {
@@ -83,22 +83,22 @@ module TucsonSunset
     [245.0, -22.0]
   ].freeze
 
-  # Thirteen classic saguaro arm silhouettes for the ascending domino line.
+  # Thirteen classic saguaro arm silhouettes for the ascending ridge line.
   # Each arm entry is [side (-1 left / +1 right), attach_frac, reach_ratio, rise_ratio].
   SAGUARO_PROFILES = [
-    { h: 56.0, w: 6.4, arms: [[-1, 0.46, 0.26, 0.30], [1, 0.58, 0.24, 0.24]] },
-    { h: 52.0, w: 6.0, arms: [[1, 0.44, 0.25, 0.32]] },
-    { h: 54.0, w: 6.1, arms: [[-1, 0.56, 0.24, 0.26], [1, 0.42, 0.27, 0.34]] },
-    { h: 46.0, w: 5.5, arms: [[-1, 0.48, 0.25, 0.28]] },
-    { h: 50.0, w: 5.7, arms: [[-1, 0.40, 0.26, 0.35], [1, 0.55, 0.23, 0.25]] },
-    { h: 42.0, w: 5.1, arms: [] },
-    { h: 48.0, w: 5.4, arms: [[-1, 0.54, 0.25, 0.27], [1, 0.45, 0.26, 0.31]] },
-    { h: 43.0, w: 5.0, arms: [[1, 0.50, 0.25, 0.29]] },
-    { h: 41.0, w: 4.8, arms: [[-1, 0.44, 0.26, 0.32], [1, 0.60, 0.22, 0.22]] },
-    { h: 35.0, w: 4.4, arms: [[-1, 0.50, 0.24, 0.26]] },
-    { h: 36.0, w: 4.3, arms: [[-1, 0.56, 0.24, 0.24], [1, 0.43, 0.26, 0.31]] },
-    { h: 30.0, w: 3.9, arms: [[1, 0.48, 0.24, 0.27]] },
-    { h: 27.0, w: 3.6, arms: [[-1, 0.46, 0.25, 0.30], [1, 0.58, 0.23, 0.23]] }
+    { h: 37.5, w: 4.3, arms: [[-1, 0.46, 0.26, 0.30], [1, 0.58, 0.24, 0.24]] },
+    { h: 35.0, w: 4.0, arms: [[1, 0.44, 0.25, 0.32]] },
+    { h: 36.0, w: 4.1, arms: [[-1, 0.56, 0.24, 0.26], [1, 0.42, 0.27, 0.34]] },
+    { h: 31.0, w: 3.7, arms: [[-1, 0.48, 0.25, 0.28]] },
+    { h: 33.5, w: 3.8, arms: [[-1, 0.40, 0.26, 0.35], [1, 0.55, 0.23, 0.25]] },
+    { h: 28.0, w: 3.4, arms: [] },
+    { h: 32.0, w: 3.6, arms: [[-1, 0.54, 0.25, 0.27], [1, 0.45, 0.26, 0.31]] },
+    { h: 29.0, w: 3.4, arms: [[1, 0.50, 0.25, 0.29]] },
+    { h: 27.5, w: 3.2, arms: [[-1, 0.44, 0.26, 0.32], [1, 0.60, 0.22, 0.22]] },
+    { h: 23.5, w: 2.9, arms: [[-1, 0.50, 0.24, 0.26]] },
+    { h: 24.0, w: 2.9, arms: [[-1, 0.56, 0.24, 0.24], [1, 0.43, 0.26, 0.31]] },
+    { h: 20.0, w: 2.6, arms: [[1, 0.48, 0.24, 0.27]] },
+    { h: 18.0, w: 2.4, arms: [[-1, 0.46, 0.25, 0.30], [1, 0.58, 0.23, 0.23]] }
   ].freeze
 
   Ease = Studio::Ease
@@ -187,39 +187,39 @@ module TucsonSunset
       [245.0, 140.0],
       [-245.0, 140.0]
     ]
-    base = Geom.world_path(base_pts, smooth: false, closed: true).colored(ROCK_TERRACOTTA)
+    base = Geom.world_path(base_pts, smooth: false, closed: true).colored(FAR_BASE)
 
     # Sun-facing ochre planes catching the low sunset from the left saddle.
     sunlit_left = Geom.world_path(
       [[-245.0, 26.0], [-208.0, 14.0], [-194.0, 56.0], [-245.0, 68.0]],
       closed: true
-    ).colored(ROCK_OCHRE)
+    ).colored(FAR_SUN)
 
     sunlit_mid = Geom.world_path(
       [[-64.0, 30.0], [-24.0, 10.0], [22.0, -14.0], [68.0, -26.0], [42.0, 24.0], [-52.0, 54.0]],
       closed: true
-    ).colored(ROCK_OCHRE)
+    ).colored(FAR_SUN)
 
     sunlit_peak = Geom.world_path(
       [[68.0, -26.0], [114.0, -56.0], [152.0, -68.0], [134.0, -12.0], [82.0, 8.0]],
       closed: true
-    ).colored(ROCK_OCHRE)
+    ).colored(FAR_SUN)
 
     # Shadow-facing canyon-rust slopes on the far-right faces of the distant peaks.
     shadow_left = Geom.world_path(
       [[-208.0, 14.0], [-164.0, 24.0], [-146.0, 64.0], [-194.0, 56.0]],
       closed: true
-    ).colored(ROCK_RUST)
+    ).colored(FAR_SHADOW)
 
     shadow_peak = Geom.world_path(
       [[152.0, -68.0], [194.0, -48.0], [224.0, -54.0], [245.0, -44.0], [245.0, 18.0], [134.0, -12.0]],
       closed: true
-    ).colored(ROCK_RUST)
+    ).colored(FAR_SHADOW)
 
     Studio.compose(base, sunlit_left, sunlit_mid, sunlit_peak, shadow_left, shadow_peak)
   end
 
-  # Hero diagonal 2D rock mountain formation carrying the ascending saguaro domino line.
+  # Hero diagonal 2D rock mountain formation carrying the ascending saguaro line.
   def render_hero_mountain
     base_pts = HERO_RIDGE_PTS + [[245.0, 140.0], [-245.0, 140.0]]
     base = Geom.world_path(base_pts, smooth: false, closed: true).colored(ROCK_RUST)
@@ -299,7 +299,7 @@ module TucsonSunset
   end
 
   # Builds a flat silhouette saguaro anchored with its root at `[0, 0]` (extending up into -y)
-  # so `.rotate(deg)` pivots cleanly at the base where the cactus meets the rock ridge.
+  # so it can be planted cleanly behind the hero rock ridge.
   def build_saguaro_silhouette(profile)
     h = profile[:h]
     w = profile[:w]
@@ -324,30 +324,16 @@ module TucsonSunset
     (trunk + arms).colored(SAGUARO_INK)
   end
 
-  # Precomputes the 13 domino-line saguaro placements along the diagonal mountain ridge.
-  def build_domino_line
+  # Static ascending line of 13 saguaros rooted behind the diagonal hero mountain ridge.
+  def render_saguaros
     count = SAGUARO_PROFILES.length
     SAGUARO_PROFILES.each_with_index.map do |profile, idx|
       u = Float(idx) / (count - 1)
-      # Mild perspective compression as the domino line climbs toward the distant crest.
-      x = -208.0 + 404.0 * (u**0.90)
-      y = ridge_y(x) + 3.2
-      {
-        idx:,
-        x:,
-        y:,
-        art: build_saguaro_silhouette(profile)
-      }
-    end
-  end
-
-  # Gentle phase-offset desert breeze rippling domino-by-domino up the saguaro line.
-  def render_saguaros(domino_line, t)
-    base_phase = t * BREEZE_CYCLES * Ease::TAU
-    domino_line.map do |cactus|
-      phase = base_phase - cactus[:idx] * DOMINO_PHASE
-      sway_deg = (Math.sin(phase) + 0.18 * Math.sin(phase * 2.0)) * MAX_SWAY_DEG * 0.85
-      cactus[:art].rotate(sway_deg).move(right: cactus[:x], down: cactus[:y])
+      # Mild perspective compression as the line climbs toward the distant crest.
+      x = -208.0 + 392.0 * (u**0.90)
+      sink = 2.0 + (1.0 - u) * 3.5
+      y = ridge_y(x) + sink
+      build_saguaro_silhouette(profile).move(right: x, down: y)
     end.sum(Asobi.nothing)
   end
 end
@@ -356,14 +342,14 @@ Studio.sketch(preset: :widescreen, on: TucsonSunset::SKY_SLATE, grain: false, se
   far_mountains = TucsonSunset.render_far_mountains
   hero_mountain = TucsonSunset.render_hero_mountain
   foreground_ridge = TucsonSunset.render_foreground_ridge
-  domino_line = TucsonSunset.build_domino_line
+  saguaros = TucsonSunset.render_saguaros
 
   nothing.animate(every: TucsonSunset::LOOP_DURATION) do |_picture, t|
     Studio.compose(
       TucsonSunset.render_stained_glass_sky(t),
       far_mountains,
+      saguaros,
       hero_mountain,
-      TucsonSunset.render_saguaros(domino_line, t),
       foreground_ridge
     )
   end
