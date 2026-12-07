@@ -47,6 +47,29 @@ Cloud Run MP4 pre-rendering (`asobi-render-job`) and local `bin/render-loop` / `
 
 ---
 
+## Why Not Pure-Ruby or Native-Ruby Gems?
+
+- **No full SVG rasterizer exists in pure Ruby**: Gems like `chunky_png` only draw basic primitives and cannot parse or rasterize SVG paths, gradients, `<clipPath>`, `<mask>`, `mix-blend-mode`, `feGaussianBlur`, or `feTurbulence`; rasterizing `1080×1920` (~2.07M pixels/frame) in Ruby loops is also far slower than compiled Rust/C++.
+- **Native-extension Ruby gems (`ruby-vips`, `rsvg2` / `cairo`) violate the `Gemfile` rule**: Wrapping `libvips` or `librsvg` requires native compilation and OS-level `*-dev` packages on every macOS/Linux CI runner, and `librsvg` has weaker fidelity than `resvg` or Chrome on complex `feTurbulence` / `mix-blend-mode` scenes.
+- **Standalone `resvg` (CLI or `@resvg/resvg-js`)**: Keeps `Gemfile` 100% pure-Ruby and portable while delivering Rust multi-core speed and high SVG filter fidelity.
+
+## Cloud Run Execution Flow
+
+Drops into the existing Cloud Run setup (`asobi-webhook` → `asobi-render-job` → GCS `asobi-me-agent-media`) with **zero Terraform or webhook changes**:
+
+1. **Container packaging (`infra/docker/Dockerfile.build`)**:
+   - Either add `@resvg/resvg-js` to `infra/worker/package.json` (`npm ci` pulls prebuilt Linux `x86_64` / macOS `arm64` binaries with zero build tools) or install the standalone Linux `resvg` static binary (`brew install resvg` locally). Keep Chromium installed as a fallback and for PR thumbnails.
+2. **Per-piece execution inside `bin/render-loop`**:
+   - Ruby evaluates frames (`Asobi::Sketch.evaluate` or `Sequence::FrameRenderer`) and writes the manifest JSON.
+   - Multi-core `resvg` rasterizes frames in parallel across all 4 vCPUs straight to ordered raw RGBA buffers (`W × H × 4`) piped into `ffmpeg -f rawvideo -pix_fmt rgba -s WxH -r <fps> -i -`.
+   - Static film grain (if enabled) is rasterized **once** to `grain.png` and overlaid in `ffmpeg` during the final 2× H.264 encode pass.
+   - GCS uploads (`mp4/<kind>/<slug>/<digest>.mp4` + `manifest.json`) and SHA256 digest caching remain unchanged.
+3. **Fallback & impact**:
+   - If `resvg` is unavailable (or `ASOBI_RASTERIZER=chrome` is set), `LoopRenderer` automatically falls back to `chrome_rasterizer.mjs`.
+   - Expected Cloud Run runtime drops from ~45–90s (and 15+ min for 30s grainy sketches) to **~5–15 seconds** per loop at ~100 MB RAM instead of 1+ GB of Chromium processes.
+
+---
+
 ## Phased Rollout
 
 1. **Phase 1 (Zero new dependencies)**: Separate static `grain.png` overlay in `LoopRenderer` / `VideoRenderer` + `ffmpeg` overlay filter; verify pixel parity against current Chrome output on `06-verdant-dot-wave-reel` and `01-solar-greenhouse`.
