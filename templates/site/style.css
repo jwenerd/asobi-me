@@ -479,6 +479,41 @@ a:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.card-footer-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.card-mp4-pill {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.42rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--paper-panel);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.card-mp4-pill[hidden] {
+  display: none;
+}
+
+.card-mp4-pill:hover {
+  background: var(--pen-cobalt-tint);
+  border-color: var(--pen-cobalt);
+  color: var(--pen-cobalt);
+  text-decoration: none;
+}
+
 /* Category & Spec Stamps */
 .badges {
   display: flex;
@@ -625,6 +660,26 @@ a:hover {
   border-color: var(--pen-cobalt);
   color: #ffffff;
   box-shadow: var(--shadow-subtle);
+}
+
+.btn[hidden] {
+  display: none;
+}
+
+.btn--mp4-pending {
+  border-style: dashed;
+  border-color: var(--rule);
+  background: var(--paper-inset);
+  color: var(--ink-muted);
+  cursor: default;
+}
+
+.btn--mp4-pending:hover {
+  border-color: var(--rule);
+  background: var(--paper-inset);
+  color: var(--ink-muted);
+  box-shadow: none;
+  transform: none;
 }
 
 /* Optical Stage Mount */

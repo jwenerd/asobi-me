@@ -126,10 +126,11 @@ class SiteBuilderTest < Minitest::Test
       write_fixture_sequence(sequences_dir, exports_dir)
 
       build = Studio::SiteBuilder.build(
-        out_dir:       site_dir,
+        out_dir:            site_dir,
         sketches_dir:,
         sequences_dir:,
-        exports_dir:
+        exports_dir:,
+        media_manifest_url: "https://example.test/manifest.json"
       )
 
       assert_equal 1, build.sketches.size
@@ -140,10 +141,17 @@ class SiteBuilderTest < Minitest::Test
       assert_includes index_html, 'data-filter="sequence"'
       assert_includes index_html, "SEQ. 02"
       assert_includes index_html, "FIG. 01"
+      assert_includes index_html, "https://example.test/manifest.json"
+      assert_includes index_html, 'class="card-mp4-pill"'
+      assert_includes index_html, 'data-mp4-key="sketch/01-demo-sketch"'
+      assert_includes index_html, 'data-mp4-key="sequence/02-demo-sequence"'
       assert_operator index_html.index("02-demo-sequence"), :<, index_html.index("01-demo-sketch")
 
       sketch_html = File.read(File.join(site_dir, "sketches", "01-demo-sketch", "index.html"), encoding: "UTF-8")
       assert_includes sketch_html, "../../sequences/02-demo-sequence/"
+      assert_includes sketch_html, 'id="mp4-download-btn"'
+      assert_includes sketch_html, 'data-mp4-key="sketch/01-demo-sketch"'
+      assert_includes sketch_html, 'data-mp4-eligible="false"'
 
       seq_dir = File.join(site_dir, "sequences", "02-demo-sequence")
       assert File.file?(File.join(seq_dir, "player.html"))
@@ -155,6 +163,9 @@ class SiteBuilderTest < Minitest::Test
       assert_includes seq_html, "sequences/02-demo-sequence/sequence.rb"
       assert_includes seq_html, "sequences/02-demo-sequence/scenes/opening.rb"
       assert_includes seq_html, "sequences/02-demo-sequence/SPEC.md"
+      assert_includes seq_html, 'id="mp4-download-btn"'
+      assert_includes seq_html, 'data-mp4-key="sequence/02-demo-sequence"'
+      assert_includes seq_html, 'data-mp4-eligible="true"'
 
       assert_all_relative_links_resolve(site_dir)
     end

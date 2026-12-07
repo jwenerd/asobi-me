@@ -11,6 +11,8 @@ module Studio
   # `sketches/<slug>/{sketch.rb,SPEC.md}`, `sequences/<slug>/{sequence.rb,SPEC.md}`,
   # and exported assets in `exports/`.
   module SiteBuilder
+    DEFAULT_MEDIA_MANIFEST_URL = "https://storage.googleapis.com/asobi-me-agent-media/manifest.json"
+
     SketchEntry = Data.define(
       :slug,
       :title,
@@ -64,6 +66,12 @@ module Studio
 
       def footer_meta
         [dimensions_label, kind_label.downcase].compact.join(" · ")
+      end
+
+      def mp4_key = "sketch/#{slug}"
+
+      def mp4_eligible?
+        has_html && category != "interactive"
       end
     end
 
@@ -132,6 +140,10 @@ module Studio
       def footer_meta
         [kind_label, dimensions_label].compact.join(" · ")
       end
+
+      def mp4_key = "sequence/#{slug}"
+
+      def mp4_eligible? = true
     end
 
     BuildResult = Data.define(:out_dir, :entries, :sketches, :sequences)
@@ -144,7 +156,8 @@ module Studio
       sequences_dir: Studio::SEQUENCES_DIR,
       exports_dir: Studio::EXPORTS_DIR,
       templates_dir: File.join(Studio::TEMPLATES_DIR, "site"),
-      only_slug: nil
+      only_slug: nil,
+      media_manifest_url: ENV.fetch("ASOBI_MEDIA_MANIFEST_URL", DEFAULT_MEDIA_MANIFEST_URL)
     )
       sketch_paths = Dir.glob(File.join(sketches_dir, "*", "sketch.rb"))
       sequence_paths = Dir.glob(File.join(sequences_dir, "*", "sequence.rb"))
@@ -186,7 +199,8 @@ module Studio
         entries:,
         categories:,
         has_sequences: !sequences.empty?,
-        built_at:
+        built_at:,
+        media_manifest_url:
       )
       File.write(File.join(out_dir, "index.html"), index_html, encoding: "UTF-8")
 
@@ -223,7 +237,8 @@ module Studio
           entry:,
           prev_entry:,
           next_entry:,
-          built_at:
+          built_at:,
+          media_manifest_url:
         )
         File.write(File.join(dest_dir, "index.html"), page_html, encoding: "UTF-8")
       end

@@ -102,6 +102,35 @@ functions.http("githubWebhook", async (req, res) => {
       return;
     }
 
+    if (decision.action === "dispatch_render") {
+      const projectId = envRequired("GCP_PROJECT_ID");
+      const region = process.env.GCP_REGION || "us-central1";
+      const renderJobName = envRequired("RENDER_JOB_NAME");
+      const fullJobName = `projects/${projectId}/locations/${region}/jobs/${renderJobName}`;
+
+      const [operation] = await jobsClient.runJob({
+        name: fullJobName,
+        overrides: {
+          containerOverrides: [
+            {
+              env: [
+                { name: "GITHUB_DELIVERY_ID", value: String(deliveryId || "") },
+                { name: "PUSH_SHA", value: String(decision.sha || "") }
+              ]
+            }
+          ]
+        }
+      });
+
+      res.status(200).json({
+        status: "dispatched",
+        jobType: "render",
+        sha: decision.sha,
+        execution: operation?.metadata?.name || operation?.name || fullJobName
+      });
+      return;
+    }
+
     const token = await ensureToken();
     const dispatchedAtMs = Date.now();
     const statusLabel = decision.command || decision.jobType;

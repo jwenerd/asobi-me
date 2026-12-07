@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+import { runRenderLoops } from "./src/render_loops.mjs";
+
+function parseArgs(argv) {
+  const opts = {
+    localRepoDir: "",
+    dryRun: false,
+    forceOverride: false,
+    targetFilterOverride: ""
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--local-repo" && argv[i + 1]) {
+      opts.localRepoDir = argv[i + 1];
+      i += 1;
+    } else if (arg === "--dry-run") {
+      opts.dryRun = true;
+    } else if (arg === "--force") {
+      opts.forceOverride = true;
+    } else if (arg === "--targets" && argv[i + 1]) {
+      opts.targetFilterOverride = argv[i + 1];
+      i += 1;
+    } else if (arg === "--help" || arg === "-h") {
+      console.log("Usage: render-loops [--local-repo <dir>] [--dry-run] [--force] [--targets <slug1,slug2>]");
+      process.exit(0);
+    }
+  }
+  return opts;
+}
+
+const opts = parseArgs(process.argv.slice(2));
+runRenderLoops(opts).catch((err) => {
+  console.error(err.stack || err.message || String(err));
+  process.exit(1);
+});

@@ -87,7 +87,15 @@
 
         <footer>
           <span><%= h(entry.footer_meta) %></span>
-          <span><%= h(entry.created || entry.status || "Studio") %></span>
+          <span class="card-footer-right">
+            <a
+              class="card-mp4-pill"
+              data-mp4-key="<%= h(entry.mp4_key) %>"
+              data-mp4-slug="<%= h(entry.slug) %>"
+              hidden
+            >MP4 ↓</a>
+            <span><%= h(entry.created || entry.status || "Studio") %></span>
+          </span>
         </footer>
       </article>
       <% end -%>
@@ -121,6 +129,33 @@
           const y = String(Math.round(e.clientY)).padStart(4, "0");
           readout.textContent = `X ${x} · Y ${y}`;
         }, { passive: true });
+      }
+
+      const manifestUrl = <%= JSON.generate(media_manifest_url.to_s) %>;
+      const pills = document.querySelectorAll(".card-mp4-pill[data-mp4-key]");
+      if (manifestUrl && pills.length > 0) {
+        fetch(manifestUrl, { mode: "cors" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((manifest) => {
+            const items = manifest?.items;
+            if (!items) return;
+            pills.forEach((pill) => {
+              const item = items[pill.dataset.mp4Key];
+              if (item?.status === "ready" && item.url) {
+                const sizeMb = item.size_bytes ? (item.size_bytes / (1024 * 1024)).toFixed(1) : null;
+                pill.href = item.url;
+                pill.download = `${pill.dataset.mp4Slug}.mp4`;
+                const meta = [
+                  sizeMb ? `${sizeMb} MB` : null,
+                  item.duration ? `${item.duration}s` : null,
+                  item.loops ? `${item.loops}x loop` : null
+                ].filter(Boolean).join(" · ");
+                if (meta) pill.title = `Download MP4 (${meta})`;
+                pill.hidden = false;
+              }
+            });
+          })
+          .catch(() => {});
       }
     })();
   </script>

@@ -19,6 +19,7 @@ import {
   stripTrailingUxFooter
 } from "../src/prompts.mjs";
 import { parseSvgDimensions } from "../src/rasterize_png.mjs";
+import { mp4ObjectPath, partitionTargets, runRenderLoops } from "../src/render_loops.mjs";
 import { hasGeminiChatFiles, resolveSessionKey } from "../src/sessions.mjs";
 import { createGeminiStreamParser, formatDuration, formatToolActivity, StatusTracker } from "../src/status.mjs";
 
@@ -472,4 +473,149 @@ test("runGeminiWithSession handles fresh turns, resume, fallback, /fresh reset, 
     /boom/
   );
   assert.equal(uploadCalledOnErr, false);
+});
+
+test("partitionTargets respects content-addressed cache hits and missing GCS objects", async () => {
+  const targets = [
+    { kind: "sketch", slug: "01-cached", key: "sketch/01-cached", digest: "aaaa1111" },
+    { kind: "sketch", slug: "02-skipped", key: "sketch/02-skipped", digest: "bbbb2222" },
+    { kind: "sketch", slug: "03-changed", key: "sketch/03-changed", digest: "cccc3333" },
+    { kind: "sequence", slug: "01-missing-obj", key: "sequence/01-missing-obj", digest: "dddd4444" }
+  ];
+  const manifest = {
+    version: 1,
+    items: {
+      "sketch/01-cached": { status: "ready", digest: "aaaa1111", object_path: "mp4/sketch/01-cached/aaaa1111.mp4" },
+      "sketch/02-skipped": { status: "skipped", reason: "interactive", digest: "bbbb2222" },
+      "sketch/03-changed": { status: "ready", digest: "old00000", object_path: "mp4/sketch/03-changed/old00000.mp4" },
+      "sequence/01-missing-obj": {
+        status: "ready",
+        digest: "dddd4444",
+        object_path: "mp4/sequence/01-missing-obj/dddd4444.mp4"
+      }
+    }
+  };
+
+  const { cached, toRender } = await partitionTargets({
+    targets,
+    manifest,
+    forceRender: false,
+    checkObjectExists: async (objPath) => objPath === "mp4/sketch/01-cached/aaaa1111.mp4"
+  });
+
+  assert.deepEqual(cached.map((t) => t.key), ["sketch/01-cached", "sketch/02-skipped"]);
+  assert.deepEqual(toRender.map((t) => t.key), ["sketch/03-changed", "sequence/01-missing-obj"]);
+});
+
+test("runRenderLoops caches hits, updates manifest incrementally, deletes superseded MP4s, and prunes deleted slugs", async () => {
+  const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-render-worker-test-"));
+  const objects = new Map();
+  const deletedPaths = [];
+  const manifestWrites = [];
+
+  try {
+    const cachedObj = mp4ObjectPath({ kind: "sketch", slug: "01-cached", digest: "dig1" });
+    const oldChangedObj = mp4ObjectPath({ kind: "sketch", slug: "02-updated", digest: "old2" });
+    const staleObj = mp4ObjectPath({ kind: "sketch", slug: "99-deleted", digest: "old99" });
+
+    objects.set(cachedObj, Buffer.from("cached-mp4"));
+    objects.set(oldChangedObj, Buffer.from("old-mp4"));
+    objects.set(staleObj, Buffer.from("stale-mp4"));
+
+    const initialManifest = {
+      version: 1,
+      updated_at: "2026-12-01T00:00:00Z",
+      items: {
+        "sketch/01-cached": { status: "ready", kind: "sketch", slug: "01-cached", digest: "dig1", object_path: cachedObj },
+        "sketch/02-updated": { status: "ready", kind: "sketch", slug: "02-updated", digest: "old2", object_path: oldChangedObj },
+        "sketch/99-deleted": { status: "ready", kind: "sketch", slug: "99-deleted", digest: "old99", object_path: staleObj }
+      }
+    };
+
+    const targetList = [
+      { kind: "sketch", slug: "01-cached", key: "sketch/01-cached", digest: "dig1" },
+      { kind: "sketch", slug: "02-updated", key: "sketch/02-updated", digest: "new2" },
+      { kind: "sketch", slug: "03-interactive", key: "sketch/03-interactive", digest: "dig3" }
+    ];
+
+    const renderedKeys = [];
+    const mockRun = async (_cmd, args) => {
+      if (args.includes("--list-json")) {
+        return JSON.stringify(targetList);
+      }
+      const targetKey = args[args.indexOf("--render") + 1];
+      const outPath = args[args.indexOf("--out") + 1];
+      renderedKeys.push(targetKey);
+
+      if (targetKey === "sketch/03-interactive") {
+        return JSON.stringify({
+          status: "skipped",
+          reason: "interactive",
+          kind: "sketch",
+          slug: "03-interactive",
+          key: targetKey,
+          digest: "dig3"
+        });
+      }
+
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      fs.writeFileSync(outPath, Buffer.from("fake-mp4-bytes"));
+      return JSON.stringify({
+        status: "rendered",
+        kind: "sketch",
+        slug: "02-updated",
+        key: targetKey,
+        digest: "new2",
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        duration: 8.0,
+        loops: 2,
+        size_bytes: 14
+      });
+    };
+
+    let currentManifest = structuredClone(initialManifest);
+    const mockGcs = {
+      downloadJsonIfExists: async () => structuredClone(currentManifest),
+      objectExists: async ({ objectPath }) => objects.has(objectPath),
+      uploadFile: async ({ bucketName, localPath, objectPath }) => {
+        objects.set(objectPath, fs.readFileSync(localPath));
+        return `https://storage.googleapis.com/${bucketName}/${objectPath}`;
+      },
+      uploadJson: async ({ data }) => {
+        currentManifest = structuredClone(data);
+        manifestWrites.push(structuredClone(data));
+      },
+      deleteObjectIfExists: async ({ objectPath }) => {
+        deletedPaths.push(objectPath);
+        objects.delete(objectPath);
+        return true;
+      }
+    };
+
+    const summary = await runRenderLoops({
+      env: { MEDIA_BUCKET: "test-media-bucket", CONCURRENCY: "1" },
+      localRepoDir: tmpRepo,
+      run: mockRun,
+      storageFactory: () => ({}),
+      gcs: mockGcs,
+      log: () => {}
+    });
+
+    assert.equal(summary.cachedCount, 1);
+    assert.equal(summary.renderedCount, 1);
+    assert.equal(summary.skippedCount, 1);
+    assert.equal(summary.prunedCount, 1);
+    assert.deepEqual(renderedKeys, ["sketch/02-updated", "sketch/03-interactive"]);
+    assert.ok(objects.has(mp4ObjectPath({ kind: "sketch", slug: "02-updated", digest: "new2" })));
+    assert.ok(deletedPaths.includes(oldChangedObj));
+    assert.ok(deletedPaths.includes(staleObj));
+    assert.equal(currentManifest.items["sketch/99-deleted"], undefined);
+    assert.equal(currentManifest.items["sketch/02-updated"].status, "ready");
+    assert.equal(currentManifest.items["sketch/03-interactive"].status, "skipped");
+    assert.ok(manifestWrites.length >= 2);
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
+  }
 });

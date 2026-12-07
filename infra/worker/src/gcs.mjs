@@ -40,14 +40,26 @@ export function publicGcsUrl(bucketName, objectPath) {
   return `https://storage.googleapis.com/${bucketName}/${objectPath}`;
 }
 
-export async function uploadFile({ bucketName, localPath, objectPath, storage = new Storage() }) {
+export async function uploadFile({
+  bucketName,
+  localPath,
+  objectPath,
+  cacheControl = "no-cache, max-age=0",
+  contentDisposition = undefined,
+  contentType = contentTypeFor(localPath),
+  storage = new Storage()
+}) {
   const bucket = storage.bucket(bucketName);
+  const metadata = {
+    contentType,
+    cacheControl
+  };
+  if (contentDisposition) {
+    metadata.contentDisposition = contentDisposition;
+  }
   await bucket.upload(localPath, {
     destination: objectPath,
-    metadata: {
-      contentType: contentTypeFor(localPath),
-      cacheControl: "no-cache, max-age=0"
-    }
+    metadata
   });
   return publicGcsUrl(bucketName, objectPath);
 }
@@ -94,4 +106,56 @@ export async function downloadDirectory({ bucketName, prefix, localDir, storage 
   }
 
   return { downloaded };
+}
+
+function isNotFoundError(err) {
+  return err?.code === 404 || err?.status === 404 || /\b404\b/.test(String(err?.message ?? ""));
+}
+
+export async function downloadJsonIfExists({ bucketName, objectPath, storage = new Storage() }) {
+  const file = storage.bucket(bucketName).file(objectPath);
+  try {
+    const [contents] = await file.download();
+    return JSON.parse(contents.toString("utf8"));
+  } catch (err) {
+    if (isNotFoundError(err)) return null;
+    throw err;
+  }
+}
+
+export async function uploadJson({
+  bucketName,
+  objectPath,
+  data,
+  cacheControl = "public, max-age=60",
+  storage = new Storage()
+}) {
+  const file = storage.bucket(bucketName).file(objectPath);
+  const body = `${JSON.stringify(data, null, 2)}\n`;
+  await file.save(body, {
+    resumable: false,
+    contentType: "application/json; charset=utf-8",
+    metadata: {
+      contentType: "application/json; charset=utf-8",
+      cacheControl
+    }
+  });
+  return publicGcsUrl(bucketName, objectPath);
+}
+
+export async function objectExists({ bucketName, objectPath, storage = new Storage() }) {
+  const file = storage.bucket(bucketName).file(objectPath);
+  const [exists] = await file.exists();
+  return Boolean(exists);
+}
+
+export async function deleteObjectIfExists({ bucketName, objectPath, storage = new Storage() }) {
+  const file = storage.bucket(bucketName).file(objectPath);
+  try {
+    await file.delete({ ignoreNotFound: true });
+    return true;
+  } catch (err) {
+    if (isNotFoundError(err)) return false;
+    throw err;
+  }
 }
