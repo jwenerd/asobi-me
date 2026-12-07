@@ -143,12 +143,22 @@ module Studio
       sketches_dir: Studio::SKETCHES_DIR,
       sequences_dir: Studio::SEQUENCES_DIR,
       exports_dir: Studio::EXPORTS_DIR,
-      templates_dir: File.join(Studio::TEMPLATES_DIR, "site")
+      templates_dir: File.join(Studio::TEMPLATES_DIR, "site"),
+      only_slug: nil
     )
       sketch_paths = Dir.glob(File.join(sketches_dir, "*", "sketch.rb"))
-      sketches = sketch_paths.map { |path| load_entry(path, exports_dir:) }
-
       sequence_paths = Dir.glob(File.join(sequences_dir, "*", "sequence.rb"))
+
+      if only_slug && !only_slug.strip.empty?
+        target = only_slug.strip
+        sketch_paths = sketch_paths.select { |path| Studio::Exporter.slug_for(path) == target }
+        sequence_paths = sequence_paths.select { |path| File.basename(File.dirname(path)) == target }
+        if sketch_paths.empty? && sequence_paths.empty?
+          raise ArgumentError, "Unknown sketch or sequence slug: #{target}"
+        end
+      end
+
+      sketches = sketch_paths.map { |path| load_entry(path, exports_dir:) }
       sequences = sequence_paths.map { |path| load_sequence_entry(path, exports_dir:) }
 
       entries = (sketches + sequences).sort_by { |e| [e.created || "", e.slug] }.reverse

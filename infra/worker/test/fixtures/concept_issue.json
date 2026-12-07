@@ -1,0 +1,20 @@
+{
+  "jobType": "concept",
+  "mode": "concept",
+  "triggerBody": "Let's create a hypnotic spiral pendulum with warm terracotta and cobalt ink tones.",
+  "issue": {
+    "number": 42,
+    "title": "[Concept] Terracotta Spiral Pendulum",
+    "user": { "login": "jwenerd" },
+    "body": "### Idea / Mood\nHypnotic spiral pendulum with warm terracotta and cobalt ink tones.\n\n### Target Format\nsketch"
+  },
+  "comments": [
+    {
+      "id": 1001,
+      "user": { "login": "jwenerd" },
+      "created_at": "2026-12-07T02:00:00Z",
+      "body": "Make it loop cleanly over 8 seconds in portrait reel format."
+    }
+  ],
+  "attachmentPaths": []
+}

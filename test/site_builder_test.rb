@@ -160,6 +160,70 @@ class SiteBuilderTest < Minitest::Test
     end
   end
 
+  def test_site_builder_only_slug_builds_single_sketch_without_other_exports
+    Dir.mktmpdir do |root|
+      sketches_dir = File.join(root, "sketches")
+      sequences_dir = File.join(root, "sequences")
+      exports_dir = File.join(root, "exports")
+      site_dir = File.join(root, "_site")
+
+      write_fixture_sketch(sketches_dir, exports_dir)
+      # Unexported sibling sketch & sequence must not block --only build
+      unexported_sketch = File.join(sketches_dir, "99-unexported-sketch")
+      FileUtils.mkdir_p(unexported_sketch)
+      File.write(File.join(unexported_sketch, "sketch.rb"), "show circle(10)\n", encoding: "UTF-8")
+
+      build = Studio::SiteBuilder.build(
+        out_dir:       site_dir,
+        sketches_dir:,
+        sequences_dir:,
+        exports_dir:,
+        only_slug:     "01-demo-sketch"
+      )
+
+      assert_equal ["01-demo-sketch"], build.entries.map(&:slug)
+      assert File.file?(File.join(site_dir, "index.html"))
+      assert File.file?(File.join(site_dir, "assets", "style.css"))
+      assert File.file?(File.join(site_dir, "sketches", "01-demo-sketch", "index.html"))
+      refute Dir.exist?(File.join(site_dir, "sketches", "99-unexported-sketch"))
+      assert_all_relative_links_resolve(site_dir)
+    end
+  end
+
+  def test_site_builder_only_slug_builds_single_sequence_and_errors_on_unknown
+    Dir.mktmpdir do |root|
+      sketches_dir = File.join(root, "sketches")
+      sequences_dir = File.join(root, "sequences")
+      exports_dir = File.join(root, "exports")
+      site_dir = File.join(root, "_site")
+
+      write_fixture_sequence(sequences_dir, exports_dir)
+
+      build = Studio::SiteBuilder.build(
+        out_dir:       site_dir,
+        sketches_dir:,
+        sequences_dir:,
+        exports_dir:,
+        only_slug:     "02-demo-sequence"
+      )
+
+      assert_equal ["02-demo-sequence"], build.entries.map(&:slug)
+      assert File.file?(File.join(site_dir, "sequences", "02-demo-sequence", "index.html"))
+      refute Dir.exist?(File.join(site_dir, "sketches", "01-demo-sketch"))
+      assert_all_relative_links_resolve(site_dir)
+
+      assert_raises(ArgumentError) do
+        Studio::SiteBuilder.build(
+          out_dir:       site_dir,
+          sketches_dir:,
+          sequences_dir:,
+          exports_dir:,
+          only_slug:     "nonexistent-slug"
+        )
+      end
+    end
+  end
+
   private
 
   def build_fixture_sequence(poster: nil)

@@ -1,0 +1,108 @@
+# Asobi Cloud Creative Agent (`infra/`)
+
+GitHub-native, mobile-friendly creative coding agent for `jwenerd/asobi-me` powered by:
+- **Cloud Run Function (`infra/webhook/`)** — verifies `X-Hub-Signature-256`, enforces `jwenerd` allowlist, reacts with 👀, applies `agent:running`, dispatches Cloud Run Jobs, and cleans up GCS PR previews when PRs close.
+- **Cloud Run Jobs (`infra/worker/` + `infra/docker/`)** — runs headless Gemini CLI (`@google/gemini-cli`) against `.agents/skills/` to brainstorm concepts on Issues, `/bank` concepts into `ideas/`, `/build sketch` or `/build sequence` into Draft PRs with focused GCS HTML previews + PNG thumbnails, and `/render` sequence MP4s.
+- **Terraform (`infra/deploy/terraform/`)** — provisions Artifact Registry, public 30-day-TTL GCS bucket, Secret Manager shells, IAM service accounts, Cloud Run Function, and Cloud Run Jobs.
+
+---
+
+## Local Testing (Stage A)
+
+```sh
+# Ruby tests + lint
+source /opt/homebrew/opt/chruby/share/chruby/chruby.sh && chruby 3.4.1
+bundle exec rake test
+bin/rubocop
+bundle exec bin/build-site --only 01-solar-greenhouse --out /tmp/test-only-site
+
+# Node unit tests
+node --test infra/webhook/test/*.test.mjs
+node --test infra/worker/test/*.test.mjs
+
+# Local dry-run of worker prompt & model resolution
+node infra/worker/run-agent --local-fixture infra/worker/test/fixtures/concept_issue.json --dry-run
+
+# Terraform format & validation
+terraform -chdir=infra/deploy/terraform fmt -check
+terraform -chdir=infra/deploy/terraform init -backend=false
+terraform -chdir=infra/deploy/terraform validate
+```
+
+---
+
+## GCP Bootstrap & Deployment (Stages B & C)
+
+### 1. Create Project, Link Billing, and Bootstrap Terraform State Bucket
+```sh
+export PROJECT_ID="asobi-me-agent"
+export REGION="us-central1"
+
+gcloud projects create "$PROJECT_ID" --name="Asobi Creative Agent"
+gcloud config set project "$PROJECT_ID"
+# Link your billing account (find ID via `gcloud billing accounts list`)
+gcloud billing projects link "$PROJECT_ID" --billing-account="<BILLING_ACCOUNT_ID>"
+
+gcloud services enable storage.googleapis.com
+gcloud storage buckets create "gs://${PROJECT_ID}-tfstate" --location="$REGION" --uniform-bucket-level-access
+gcloud storage buckets update "gs://${PROJECT_ID}-tfstate" --versioning
+```
+
+### 2. Provision Registry & Secrets First (Before Building Images)
+```sh
+cp infra/deploy/terraform/terraform.tfvars.example infra/deploy/terraform/terraform.tfvars
+terraform -chdir=infra/deploy/terraform init -backend-config="bucket=${PROJECT_ID}-tfstate" -backend-config="prefix=asobi-agent"
+
+# Provision APIs, Artifact Registry, Secret Manager shells, and buckets first
+terraform -chdir=infra/deploy/terraform apply \
+  -target=google_project_service.enabled \
+  -target=google_artifact_registry_repository.asobi_agent \
+  -target=google_storage_bucket.previews \
+  -target=google_storage_bucket.fn_source \
+  -target=google_secret_manager_secret.secrets
+```
+
+### 3. Build & Push Container Images via Cloud Build (No Local Docker Needed)
+```sh
+export AR_BASE="${REGION}-docker.pkg.dev/${PROJECT_ID}/asobi-agent"
+
+# Concept image (Stage B)
+gcloud builds submit --config infra/docker/cloudbuild.concept.yaml \
+  --substitutions="_IMAGE=${AR_BASE}/concept:latest" .
+
+# Build image (Stage C)
+gcloud builds submit --config infra/docker/cloudbuild.build.yaml \
+  --substitutions="_IMAGE=${AR_BASE}/build:latest" .
+```
+
+### 4. Register Private GitHub App & Populate Secrets
+Create a **Private** GitHub App (`asobi-agent`) in GitHub Settings → Developer settings → GitHub Apps:
+- **Repository permissions:**
+  - `Contents`: Read & write
+  - `Issues`: Read & write
+  - `Pull requests`: Read & write
+  - `Metadata`: Read-only
+- **Subscribe to events:** `Issues`, `Issue comment`, `Pull request`
+- Generate a Webhook Secret (`openssl rand -hex 32`), generate & download the `.pem` Private Key, and install the App **only** on `jwenerd/asobi-me`.
+
+Populate Secret Manager:
+```sh
+printf '%s' "<GITHUB_APP_ID>" | gcloud secrets versions add github-app-id --data-file=-
+gcloud secrets versions add github-app-private-key --data-file="/path/to/asobi-agent.private-key.pem"
+printf '%s' "<GITHUB_WEBHOOK_SECRET>" | gcloud secrets versions add github-webhook-secret --data-file=-
+printf '%s' "<GEMINI_API_KEY>" | gcloud secrets versions add gemini-api-key --data-file=-
+```
+
+### 5. Apply Full Terraform Stack & Set GitHub Webhook URL
+```sh
+terraform -chdir=infra/deploy/terraform apply
+terraform -chdir=infra/deploy/terraform output -raw webhook_url
+```
+Paste the printed `webhook_url` into the GitHub App's **Webhook URL** field and set **Content type** to `application/json`.
+
+---
+
+## Troubleshooting
+- **Image pulls fail during initial `terraform apply`:** Run step 2 (`-target=...`) and step 3 (`gcloud builds submit`) before the full `terraform apply` so `concept:latest` and `build:latest` already exist in Artifact Registry.
+- **Label `agent:running` stuck after manual cancel:** Remove the `agent:running` label from the Issue/PR in GitHub UI/Mobile; normal job failures and timeouts clear it automatically via `finally`.
+- **Cloud Run execution logs:** Failed turns post a direct Cloud Run Job log link in the Issue/PR comment.

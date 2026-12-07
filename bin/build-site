@@ -8,13 +8,17 @@ options = {
   out_dir: Studio::SITE_DIR,
   skip_export: false,
   force: false,
-  prune: false
+  prune: false,
+  only: nil
 }
 
 parser = OptionParser.new do |o|
-  o.banner = "Usage: bin/build-site [--out DIR] [--skip-export] [--force] [--prune]"
+  o.banner = "Usage: bin/build-site [--out DIR] [--only SLUG] [--skip-export] [--force] [--prune]"
   o.on("-o", "--out DIR", "Output directory for generated site (default: _site)") do |dir|
     options[:out_dir] = File.expand_path(dir)
+  end
+  o.on("--only SLUG", "Export and build only a single sketch or sequence slug") do |slug|
+    options[:only] = slug.strip
   end
   o.on("--skip-export", "Skip running cached exports before building the site") do
     options[:skip_export] = true
@@ -33,11 +37,13 @@ end
 
 parser.parse!(ARGV)
 
+only_slug = options[:only] unless options[:only].to_s.empty?
+
 unless options[:skip_export]
   sketch_paths = Dir.glob(File.join(Studio::SKETCHES_DIR, "*", "sketch.rb"))
   sequence_paths = Dir.glob(File.join(Studio::SEQUENCES_DIR, "*", "sequence.rb"))
 
-  if options[:prune]
+  if options[:prune] && !only_slug
     valid_sketches = sketch_paths.map { |p| Studio::Exporter.slug_for(p) }
     Studio::Exporter.prune!(valid_slugs: valid_sketches).each do |slug|
       puts "[prune] removed stale exports/#{slug}/"
@@ -47,6 +53,12 @@ unless options[:skip_export]
     Studio::Sequence::PreviewBuilder.prune!(valid_slugs: valid_sequences).each do |slug|
       puts "[prune] removed stale exports/sequences/#{slug}/"
     end
+  end
+
+  if only_slug
+    sketch_paths = sketch_paths.select { |p| Studio::Exporter.slug_for(p) == only_slug }
+    sequence_paths = sequence_paths.select { |p| File.basename(File.dirname(p)) == only_slug }
+    abort "Unknown sketch or sequence slug: #{only_slug}" if sketch_paths.empty? && sequence_paths.empty?
   end
 
   sketch_paths.each do |sketch_path|
@@ -62,7 +74,7 @@ unless options[:skip_export]
   end
 end
 
-build = Studio::SiteBuilder.build(out_dir: options[:out_dir])
+build = Studio::SiteBuilder.build(out_dir: options[:out_dir], only_slug:)
 rel_out = build.out_dir.sub("#{Studio::ROOT}/", "")
 puts "[site] built #{build.sketches.size} sketch(es), #{build.sequences.size} sequence(s) -> #{rel_out}/"
 build.entries.each do |entry|

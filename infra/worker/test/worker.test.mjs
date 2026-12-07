@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+
+import { parseSlashCommands, resolveModel } from "../src/commands.mjs";
+import { contentTypeFor, publicGcsUrl } from "../src/gcs.mjs";
+import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
+import { buildAgentPrompt, formatTurnFooter, resolveSkillPaths } from "../src/prompts.mjs";
+import { parseSvgDimensions } from "../src/rasterize_png.mjs";
+
+test("resolveModel selects Pro defaults, FAST_MODEL on /fast, and explicit overrides", () => {
+  const env = {
+    CONCEPT_MODEL: "gemini-4-neon",
+    BUILD_MODEL: "gemini-4-neon",
+    FAST_MODEL: "gemini-4-hydrogen"
+  };
+
+  assert.equal(resolveModel({ jobType: "concept", modelOverride: "", env }), "gemini-4-neon");
+  assert.equal(resolveModel({ jobType: "build", modelOverride: "", env }), "gemini-4-neon");
+  assert.equal(resolveModel({ jobType: "concept", modelOverride: "fast", env }), "gemini-4-hydrogen");
+  assert.equal(resolveModel({ jobType: "build", modelOverride: "gemini-custom", env }), "gemini-custom");
+});
+
+test("parseSlashCommands handles /build, /bank, /fast, and /render", () => {
+  const res = parseSlashCommands("/fast\n/build sketch\nKeep strokes crisp");
+  assert.equal(res.modelOverride, "fast");
+  assert.equal(res.command, "build");
+  assert.equal(res.buildTarget, "sketch");
+  assert.equal(res.promptText, "Keep strokes crisp");
+});
+
+test("extractAttachmentUrls finds GitHub user-attachments and private-user-images URLs", () => {
+  const md = `
+Here is my inspo:
+![inspo](https://github.com/user-attachments/assets/1234-abcd-5678)
+<img src="https://private-user-images.githubusercontent.com/999/test.png?jwt=abc" />
+And a normal link [repo](https://github.com/jwenerd/asobi-me).
+`;
+  const urls = extractAttachmentUrls(md);
+  assert.deepEqual(urls, [
+    "https://github.com/user-attachments/assets/1234-abcd-5678",
+    "https://private-user-images.githubusercontent.com/999/test.png?jwt=abc"
+  ]);
+});
+
+test("downloadAttachments saves fetched bytes with extension from Content-Type", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-img-test-"));
+  try {
+    const fakeFetch = async () => new Response(Buffer.from([137, 80, 78, 71]), {
+      status: 200,
+      headers: { "content-type": "image/png" }
+    });
+    const saved = await downloadAttachments({
+      urls: ["https://github.com/user-attachments/assets/abc"],
+      destDir: tmpDir,
+      token: "ghs_test",
+      fetchImpl: fakeFetch
+    });
+    assert.equal(saved.length, 1);
+    assert.ok(saved[0].endsWith("attachment-1.png"));
+    assert.equal(fs.existsSync(saved[0]), true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("contentTypeFor and publicGcsUrl map preview asset types accurately", () => {
+  assert.equal(contentTypeFor("index.html"), "text/html; charset=utf-8");
+  assert.equal(contentTypeFor("preview.svg"), "image/svg+xml");
+  assert.equal(contentTypeFor("preview-thumb.png"), "image/png");
+  assert.equal(contentTypeFor("clip.mp4"), "video/mp4");
+  assert.equal(
+    publicGcsUrl("asobi-me-agent-previews", "pr-previews/pr-7/index.html"),
+    "https://storage.googleapis.com/asobi-me-agent-previews/pr-previews/pr-7/index.html"
+  );
+});
+
+test("parseSvgDimensions scales large SVGs down cleanly to maxDim", () => {
+  const dims = parseSvgDimensions('<svg viewBox="0 0 1080 1920"></svg>', 960);
+  assert.deepEqual(dims, { width: 540, height: 960 });
+
+  const small = parseSvgDimensions('<svg width="400" height="300"></svg>', 960);
+  assert.deepEqual(small, { width: 400, height: 300 });
+});
+
+test("buildAgentPrompt injects Headless Overrides, UX Contract, skills, and attachments", () => {
+  assert.deepEqual(resolveSkillPaths({ mode: "bank" }), [".agents/skills/studio-ideas/SKILL.md"]);
+  assert.deepEqual(resolveSkillPaths({ mode: "build_sequence" }), [
+    ".agents/skills/sequence-build/SKILL.md",
+    ".agents/skills/studio-sequences/SKILL.md"
+  ]);
+
+  const prompt = buildAgentPrompt({
+    mode: "concept",
+    issue: { number: 7, title: "Test", user: { login: "jwenerd" }, body: "Glow moss" },
+    comments: [],
+    attachmentPaths: ["/tmp/attachments/attachment-1.png"],
+    triggerBody: "Glow moss"
+  });
+
+  assert.match(prompt, /Headless Cloud Run Overrides/);
+  assert.match(prompt, /NEVER launch `bin\/live`/);
+  assert.match(prompt, /Conversational UX Contract/);
+  assert.match(prompt, /### What I did/);
+  assert.match(prompt, /### Next steps \/ Options/);
+  assert.match(prompt, /attachment-1\.png/);
+
+  const footer = formatTurnFooter({ summaryBullets: ["Did X"], options: ["Try `/render`"] });
+  assert.match(footer, /### What I did/);
+  assert.match(footer, /- Did X/);
+  assert.match(footer, /Try `\/render`/);
+});

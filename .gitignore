@@ -23,3 +23,10 @@
 .idea/
 *.swp
 *~
+
+# Cloud agent infrastructure & local secrets
+infra/**/node_modules/
+infra/deploy/terraform/.terraform/
+infra/deploy/terraform/*.tfstate*
+infra/deploy/terraform/terraform.tfvars
+*.pem

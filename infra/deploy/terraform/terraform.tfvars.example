@@ -1,0 +1,7 @@
+project_id           = "asobi-me-agent"
+region               = "us-central1"
+repo_slug            = "jwenerd/asobi-me"
+allowed_github_login = "jwenerd"
+concept_model        = "gemini-4-neon"
+build_model          = "gemini-4-neon"
+fast_model           = "gemini-4-hydrogen"

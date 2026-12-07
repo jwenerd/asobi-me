@@ -1,0 +1,38 @@
+FROM ruby:3.4.1-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates \
+      chromium \
+      curl \
+      ffmpeg \
+      fonts-dejavu-core \
+      git \
+    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g @google/gemini-cli
+
+# Pre-bake Ruby gems from Gemfile / Gemfile.lock into system bundle path (/usr/local/bundle)
+WORKDIR /tmp/gem-cache
+COPY Gemfile Gemfile.lock ./
+RUN bundle config set --global jobs 4 \
+    && bundle install \
+    && rm -rf /tmp/gem-cache
+
+WORKDIR /app/worker
+COPY infra/worker/package.json infra/worker/package-lock.json ./
+RUN npm ci --omit=dev
+COPY infra/worker/ ./
+RUN chmod +x /app/worker/run-agent
+
+ENV CHROME_BIN=/usr/bin/chromium \
+    CHROME_NO_SANDBOX=1
+
+RUN mkdir -p /root/.gemini && printf '%s\n' \
+  '{' \
+  '  "model": {' \
+  '    "maxSessionTurns": 35' \
+  '  }' \
+  '}' > /root/.gemini/settings.json
+
+ENTRYPOINT ["node", "/app/worker/run-agent"]
