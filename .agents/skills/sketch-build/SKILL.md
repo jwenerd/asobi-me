@@ -19,8 +19,9 @@ Implement or iterate on `sketches/<slug>/sketch.rb` from `sketches/<slug>/SPEC.m
 
 ## Step 1 — Pre-Flight & Contract Check
 
-1. Read `sketches/<slug>/SPEC.md`, `.agents/skills/asobi/SKILL.md`, and check the Shared Primitives Catalog in `AGENTS.md` (`lib/studio/palettes.rb`, `ease.rb`, `color.rb`, `geometry.rb`, `layout.rb`, `Studio.compose`) plus the current `sketch.rb` if iterating or the parent sketch if `SPEC.md` branches from another piece.
-2. Validate feasibility before writing code:
+1. Read `sketches/<slug>/SPEC.md`, `.agents/skills/asobi/SKILL.md`, and check the Shared Primitives Catalog in `AGENTS.md` (`lib/studio/palettes.rb`, `fonts.rb`, `typography.rb`, `ease.rb`, `color.rb`, `geometry.rb`, `layout.rb`, `Studio.compose`) plus the current `sketch.rb` if iterating or the parent sketch if `SPEC.md` branches from another piece.
+2. Validate feasibility and fetch any missing assets before writing code:
+   - **Fonts**: If `SPEC.md` specifies a font role or Google Font family/weight not yet present in `assets/fonts/`, download its static `.ttf` from Google Fonts via `bin/fetch-font "<Family>" --weight <W>` (and verify with `bin/fetch-font --list`) so it commits with the piece and renders 100% offline.
    - Frame budget: `duration * 30 <= 900` frames for a single `Asobi::Reel`.
    - Audio prerequisites: if `play "track.mp3"` is specified, verify the audio file exists in `sketches/<slug>/` (<= 20 MB).
    - `asobi` rules: non-negative `every:`, `sounding(...)` only after event reactions (never `by(...)`), `array.to_art` never chained into `.in_fan`, positive `y` points down.
@@ -37,6 +38,7 @@ Follow all studio Ruby conventions and custom `Studio/*` RuboCop cops (`.rubocop
 - **`sounding` placement**: attach `sounding(...)` only right after `when_clicked`, `while_hovered`, `when_pressed`, or `on_beat` (`Studio/SoundingAfterReaction`).
 - **Summing art**: combine `Asobi::Art` collections with `.reduce(:+)` or `.sum(Asobi.nothing)` — never bare `.sum`.
 - **Path anchoring**: `Asobi.path` auto-centers at `[0, 0]`; position paths explicitly with `.move(...)`.
+- **Typography**: Use `Studio::Typography` (`shape`, `text`, `glyphs`, `sample_points`) with local `assets/fonts/` (`font: :cute` or any fetched family/stem) so styled or animated letters convert into deterministic `Asobi::Path` outlines and `(cx, cy)`-centered `local_art` rather than relying on system fonts or external URLs.
 - **Formatting**: double-quoted strings, Ruby 3.4 shorthand hash syntax (`key:`), max 120 characters per line.
 
 ## Step 3 — Lint & Headless Export

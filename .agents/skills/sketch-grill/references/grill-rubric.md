@@ -29,6 +29,7 @@ Use this rubric during `sketch-grill` to pitch concrete options, translate vague
 - **Sound rules**: `sounding(sound)` only attaches immediately after `when_clicked`, `while_hovered`, `when_pressed`, or `on_beat` — never after `by(...)` or plain loops.
 - **Static SVG export**: `bin/export` writes `.svg` at rest (`t = 0` or `--at SECONDS`); looping/interactive/audio features live in `.html`.
 - **Path centering**: `Asobi.path` centers coordinates at `[0, 0]`; account for explicit placement with `.move(...)` when anchoring multiple paths.
+- **Typography & Google Fonts**: `Studio::Typography` (`shape`, `text`, `glyphs`, `sample_points`) converts local `assets/fonts/*.ttf` fonts into vector `Asobi::Path` shapes and per-glyph centroids (`:cute` / `:fredoka` = Fredoka SemiBold is built in). If a concept asks for another Google Font (e.g., `Gaegu`, `Fraunces`, `Space Mono`), record the exact Google Font family and weight (`400..900`) in `SPEC.md` so `sketch-build` downloads its `.ttf` via `bin/fetch-font` during build.
 
 ## Translating Vague Adjectives
 

@@ -3,7 +3,7 @@
 - **Slug**: `20-kawaii-leek-hi-liz`
 - **Category**: `generative`
 - **Created**: 2026-12-07
-- **Status**: Spec Ready
+- **Status**: Active
 
 ## Concept
 A plump, charming kawaii leek sitting serenely on warm stationery paper across a seamless 8-second loop — breathing softly and blinking calmly through the first half before opening a happy rosy smile and popping out a crisp white speech bubble that greets `"hi liz"` in bouncy rounded lowercase lettering during the second half.
@@ -38,7 +38,7 @@ A plump, charming kawaii leek sitting serenely on warm stationery paper across a
 - **Interactivity / Audio**: None — pure passive seamless looping sketch (cloud MP4 loop-renderer eligible).
 
 ## Build Plan & Verification
-- **Technical Prerequisite (Pending Build)**: Requires `Studio::Fonts` (`lib/studio/fonts.rb` + `assets/fonts/Fredoka-SemiBold.ttf`) and `Studio::Typography` (`lib/studio/typography.rb` + `lib/studio/typography/ttf_font.rb`) pure-Ruby TrueType vector shaper, plus `document.fonts.ready` in `lib/studio/sequence/chrome_rasterizer.mjs`.
+- **Technical Foundation**: Uses `Studio::Fonts` (`lib/studio/fonts.rb` + `assets/fonts/Fredoka-SemiBold.ttf`) and `Studio::Typography` (`lib/studio/typography.rb` + `lib/studio/typography/shaper.mjs` backed by `opentype.js`).
 - **Layer stack (back to front)**:
   1. Warm `:paper` background (`#faf6ee`, `grain: false`)
   2. Dual-layer elliptical contact shadow (`render_shadow`)
@@ -53,9 +53,10 @@ A plump, charming kawaii leek sitting serenely on warm stationery paper across a
   - Framing & clearance: verify bubble clears stalk (`x > 37`), upper-right leaf (`y > -10`), and right stage margin (`x < 162`), with seamless loop wrap across `t = 0.96 -> 1.00 -> 0.00`.
 
 ## Export Targets
-- [ ] Standalone HTML (`bin/export 20-kawaii-leek-hi-liz`)
-- [ ] Static SVG keyframe (`bin/export 20-kawaii-leek-hi-liz --at 5.60`)
+- [x] Standalone HTML (`bin/export 20-kawaii-leek-hi-liz`)
+- [x] Static SVG keyframe (`bin/export 20-kawaii-leek-hi-liz --at 5.60`)
 - [ ] Recorded video -> MP4 / GIF (`bin/convert-video <file.webm> --mp4 --gif`)
 
 ## Notes & Iterations
 - Spec branched from [19-kawaii-blinking-leek](../19-kawaii-blinking-leek/SPEC.md) via `sketch-grill`; waiting on the `Studio::Fonts` + `Studio::Typography` pure-Ruby TrueType vector shaper build before implementing `sketch.rb`.
+- v1: Shipped `Studio::Fonts` + `Studio::Typography` (`opentype.js` 2.0 via `lib/studio/typography/shaper.mjs` + `assets/fonts/Fredoka-SemiBold.ttf`) and built `sketches/20-kawaii-leek-hi-liz/sketch.rb` with an 8.0s (240-frame) seamless loop: serene 1st half (0–4s) matching sketch 19, followed by a happy "D" open mouth with clipped rosy tongue, a unified pill-and-tail speech bubble springing from the tail tip, and staggered per-glyph lowercase `"hi liz"` bounce-in.

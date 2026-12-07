@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "base64"
 require "fileutils"
 require "net/http"
 require "tmpdir"
@@ -8,10 +7,17 @@ require "uri"
 
 module Studio
   # Local deterministic font registry (`assets/fonts/`) and Google Fonts TrueType fetcher.
-  # Supports semantic roles (`:cute`, `:fredoka`), direct `.ttf` paths, or auto-discovered
-  # `assets/fonts/*.ttf` files downloaded via `bin/fetch-font`.
+  # Supports semantic roles (`:cute`, `:fredoka`), direct `.ttf`/`.otf`/`.woff` paths,
+  # or auto-discovered `assets/fonts/*` files downloaded via `bin/fetch-font`.
   module Fonts
     FONTS_DIR = File.join(Studio::ASSETS_DIR, "fonts")
+    SUPPORTED_EXTS = %w[.ttf .otf .woff].freeze
+
+    FORMAT_BY_EXT = {
+      ".ttf"  => { format: "truetype", mime: "font/ttf" }.freeze,
+      ".otf"  => { format: "opentype", mime: "font/otf" }.freeze,
+      ".woff" => { format: "woff", mime: "font/woff" }.freeze
+    }.freeze
 
     WEIGHT_NAMES = {
       100 => "Thin",
@@ -43,16 +49,12 @@ module Studio
       fredoka: :cute
     }.freeze
 
-    @ttf_cache = {}
-
     module_function
 
     def available(fonts_dir: FONTS_DIR)
       return [] unless Dir.exist?(fonts_dir)
 
-      Dir.glob(File.join(fonts_dir, "*.ttf")).map do |file|
-        spec_from_path(file)
-      end
+      font_files(fonts_dir).map { |file| spec_from_path(file) }
     end
 
     def resolve(font, fonts_dir: FONTS_DIR)
@@ -79,12 +81,12 @@ module Studio
 
         normalized_query = normalize_name(raw)
         if Dir.exist?(fonts_dir)
-          ttf_files = Dir.glob(File.join(fonts_dir, "*.ttf"))
-          exact_stem = ttf_files.find { |f| normalize_name(File.basename(f, ".ttf")) == normalized_query }
+          files = font_files(fonts_dir)
+          exact_stem = files.find { |f| normalize_name(File.basename(f, File.extname(f))) == normalized_query }
           return spec_from_path(exact_stem) if exact_stem
 
-          family_match = ttf_files.find do |f|
-            stem = File.basename(f, ".ttf").split("-", 2).first
+          family_match = files.find do |f|
+            stem = File.basename(f, File.extname(f)).split("-", 2).first
             normalize_name(stem) == normalized_query
           end
           return spec_from_path(family_match) if family_match
@@ -96,23 +98,11 @@ module Studio
                            "Fetch from Google Fonts with: bin/fetch-font \"<Family>\" --weight <W>"
     end
 
-    def ttf(font, fonts_dir: FONTS_DIR)
-      spec = resolve(font, fonts_dir:)
-      mtime = Float(File.mtime(spec.path))
-      cached = @ttf_cache[spec.path]
-      return cached[:ttf] if cached && cached[:mtime] == mtime
-
-      @ttf_cache.clear if @ttf_cache.size > 32
-      reader = Studio::Typography::TtfFont.new(spec.path)
-      @ttf_cache[spec.path] = { mtime:, ttf: reader }
-      reader
-    end
-
     # Generates Base64-embedded `@font-face` CSS rules for SVG `<defs><style>` usage.
     def font_face_css(*fonts, fonts_dir: FONTS_DIR)
       specs = fonts.flatten.uniq.map { |f| resolve(f, fonts_dir:) }
       specs.map do |spec|
-        encoded = Base64.strict_encode64(File.binread(spec.path))
+        encoded = [File.binread(spec.path)].pack("m0")
         <<~CSS.strip
           @font-face {
             font-family: '#{spec.family}';
@@ -130,6 +120,10 @@ module Studio
       raise ArgumentError, "Font family name cannot be empty" if clean_family.empty?
 
       weight_int = Integer(weight)
+      unless (100..900).cover?(weight_int)
+        raise ArgumentError, "Font weight must be between 100 and 900 (got #{weight_int})"
+      end
+
       filename = target_filename(clean_family, weight: weight_int, italic:)
       dest_path = File.join(out_dir, filename)
       return dest_path if !force && File.file?(dest_path)
@@ -141,7 +135,7 @@ module Studio
       Dir.mktmpdir("asobi-font-") do |tmp_dir|
         tmp_path = File.join(tmp_dir, filename)
         File.binwrite(tmp_path, ttf_bytes)
-        Studio::Typography::TtfFont.new(tmp_path)
+        Studio::Typography.inspect_font(tmp_path)
         FileUtils.cp(tmp_path, dest_path)
       end
 
@@ -162,7 +156,11 @@ module Studio
     end
 
     def extract_google_ttf_url(css)
-      match = css.to_s.match(%r{url\((https://[^)\s]+?\.ttf)\)}i)
+      text = css.to_s
+      latin_match = text.match(%r{/\*\s*latin\s*\*/[^{]*\{[^}]*?url\((https://[^)\s]+?\.ttf)\)}im)
+      return latin_match[1] if latin_match
+
+      match = text.match(%r{url\((https://[^)\s]+?\.ttf)\)}i)
       return match[1] if match
 
       raise ArgumentError, "Could not find a static .ttf URL in Google Fonts CSS response"
@@ -171,11 +169,9 @@ module Studio
     def resolve_google_ttf_url(family, weight:, italic:)
       encoded_family = URI.encode_www_form_component(family).gsub("+", "%20")
       italic_flag = italic ? 1 : 0
-      queries = [
-        "https://fonts.googleapis.com/css2?family=#{encoded_family}:ital,wght@#{italic_flag},#{weight}",
-        "https://fonts.googleapis.com/css2?family=#{encoded_family}:wght@#{weight}",
-        "https://fonts.googleapis.com/css2?family=#{encoded_family}"
-      ]
+      queries = ["https://fonts.googleapis.com/css2?family=#{encoded_family}:ital,wght@#{italic_flag},#{weight}"]
+      queries << "https://fonts.googleapis.com/css2?family=#{encoded_family}:wght@#{weight}" unless italic
+      queries << "https://fonts.googleapis.com/css2?family=#{encoded_family}" if weight == 400 && !italic
 
       last_error = nil
       queries.each do |css_url|
@@ -192,8 +188,13 @@ module Studio
       raise ArgumentError, "Too many HTTP redirects while fetching #{url}" if limit <= 0
 
       uri = URI.parse(url)
-      response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https",
-                                                     open_timeout: 10, read_timeout: 20) do |http|
+      response = Net::HTTP.start(
+        uri.host,
+        uri.port,
+        use_ssl:      uri.scheme == "https",
+        open_timeout: 10,
+        read_timeout: 20
+      ) do |http|
         req = Net::HTTP::Get.new(uri)
         headers.each { |k, v| req[k] = v }
         http.request(req)
@@ -212,9 +213,20 @@ module Studio
       end
     end
 
+    def font_files(fonts_dir)
+      Dir.glob(File.join(fonts_dir, "*")).select do |file|
+        File.file?(file) && SUPPORTED_EXTS.include?(File.extname(file).downcase)
+      end.sort
+    end
+
     def spec_from_path(file_path)
       expanded = File.expand_path(file_path)
-      stem = File.basename(expanded, ".ttf")
+      ext = File.extname(expanded).downcase
+      fmt_info = FORMAT_BY_EXT.fetch(ext) do
+        raise ArgumentError, "Unsupported font extension #{ext.inspect} for #{file_path}"
+      end
+
+      stem = File.basename(expanded, ext)
       family_part, variant_part = stem.split("-", 2)
       family = family_part.gsub(/([a-z])([A-Z])/, '\1 \2')
       variant = variant_part.to_s
@@ -228,8 +240,8 @@ module Studio
         path:   expanded,
         weight:,
         style:,
-        format: "truetype",
-        mime:   "font/ttf"
+        format: fmt_info[:format],
+        mime:   fmt_info[:mime]
       )
     end
 

@@ -9,7 +9,7 @@ This workspace is a spec-driven creative coding studio built on the [`asobi`](ht
 - **Ruby**: `3.4.1` pinned in `.ruby-version` (auto-activated via `chruby`).
 - **Gemfile**: `asobi` (`~> 0.2.1`, zero native dependencies) + `rake`, plus `minitest`, `rubocop`, `rubocop-performance`, and `rubocop-rake` in `:development, :test`.
 - **Media conversion**: `ffmpeg` (Homebrew) for converting browser-recorded `.webm` clips to `.mp4` or `.gif`, and stitching sequence segments into H.264 MP4s.
-- **Headless Sequence Rasterizer**: Node.js (`>= 22` for built-in global `WebSocket`, tested on v26) + Google Chrome / Chromium (override via `CHROME_BIN`) used by `bin/render-sequence`.
+- **Headless Sequence Rasterizer & Typography Shaper**: Node.js (`>= 22` for built-in global `WebSocket` and ESM `opentype.js` `2.0`, tested on v26) + Google Chrome / Chromium (override via `CHROME_BIN`) + `ffmpeg`.
 - **Testing & Linting**: `bin/rubocop` (custom `Studio/*` cops included) and `bundle exec rake test` (Minitest).
 - **AI Agent Skills**: `.agents/skills/asobi/SKILL.md` (78-word `asobi` API), `.agents/skills/studio-ideas/SKILL.md` (concepts, sketch/sequence seeds & technical proposals in `ideas/`), `.agents/skills/idea-cleanup/SKILL.md` (post-implementation archiving & unblocking), `.agents/skills/sketch-grill/SKILL.md` & `.agents/skills/sketch-build/SKILL.md` (sketch spec grilling & build), and `.agents/skills/studio-sequences/SKILL.md`, `.agents/skills/sequence-grill/SKILL.md`, & `.agents/skills/sequence-build/SKILL.md` (`Studio::Sequence` contracts, spec grilling & build).
 
@@ -52,6 +52,7 @@ asobi-me/
 │   ├── export                 # Headless SVG / standalone HTML exporter (per-sketch cached)
 │   ├── build-site             # Static gallery site builder -> _site/
 │   ├── convert-video          # ffmpeg WebM -> MP4 / GIF helper
+│   ├── fetch-font             # Download static Google Fonts .ttf into assets/fonts/
 │   ├── new-sequence           # Scaffold sequences/<slug>/ (SPEC.md + sequence.rb + scenes/)
 │   ├── preview-sequence       # Build & open chunked HTML timeline player
 │   ├── render-sequence        # Headless Chrome + ffmpeg cached MP4 video renderer
@@ -61,6 +62,9 @@ asobi-me/
 │   ├── rubocop/               # Custom Studio/* cops for asobi conventions
 │   └── studio/
 │       ├── palettes.rb        # Reusable color palettes
+│       ├── fonts.rb           # Local font registry (assets/fonts/) & Google Fonts .ttf fetcher
+│       ├── typography.rb      # Studio::Typography vector glyph shaper & point sampler
+│       ├── typography/        # opentype.js Node shaper (shaper.mjs)
 │       ├── color.rb           # Studio::Color (hex/RGB, OKLab lerp, palette sampling, ramps)
 │       ├── ease.rb            # Studio::Ease (easing curves, periodic_pulse, attack_decay)
 │       ├── geometry.rb        # Studio::Geometry (world_path, pill, arch, diamond, Beziers, ribbons)
@@ -92,7 +96,8 @@ asobi-me/
 │   └── sketch_stage_test.rb   # Unit & integration tests for Studio::Stage & Studio.sketch
 ├── assets/
 │   ├── audio/                 # Shared audio library (copy or symlink into sketch folder)
-│   └── data/                  # Datasets (CSV/JSON/Ruby) for Object-to-Art visuals
+│   ├── data/                  # Datasets (CSV/JSON/Ruby) for Object-to-Art visuals
+│   └── fonts/                 # Vendored offline .ttf/.otf/.woff fonts & OFL notices
 ├── exports/
 │   ├── <slug>/                # Cached .svg, .html, .export-meta.json outputs (gitignored)
 │   └── sequences/<slug>/      # Cached preview.html, <slug>.mp4 & .cache/*.{json,mkv} (gitignored)

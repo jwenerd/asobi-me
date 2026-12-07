@@ -34,6 +34,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Scaffold a new sequence: `bin/new-sequence <slug> [--preset reel|widescreen|square]`
 - Build sequence HTML preview (headless-safe): `bin/preview-sequence <slug> --no-open` (supports `--force`)
 - Render sequence MP4 video: `bin/render-sequence <slug>` (supports `--force`, `--repeat N`, `--out PATH`; requires Node `>= 22`, Google Chrome/Chromium or `CHROME_BIN`, and `ffmpeg`)
+- Fetch a Google Font (`.ttf`) into `assets/fonts/`: `bin/fetch-font "<Family>" [--weight 400..900] [--italic] [--list]`
 - List sequences: `bundle exec rake sequences`
 - Run studio test suites: `bundle exec rake test` (or `ruby test/sequence_test.rb && ruby test/sketch_stage_test.rb`)
 
@@ -56,6 +57,8 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 Check these shared modules before writing local math, color, curve, or grid helpers (`require_relative "../../lib/studio"`):
 - `Studio.compose(*items)` — empty-safe composition (`Asobi.nothing` on empty, flat `Asobi::Many` for pictures, `+` chain for motions).
 - `Studio::Palettes` — curated palettes (`MIDNIGHT_NEON`, `SUMI_GOLD`, `SOLAR_DRIFT`, `OCEAN_GLASS`, `BOTANICAL`, `CYBER_ROSE`) and `Palettes.bg(:night | :ink | :paper | :charcoal | :void)`.
+- `Studio::Fonts` — local font registry (`assets/fonts/`, built-in `:cute` / `:fredoka` = Fredoka SemiBold; auto-resolves any `.ttf`/`.otf`/`.woff` in `assets/fonts/` by stem or family; `Fonts.available`, `Fonts.resolve`, `Fonts.font_face_css`, and `Fonts.fetch_google_font`).
+- `Studio::Typography` — `opentype.js`-backed vector glyph shaper (`lib/studio/typography/shaper.mjs` + SHA-256 disk cache): `shape(text, font:, size:, tracking:, align:, valign:)`, `text(...)` (combined `Asobi::Path`), `glyphs(...)` (per-glyph `[0, 0]`-centered `local_art` + `(cx, cy)` centroids for independent letter animation), and `sample_points(text, step:)` for dot-field typography. Prefer `Studio::Typography` + local `assets/fonts/*.ttf` over external font URLs or bare `Asobi.text` for styled or kinetic text.
 - `Studio::Ease` (aliased as `Studio::Sequence::Ease`) — `TAU`, `clamp`, `lerp`, `remap`, `apply(curve, u)`, curves (`:linear`, `:smoothstep`, `:smootherstep`, `:in_cubic`, `:out_cubic`, `:in_out_cubic`, `:in_out_quint`, `:out_back`, `:in_back`), `wrapped_delta`, `periodic_pulse(t, center, rise, fall)`, and `attack_decay(progress, peak_at:, decay_power:)`.
 - `Studio::Color` — `hex_to_rgb`, `rgb_to_hex`, `lerp(a, b, u, space: :oklab | :rgb)`, `sample(colors, t, space:)`, `tint(hex, amount)`, `shade(hex, amount, target:)`, and `ramp(hex, shade_target:)`.
 - `Studio::Geometry` — `world_path(points, smooth:, closed:)`, `pill(w, h)`, `arch(w, h)`, `diamond(r)`, `star_spike(length, thickness)`, `quad_bezier`, `cubic_bezier`, `sample_beziers`, `sample_polyline`, and `tapered_ribbon`.
@@ -74,4 +77,4 @@ Keep `Gemfile` minimal and portable across macOS and Linux CI — **do not add n
 - `vector2d` — immutable 2D vector arithmetic for particle physics, steering, boids, and spring simulations.
 
 ## Known Issues / Memory (Do Not Trip Over)
-- `Studio::Sequence::FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio.rb`, `lib/studio/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `lib/studio/sequence/chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` — pass `--force` when editing those.
+- `Studio::Sequence::FrameRenderer.source_files_for` hashes `Gemfile.lock`, `package-lock.json`, `lib/studio.rb`, `lib/studio/**/*.rb`, `lib/studio/typography/*.mjs`, `assets/fonts/**`, and `sequences/<slug>/**/*.rb`, but NOT `lib/studio/sequence/chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` — pass `--force` when editing those.

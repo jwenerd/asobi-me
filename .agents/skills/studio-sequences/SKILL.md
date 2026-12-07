@@ -38,7 +38,7 @@ Inside any `Scene` subclass:
 - `world_path(points, smooth: false, closed: false)` — builds an `Asobi` path preserving world-space `[x, y]` coordinates (raw `Asobi.path` re-centers at `[0, 0]`).
 - `rng(subkey = nil)` — returns a deterministic `::Random` seeded from `SHA256("#{stage.seed}:#{self.class.name}:#{subkey}")`, isolated from other scenes.
 - `grid(cols:, rows:, margin_x: 0.0, margin_y: 0.0)` and `stratified_grid(...)` — canvas-aware `Studio::Layout` shortcuts bound to stage dimensions and `rng`.
-- Shared studio modules (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Palettes`) are loaded automatically by `lib/studio.rb`.
+- Shared studio modules (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Palettes`, `Studio::Fonts`, `Studio::Typography`) are loaded automatically by `lib/studio.rb`. Use `Studio::Typography` (`shape`, `text`, `glyphs`, `sample_points`) with local `assets/fonts/` (fetched via `bin/fetch-font`) for deterministic title cards and per-glyph kinetic motion.
 
 ## 3-Tier Progressive Opt-In `Scene` Contract
 
@@ -107,5 +107,5 @@ end
 - **Combine arrays of art with `.reduce(:+)` or `.sum(Asobi.nothing)`** (never bare `.sum`, which seeds with `0`).
 - **Use `rng(:subkey)`** instead of `Kernel#rand` or `Random.new` for deterministic renders.
 - **Global class loading**: `Studio::Sequence.load` uses `Kernel.load` on `scenes/**/*.rb` and `transitions/**/*.rb` into the global namespace — keep scene/transition class names distinct or namespaced across sequences.
-- **Cache invalidation caveat**: `FrameRenderer.source_files_for` hashes `Gemfile.lock`, `lib/studio.rb`, `lib/studio/**/*.rb`, and `sequences/<slug>/**/*.rb`, but NOT `chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` — pass `--force` after editing those.
+- **Cache invalidation caveat**: `FrameRenderer.source_files_for` hashes `Gemfile.lock`, `package-lock.json`, `lib/studio.rb`, `lib/studio/**/*.rb`, `lib/studio/typography/*.mjs`, `assets/fonts/**`, and `sequences/<slug>/**/*.rb`, but NOT `chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` — pass `--force` after editing those.
 - **Reference pilot**: Study [sequences/01-solar-greenhouse/](../../../sequences/01-solar-greenhouse/sequence.rb) for canonical examples of all tiers and transitions.
