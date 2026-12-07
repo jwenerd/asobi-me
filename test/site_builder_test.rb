@@ -7,6 +7,7 @@
 require "fileutils"
 require "json"
 require "minitest/autorun"
+require "open3"
 require "tmpdir"
 require_relative "../lib/studio"
 
@@ -310,7 +311,192 @@ class SiteBuilderTest < Minitest::Test
     assert_equal %w[#2b2d42 #faf6ee #ffffff #ffb3c1 #3a5a40 #a3b18a], colors
   end
 
+  def test_site_builder_orders_by_git_last_modified_and_ignores_bulk_commits
+    Dir.mktmpdir do |root|
+      init_fixture_git_repo(root)
+      sketches_dir = File.join(root, "sketches")
+      sequences_dir = File.join(root, "sequences")
+      exports_dir = File.join(root, "exports")
+      site_dir = File.join(root, "_site")
+
+      write_stub_sketch(sketches_dir, exports_dir, slug: "20-late-sketch", created: "2026-12-07")
+      git_commit_all(root, message: "Add 20-late-sketch", timestamp: "2026-12-07T01:00:00Z")
+
+      write_stub_sketch(sketches_dir, exports_dir, slug: "10-older-sketch", created: "2026-12-05")
+      git_commit_all(root, message: "Add 10-older-sketch", timestamp: "2026-12-07T02:00:00Z")
+
+      write_stub_sketch(sketches_dir, exports_dir, slug: "15-mid-sketch", created: "2026-12-06")
+      git_commit_all(root, message: "Add 15-mid-sketch", timestamp: "2026-12-07T03:00:00Z")
+
+      write_stub_sequence(sequences_dir, exports_dir, slug: "05-new-sequence", created: "2026-12-07")
+      git_commit_all(root, message: "Add 05-new-sequence", timestamp: "2026-12-07T04:00:00Z")
+
+      # Edit 10-older-sketch after the sequence so it floats to #1
+      File.write(File.join(sketches_dir, "10-older-sketch", "sketch.rb"), "# v2\nshow circle(20)\n", encoding: "UTF-8")
+      git_commit_all(root, message: "Polish 10-older-sketch", timestamp: "2026-12-07T05:00:00Z")
+
+      # Bulk maintenance commit touching all 4 pieces (> BULK_COMMIT_PIECE_LIMIT) must be ignored
+      %w[20-late-sketch 10-older-sketch 15-mid-sketch].each do |slug|
+        path = File.join(sketches_dir, slug, "sketch.rb")
+        File.write(path, "#{File.read(path, encoding: 'UTF-8')}# lint\n", encoding: "UTF-8")
+      end
+      seq_path = File.join(sequences_dir, "05-new-sequence", "sequence.rb")
+      File.write(seq_path, "#{File.read(seq_path, encoding: 'UTF-8')}# lint\n", encoding: "UTF-8")
+      git_commit_all(root, message: "Bulk RuboCop sweep", timestamp: "2026-12-07T06:00:00Z")
+
+      build = Studio::SiteBuilder.build(
+        out_dir:       site_dir,
+        sketches_dir:,
+        sequences_dir:,
+        exports_dir:,
+        now:           Time.utc(2026, 12, 7, 12, 0, 0)
+      )
+
+      assert_equal %w[10-older-sketch 05-new-sequence 15-mid-sketch 20-late-sketch], build.entries.map(&:slug)
+
+      index_html = File.read(File.join(site_dir, "index.html"), encoding: "UTF-8")
+      assert_includes index_html, "Updated 2026-12-07"
+      sketch_html = File.read(File.join(site_dir, "sketches", "10-older-sketch", "index.html"), encoding: "UTF-8")
+      assert_includes sketch_html, '<span class="badge">Updated 2026-12-07</span>'
+    end
+  end
+
+  def test_site_builder_spec_updated_override_and_future_guard
+    Dir.mktmpdir do |root|
+      init_fixture_git_repo(root)
+      sketches_dir = File.join(root, "sketches")
+      sequences_dir = File.join(root, "sequences")
+      exports_dir = File.join(root, "exports")
+      site_dir = File.join(root, "_site")
+      now = Time.utc(2026, 12, 7, 12, 0, 0)
+
+      write_stub_sketch(
+        sketches_dir, exports_dir,
+        slug: "01-pinned-today", created: "2026-12-01", updated: "2026-12-07"
+      )
+      git_commit_all(root, message: "Add 01-pinned-today", timestamp: "2026-12-01T10:00:00Z")
+
+      write_stub_sketch(
+        sketches_dir, exports_dir,
+        slug: "02-future-date-ignored", created: "2026-12-02", updated: "2099-01-01"
+      )
+      git_commit_all(root, message: "Add 02-future-date-ignored", timestamp: "2026-12-02T10:00:00Z")
+
+      write_stub_sketch(
+        sketches_dir, exports_dir,
+        slug: "03-future-time-ignored", created: "2026-12-03", updated: "2026-12-07T18:00:00Z"
+      )
+      git_commit_all(root, message: "Add 03-future-time-ignored", timestamp: "2026-12-03T10:00:00Z")
+
+      write_stub_sequence(
+        sequences_dir, exports_dir,
+        slug: "04-recent-git", created: "2026-12-06"
+      )
+      git_commit_all(root, message: "Add 04-recent-git", timestamp: "2026-12-06T15:00:00Z")
+
+      build = Studio::SiteBuilder.build(
+        out_dir:       site_dir,
+        sketches_dir:,
+        sequences_dir:,
+        exports_dir:,
+        now:
+      )
+
+      # 01-pinned-today (Updated: 2026-12-07 <= today) beats 04-recent-git (git Dec 6),
+      # while both future overrides (2099-01-01 and 2026-12-07T18:00Z > now) are ignored.
+      assert_equal(
+        %w[01-pinned-today 04-recent-git 03-future-time-ignored 02-future-date-ignored],
+        build.entries.map(&:slug)
+      )
+      entries_by_slug = build.entries.to_h { |e| [e.slug, e] }
+      assert_equal "2026-12-07", entries_by_slug["01-pinned-today"].updated
+      assert_nil entries_by_slug["02-future-date-ignored"].updated
+      assert_nil entries_by_slug["03-future-time-ignored"].updated
+    end
+  end
+
   private
+
+  def init_fixture_git_repo(root)
+    _out, err, status = Open3.capture3("git", "-C", root, "init")
+    raise "git init failed: #{err}" unless status.success?
+  end
+
+  def git_commit_all(root, message:, timestamp:)
+    env = {
+      "GIT_AUTHOR_NAME"     => "Studio Test",
+      "GIT_AUTHOR_EMAIL"    => "test@example.com",
+      "GIT_COMMITTER_NAME"  => "Studio Test",
+      "GIT_COMMITTER_EMAIL" => "test@example.com",
+      "GIT_AUTHOR_DATE"     => timestamp,
+      "GIT_COMMITTER_DATE"  => timestamp
+    }
+    _out, err, status = Open3.capture3(env, "git", "-C", root, "add", "-A")
+    raise "git add failed: #{err}" unless status.success?
+
+    _out, err, status = Open3.capture3(env, "git", "-C", root, "commit", "-m", message)
+    raise "git commit failed: #{err}" unless status.success?
+  end
+
+  def write_stub_sketch(sketches_dir, exports_dir, slug:, created:, updated: nil)
+    sketch_dir = File.join(sketches_dir, slug)
+    FileUtils.mkdir_p(sketch_dir)
+    File.write(File.join(sketch_dir, "sketch.rb"), "show circle(10)\n", encoding: "UTF-8")
+
+    updated_line = updated ? "- **Updated**: #{updated}\n" : ""
+    File.write(File.join(sketch_dir, "SPEC.md"), <<~MD, encoding: "UTF-8")
+      # #{slug}
+
+      - **Category**: `generative`
+      - **Created**: #{created}
+      #{updated_line}- **Status**: Stable
+      - **Canvas / Paper**: `[200, 200]`
+
+      ## Concept
+      Stub sketch.
+    MD
+
+    export_dir = File.join(exports_dir, slug)
+    FileUtils.mkdir_p(export_dir)
+    File.write(File.join(export_dir, "#{slug}.svg"), "<svg></svg>", encoding: "UTF-8")
+  end
+
+  def write_stub_sequence(sequences_dir, exports_dir, slug:, created:, updated: nil)
+    seq_dir = File.join(sequences_dir, slug)
+    FileUtils.mkdir_p(seq_dir)
+    File.write(File.join(seq_dir, "sequence.rb"), "# stub sequence\n", encoding: "UTF-8")
+
+    updated_line = updated ? "- **Updated**: #{updated}\n" : ""
+    File.write(File.join(seq_dir, "SPEC.md"), <<~MD, encoding: "UTF-8")
+      # #{slug}
+
+      - **Slug**: `#{slug}`
+      - **Created**: #{created}
+      #{updated_line}- **Status**: Active
+
+      ## Concept
+      Stub sequence.
+    MD
+
+    export_dir = File.join(exports_dir, "sequences", slug)
+    FileUtils.mkdir_p(export_dir)
+    File.write(File.join(export_dir, "player.html"), "<html></html>", encoding: "UTF-8")
+    File.write(File.join(export_dir, "preview.svg"), "<svg></svg>", encoding: "UTF-8")
+    meta_path = File.join(export_dir, Studio::Sequence::PreviewBuilder::META_FILENAME)
+    File.write(
+      meta_path,
+      JSON.generate(
+        title:          slug,
+        scene_count:    1,
+        total_duration: 1.0,
+        total_frames:   30,
+        fps:            30,
+        output_width:   360,
+        output_height:  360
+      ),
+      encoding: "UTF-8"
+    )
+  end
 
   def build_fixture_sequence(poster: nil)
     Studio::Sequence.define(slug: "poster-fixture", title: "Poster Fixture", preset: :square, fps: 10, poster:) do
