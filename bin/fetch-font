@@ -1,0 +1,58 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "optparse"
+require_relative "../lib/studio"
+
+options = { weight: 400, italic: false, force: false, list: false }
+parser = OptionParser.new do |o|
+  o.banner = "Usage: bin/fetch-font \"<Family>\" [--weight 400..900] [--italic] [--force] | --list"
+  o.on("-w", "--weight WEIGHT", Integer, "Font weight (100..900, default: 400)") do |w|
+    options[:weight] = w
+  end
+  o.on("-i", "--italic", "Fetch italic variant") do
+    options[:italic] = true
+  end
+  o.on("-f", "--force", "Re-download even if the .ttf file already exists") do
+    options[:force] = true
+  end
+  o.on("-l", "--list", "List locally available fonts in assets/fonts/") do
+    options[:list] = true
+  end
+  o.on("-h", "--help", "Show help") do
+    puts o
+    exit 0
+  end
+end
+
+parser.parse!(ARGV)
+
+if options[:list]
+  fonts = Studio::Fonts.available
+  if fonts.empty?
+    puts "No .ttf fonts found in assets/fonts/."
+  else
+    fonts.each do |spec|
+      rel = spec.path.sub("#{Studio::ROOT}/", "")
+      size_kb = (File.size(spec.path) / 1024.0).round(1)
+      puts format("  %-24s (%s, %d, %s)  %s (%.1f KB)", spec.key, spec.family, spec.weight, spec.style, rel, size_kb)
+    end
+  end
+  exit 0
+end
+
+family = ARGV.shift
+if family.nil? || family.strip.empty?
+  warn parser.banner
+  exit 1
+end
+
+dest = Studio::Fonts.fetch_google_font(
+  family,
+  weight: options[:weight],
+  italic: options[:italic],
+  force:  options[:force]
+)
+rel = dest.sub("#{Studio::ROOT}/", "")
+size_kb = (File.size(dest) / 1024.0).round(1)
+puts "Saved #{rel} (#{size_kb} KB)"
