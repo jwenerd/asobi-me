@@ -415,6 +415,62 @@ class SiteBuilderTest < Minitest::Test
     end
   end
 
+  def test_exporter_and_frame_renderer_fingerprints_exclude_non_rendering_files
+    sketch_path = File.join(Studio::SKETCHES_DIR, "01-generative-bloom", "sketch.rb")
+    exporter_rel = Studio::Exporter.source_files_for(sketch_path).map { |f| f.sub("#{Studio::ROOT}/", "") }
+
+    assert_includes exporter_rel, "lib/studio.rb"
+    assert_includes exporter_rel, "lib/studio/geometry.rb"
+    assert_includes exporter_rel, "lib/studio/typography/shaper.mjs"
+    refute_includes exporter_rel, "lib/studio/site_builder.rb"
+    refute_includes exporter_rel, "lib/studio/loop_renderer.rb"
+    refute_includes exporter_rel, "lib/studio/sequence/video_renderer.rb"
+    refute_includes exporter_rel, "lib/studio/sequence/chrome_rasterizer.mjs"
+    assert(exporter_rel.none? { |f| f.start_with?("lib/rubocop/", "lib/studio/sequence/") })
+
+    seq = build_fixture_sequence
+    seq_rel = Studio::Sequence::FrameRenderer.source_files_for(seq).map { |f| f.sub("#{Studio::ROOT}/", "") }
+
+    assert_includes seq_rel, "lib/studio.rb"
+    assert_includes seq_rel, "lib/studio/geometry.rb"
+    assert_includes seq_rel, "lib/studio/stage.rb"
+    assert_includes seq_rel, "lib/studio/sequence/frame_renderer.rb"
+    assert_includes seq_rel, "lib/studio/typography/shaper.mjs"
+    refute_includes seq_rel, "lib/studio/site_builder.rb"
+    refute_includes seq_rel, "lib/studio/exporter.rb"
+    refute_includes seq_rel, "lib/studio/loop_renderer.rb"
+    refute_includes seq_rel, "lib/studio/sketch.rb"
+    refute_includes seq_rel, "lib/studio/sequence/video_renderer.rb"
+    refute_includes seq_rel, "lib/studio/sequence/preview_builder.rb"
+    refute_includes seq_rel, "lib/studio/sequence/chrome_rasterizer.mjs"
+  end
+
+  def test_preview_builder_caches_outputs_and_prunes_stale_segment_cache
+    seq = build_fixture_sequence(poster: { scene: :second, t: 0.25 })
+
+    Dir.mktmpdir do |seq_exports_root|
+      first = Studio::Sequence::PreviewBuilder.build(seq, out_root: seq_exports_root)
+      refute first.cached
+
+      cache_dir = File.join(seq_exports_root, seq.slug, ".cache")
+      stale_cache = File.join(cache_dir, "stale_deadbeef.json")
+      File.write(stale_cache, "{}", encoding: "UTF-8")
+
+      # Stamp an older mtime on player.html to verify the cached path does not rewrite it
+      old_time = Time.utc(2020, 1, 1, 0, 0, 0)
+      File.utime(old_time, old_time, first.player_path)
+
+      second = Studio::Sequence::PreviewBuilder.build(seq, out_root: seq_exports_root)
+      assert second.cached
+      assert_equal old_time, File.mtime(second.player_path).utc
+      refute File.exist?(stale_cache)
+
+      forced = Studio::Sequence::PreviewBuilder.build(seq, out_root: seq_exports_root, force: true)
+      refute forced.cached
+      assert_operator File.mtime(forced.player_path).utc, :>, old_time
+    end
+  end
+
   private
 
   def init_fixture_git_repo(root)

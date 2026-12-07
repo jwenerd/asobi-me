@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "cgi"
+require "digest"
 require "erb"
 require "fileutils"
 require "json"
@@ -13,6 +14,7 @@ module Studio
     module PreviewBuilder
       TEMPLATE_PATH = File.join(Studio::ROOT, "templates", "sequence", "preview.html.erb")
       META_FILENAME = ".preview-meta.json"
+      PREVIEW_CACHE_VERSION = "preview-v1"
 
       Result = Data.define(
         :slug,
@@ -22,14 +24,15 @@ module Studio
         :total_frames,
         :total_duration,
         :segments_count,
-        :scene_count
+        :scene_count,
+        :cached
       )
 
       module_function
 
       # Compiles `sequence`, renders any uncached segments, and writes `preview.html`,
       # `player.html`, `preview.svg`, and `.preview-meta.json`.
-      # Pass `force: true` to ignore `.cache/*.json` segments.
+      # Pass `force: true` to ignore cached preview outputs and `.cache/*.json` segments.
       def build(sequence, out_root: File.join(Studio::EXPORTS_DIR, "sequences"), force: false)
         compiled = sequence.compile
         stage = sequence.stage
@@ -37,9 +40,36 @@ module Studio
         cache_dir = File.join(out_dir, ".cache")
         FileUtils.mkdir_p(cache_dir)
 
-        rendered_segments = compiled.segments.map do |seg|
+        segment_entries = compiled.segments.map do |seg|
           digest = FrameRenderer.segment_digest(seg, sequence:)
-          cache_path = File.join(cache_dir, "#{seg.id}_#{digest}.json")
+          [seg, digest, "#{seg.id}_#{digest}.json"]
+        end
+
+        html_path = File.join(out_dir, "preview.html")
+        player_path = File.join(out_dir, "player.html")
+        svg_path = File.join(out_dir, "preview.svg")
+        meta_path = File.join(out_dir, META_FILENAME)
+        scene_count = compiled.scene_segments.size
+        digest = preview_digest(sequence:, stage:, segment_entries:)
+
+        prune_segment_cache!(cache_dir, valid_filenames: segment_entries.map { |(_, _, filename)| filename })
+
+        if !force && valid_preview_cache?(meta_path:, digest:, outputs: [html_path, player_path, svg_path])
+          return Result.new(
+            slug:           sequence.slug,
+            html_path:,
+            player_path:,
+            svg_path:,
+            total_frames:   compiled.total_frames,
+            total_duration: compiled.total_duration,
+            segments_count: compiled.segments.size,
+            scene_count:,
+            cached:         true
+          )
+        end
+
+        rendered_segments = segment_entries.map do |seg, _seg_digest, filename|
+          cache_path = File.join(cache_dir, filename)
 
           if !force && File.file?(cache_path)
             JSON.parse(File.read(cache_path, encoding: "UTF-8"))
@@ -61,25 +91,22 @@ module Studio
         # Escape `<` so SVG payloads inside inline `<script>` JSON cannot close the tag prematurely.
         payload_json = JSON.generate(payload).gsub("<", "\\u003c")
 
-        html_path = File.join(out_dir, "preview.html")
         File.write(
           html_path,
           render_template(sequence:, stage:, compiled:, payload_json:, mode: :studio),
           encoding: "UTF-8"
         )
 
-        player_path = File.join(out_dir, "player.html")
         File.write(
           player_path,
           render_template(sequence:, stage:, compiled:, payload_json:, mode: :gallery),
           encoding: "UTF-8"
         )
 
-        svg_path = File.join(out_dir, "preview.svg")
         render_poster_svg(sequence, svg_path)
 
-        scene_count = compiled.scene_segments.size
         meta = {
+          "preview_digest" => digest,
           "slug"           => sequence.slug,
           "title"          => sequence.title,
           "preset"         => stage.preset&.to_s,
@@ -93,7 +120,7 @@ module Studio
           "total_duration" => compiled.total_duration,
           "loop"           => sequence.loop?
         }
-        File.write(File.join(out_dir, META_FILENAME), "#{JSON.pretty_generate(meta)}\n", encoding: "UTF-8")
+        File.write(meta_path, "#{JSON.pretty_generate(meta)}\n", encoding: "UTF-8")
 
         Result.new(
           slug:           sequence.slug,
@@ -103,8 +130,60 @@ module Studio
           total_frames:   compiled.total_frames,
           total_duration: compiled.total_duration,
           segments_count: compiled.segments.size,
-          scene_count:
+          scene_count:,
+          cached:         false
         )
+      end
+
+      def preview_digest(sequence:, stage:, segment_entries:)
+        sha = Digest::SHA256.new
+        poster = sequence.poster_spec
+        sha.update("#{PREVIEW_CACHE_VERSION}|#{sequence.slug}|#{sequence.title}|")
+        sha.update("preset=#{stage.preset}|paper=#{stage.paper.join('x')}|scale=#{stage.scale}|")
+        sha.update("fps=#{stage.fps}|grain=#{stage.grain}|loop=#{sequence.loop?}|")
+        sha.update("poster=#{poster[:scene_entry][:name]}@#{format('%.6f', poster[:t])}\n")
+
+        segment_entries.each do |seg, seg_digest, _filename|
+          sha.update("#{seg.id}:#{seg_digest}\n")
+        end
+
+        [TEMPLATE_PATH, __FILE__].each do |file|
+          next unless File.file?(file)
+
+          sha.update(file.sub("#{Studio::ROOT}/", ""))
+          sha.update("\0")
+          sha.file(file)
+          sha.update("\0")
+        end
+
+        sha.hexdigest
+      end
+
+      def valid_preview_cache?(meta_path:, digest:, outputs:)
+        return false unless File.file?(meta_path)
+        return false unless outputs.all? { |path| File.file?(path) }
+
+        meta = JSON.parse(File.read(meta_path, encoding: "UTF-8"))
+        meta["preview_digest"] == digest
+      rescue JSON::ParserError
+        false
+      end
+
+      def prune_segment_cache!(cache_dir, valid_filenames:)
+        return [] unless Dir.exist?(cache_dir)
+
+        valid = valid_filenames.to_h { |name| [name, true] }
+        removed = []
+
+        Dir.children(cache_dir).sort.each do |entry|
+          next unless entry.end_with?(".json")
+          next if valid[entry]
+
+          FileUtils.rm_f(File.join(cache_dir, entry))
+          removed << entry
+        end
+
+        removed
       end
 
       def render_poster_svg(sequence, svg_path)

@@ -9,6 +9,14 @@ module Studio
     module FrameRenderer
       CACHE_VERSION = "seq-v1"
       IGNORED_FONT_FILES = %w[.gitkeep .DS_Store].freeze
+      EXCLUDED_STUDIO_FILES = %w[
+        lib/studio/site_builder.rb
+        lib/studio/exporter.rb
+        lib/studio/loop_renderer.rb
+        lib/studio/sketch.rb
+        lib/studio/sequence/video_renderer.rb
+        lib/studio/sequence/preview_builder.rb
+      ].freeze
 
       module_function
 
@@ -95,7 +103,12 @@ module Studio
           files << lockfile if File.file?(lockfile)
         end
         files << File.join(Studio::ROOT, "lib", "studio.rb")
-        files.concat(Dir.glob(File.join(Studio::ROOT, "lib", "studio", "**", "*.rb")))
+        Dir.glob(File.join(Studio::ROOT, "lib", "studio", "**", "*.rb")).each do |file|
+          rel = file.sub("#{Studio::ROOT}/", "")
+          next if EXCLUDED_STUDIO_FILES.include?(rel)
+
+          files << file
+        end
         files.concat(Dir.glob(File.join(Studio::ROOT, "lib", "studio", "typography", "*.mjs")))
         fonts_dir = File.join(Studio::ASSETS_DIR, "fonts")
         if Dir.exist?(fonts_dir)

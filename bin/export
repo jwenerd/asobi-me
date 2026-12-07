@@ -91,7 +91,8 @@ end
 sequence_targets.each do |seq_path|
   seq = Studio::Sequence.load(seq_path)
   result = Studio::Sequence::PreviewBuilder.build(seq, force: options[:force])
-  puts "[#{result.slug}] (sequence, #{result.scene_count} scenes, #{format('%.2fs', result.total_duration)})"
+  status = result.cached ? "cached, " : ""
+  puts "[#{result.slug}] (#{status}sequence, #{result.scene_count} scenes, #{format('%.2fs', result.total_duration)})"
   [result.html_path, result.player_path, result.svg_path].each do |out|
     rel = out.sub("#{Studio::ROOT}/", "")
     size_kb = (File.size(out) / 1024.0).round(1)

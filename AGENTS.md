@@ -77,4 +77,4 @@ Keep `Gemfile` minimal and portable across macOS and Linux CI — **do not add n
 - `vector2d` — immutable 2D vector arithmetic for particle physics, steering, boids, and spring simulations.
 
 ## Known Issues / Memory (Do Not Trip Over)
-- `Studio::Sequence::FrameRenderer.source_files_for` hashes `Gemfile.lock`, `package-lock.json`, `lib/studio.rb`, `lib/studio/**/*.rb`, `lib/studio/typography/*.mjs`, `assets/fonts/**`, and `sequences/<slug>/**/*.rb`, but NOT `lib/studio/sequence/chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` — pass `--force` when editing those.
+- `Studio::Sequence::FrameRenderer.source_files_for` hashes `Gemfile.lock`, `package-lock.json`, `lib/studio.rb`, rendering-only `lib/studio/**/*.rb` modules, `lib/studio/typography/*.mjs`, `assets/fonts/**`, and `sequences/<slug>/**/*.rb` (excluding `site_builder.rb`, `exporter.rb`, `loop_renderer.rb`, `video_renderer.rb`, `preview_builder.rb`, `sketch.rb`, and `chrome_rasterizer.mjs`). `PreviewBuilder` separately hashes `templates/sequence/preview.html.erb` and `preview_builder.rb`; pass `--force` to `bin/render-sequence` when editing `chrome_rasterizer.mjs`.
