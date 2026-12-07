@@ -40,6 +40,7 @@ jobs:
         run: npm ci --omit=dev
 
       - name: Restore cached sketch & sequence exports
+        id: exports-cache
         uses: actions/cache@v4
         with:
           path: exports
@@ -48,6 +49,8 @@ jobs:
             asobi-exports-
 
       - name: Export sketches & sequences (cached)
+        env:
+          ASOBI_EXPORTS_CACHE_HIT: ${{ steps.exports-cache.outputs.cache-hit }}
         run: bundle exec bin/export --prune
 
       - name: Build static gallery site
