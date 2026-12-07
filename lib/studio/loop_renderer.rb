@@ -186,13 +186,6 @@ module Studio
       bg = reel["background"] || "#ffffff"
       width, height = resolve_sketch_dimensions([view[2], view[3]])
 
-      grain_svg = if shown.grain
-                    strength = Asobi::SVG.grain_strength(shown.grain)
-                    strength ? Asobi::SVG.grain(view, strength) : ""
-                  else
-                    ""
-                  end
-
       expanded_out = File.expand_path(out_path)
       FileUtils.mkdir_p(File.dirname(expanded_out))
 
@@ -204,7 +197,9 @@ module Studio
           height:,
           fps:,
           viewBox:  view,
-          grainSvg: grain_svg,
+          # `Asobi::Sketch.evaluate` already bakes `grain:` into `reel["frames"]`;
+          # passing `grainSvg` again duplicates the filter ID and crashes Chrome.
+          grainSvg: "",
           frames:   frames.map { |svg| { bg:, svg: } },
           outPath:  single_mkv
         }
