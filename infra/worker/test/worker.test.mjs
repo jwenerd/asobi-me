@@ -21,7 +21,13 @@ import {
 import { parseSvgDimensions } from "../src/rasterize_png.mjs";
 import { mp4ObjectPath, partitionTargets, runRenderLoops } from "../src/render_loops.mjs";
 import { hasGeminiChatFiles, resolveSessionKey } from "../src/sessions.mjs";
-import { createGeminiStreamParser, formatDuration, formatToolActivity, StatusTracker } from "../src/status.mjs";
+import {
+  buildCloudRunLogUrl,
+  createGeminiStreamParser,
+  formatDuration,
+  formatToolActivity,
+  StatusTracker
+} from "../src/status.mjs";
 
 test("resolveModel selects Pro defaults, FAST_MODEL on /fast, and explicit overrides", () => {
   const env = {
@@ -633,6 +639,28 @@ test("runRenderLoops caches hits, updates manifest incrementally, deletes supers
   } finally {
     fs.rmSync(tmpRepo, { recursive: true, force: true });
   }
+});
+
+test("buildCloudRunLogUrl formats execution logs URL and job fallback", () => {
+  assert.equal(
+    buildCloudRunLogUrl({
+      projectId: "asobi-me-agent",
+      region: "us-central1",
+      jobName: "asobi-build-job",
+      executionName: "asobi-build-job-abc12"
+    }),
+    "https://console.cloud.google.com/run/jobs/executions/details/us-central1/asobi-build-job-abc12/logs?project=asobi-me-agent"
+  );
+  assert.equal(
+    buildCloudRunLogUrl({
+      projectId: "asobi-me-agent",
+      region: "us-central1",
+      jobName: "asobi-build-job"
+    }),
+    "https://console.cloud.google.com/run/jobs/details/us-central1/asobi-build-job/logs?project=asobi-me-agent"
+  );
+  assert.equal(buildCloudRunLogUrl({ region: "us-central1", jobName: "asobi-build-job" }), null);
+  assert.equal(buildCloudRunLogUrl({ projectId: "asobi-me-agent", region: "us-central1" }), null);
 });
 
 test("uploadDirectory and downloadDirectory transfer files concurrently with bounded pool", async () => {
