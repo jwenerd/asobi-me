@@ -78,6 +78,7 @@ function invokeGemini({ prompt, model, cwd, attachmentDirs = [] }) {
     prompt,
     "--model",
     model,
+    "--skip-trust",
     "--approval-mode",
     "yolo",
     "--output-format",

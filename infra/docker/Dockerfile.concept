@@ -14,6 +14,11 @@ RUN chmod +x /app/worker/run-agent
 
 RUN mkdir -p /root/.gemini && printf '%s\n' \
   '{' \
+  '  "security": {' \
+  '    "auth": {' \
+  '      "selectedType": "gemini-api-key"' \
+  '    }' \
+  '  },' \
   '  "model": {' \
   '    "maxSessionTurns": 12' \
   '  }' \

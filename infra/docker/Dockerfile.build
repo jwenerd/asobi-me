@@ -30,6 +30,11 @@ ENV CHROME_BIN=/usr/bin/chromium \
 
 RUN mkdir -p /root/.gemini && printf '%s\n' \
   '{' \
+  '  "security": {' \
+  '    "auth": {' \
+  '      "selectedType": "gemini-api-key"' \
+  '    }' \
+  '  },' \
   '  "model": {' \
   '    "maxSessionTurns": 35' \
   '  }' \
