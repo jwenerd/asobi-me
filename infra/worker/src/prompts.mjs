@@ -1,4 +1,7 @@
-export function resolveSkillPaths({ mode, skillName, buildTarget, triggerBody }) {
+import fs from "node:fs";
+import path from "node:path";
+
+export function resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles = [] }) {
   if (mode === "skill" && skillName) {
     return [`.agents/skills/${skillName}/SKILL.md`];
   }
@@ -12,6 +15,14 @@ export function resolveSkillPaths({ mode, skillName, buildTarget, triggerBody })
     return [".agents/skills/sequence-build/SKILL.md", ".agents/skills/studio-sequences/SKILL.md"];
   }
   if (mode === "pr_iterate") {
+    const hasSequence = existingBranchFiles.some((f) => String(f).startsWith("sequences/"));
+    const hasSketch = existingBranchFiles.some((f) => String(f).startsWith("sketches/"));
+    if (hasSequence && !hasSketch) {
+      return [".agents/skills/sequence-build/SKILL.md", ".agents/skills/studio-sequences/SKILL.md"];
+    }
+    if (hasSketch && !hasSequence) {
+      return [".agents/skills/sketch-build/SKILL.md", ".agents/skills/asobi/SKILL.md"];
+    }
     return [
       ".agents/skills/sketch-build/SKILL.md",
       ".agents/skills/sequence-build/SKILL.md",
@@ -25,6 +36,83 @@ export function resolveSkillPaths({ mode, skillName, buildTarget, triggerBody })
     return [".agents/skills/sequence-grill/SKILL.md", ".agents/skills/studio-ideas/SKILL.md"];
   }
   return [".agents/skills/sketch-grill/SKILL.md", ".agents/skills/studio-ideas/SKILL.md"];
+}
+
+function listSubdirs(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath)) return [];
+  return fs
+    .readdirSync(dirPath, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && !d.name.startsWith("."))
+    .map((d) => d.name)
+    .sort();
+}
+
+function listRubyFiles(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath)) return [];
+  return fs
+    .readdirSync(dirPath, { withFileTypes: true })
+    .filter((d) => d.isFile() && d.name.endsWith(".rb"))
+    .map((d) => d.name)
+    .sort();
+}
+
+function nextSequentialNumber(slugs) {
+  let max = 0;
+  for (const slug of slugs) {
+    const m = slug.match(/^(\d+)-/);
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isFinite(n) && n > max) max = n;
+    }
+  }
+  return String(max + 1).padStart(2, "0");
+}
+
+export function buildRepoMap(repoDir) {
+  if (!repoDir || !fs.existsSync(repoDir)) return "";
+
+  const sketches = listSubdirs(path.join(repoDir, "sketches"));
+  const sequences = listSubdirs(path.join(repoDir, "sequences"));
+  const studioLibs = listRubyFiles(path.join(repoDir, "lib", "studio"));
+  const seqLibs = listRubyFiles(path.join(repoDir, "lib", "studio", "sequence"));
+
+  if (sketches.length === 0 && sequences.length === 0 && studioLibs.length === 0) {
+    return "";
+  }
+
+  const nextSketch = nextSequentialNumber(sketches);
+  const nextSequence = nextSequentialNumber(sequences);
+
+  const lines = [
+    "## Repository Map (Auto-Generated Snapshot)",
+    `- **Next sketch number:** \`${nextSketch}\` (existing sketches: ${sketches.map((s) => `\`${s}\``).join(", ") || "none"})`,
+    `- **Next sequence number:** \`${nextSequence}\` (existing sequences: ${sequences.map((s) => `\`${s}\``).join(", ") || "none"})`,
+    `- **\`lib/studio/\` files:** ${studioLibs.map((f) => `\`${f}\``).join(", ") || "none"}`
+  ];
+  if (seqLibs.length > 0) {
+    lines.push(`- **\`lib/studio/sequence/\` files:** ${seqLibs.map((f) => `\`${f}\``).join(", ")}`);
+  }
+  lines.push("- Use this snapshot directly instead of running `ls` on `sketches/`, `sequences/`, or `lib/studio/`.");
+  return lines.join("\n");
+}
+
+export function inlineMarkdownFiles(repoDir, relPaths = []) {
+  if (!repoDir || !fs.existsSync(repoDir)) return { text: "", inlinedPaths: [] };
+
+  const blocks = [];
+  const inlinedPaths = [];
+  for (const relPath of relPaths) {
+    const fullPath = path.join(repoDir, relPath);
+    if (!fs.existsSync(fullPath)) continue;
+    const content = fs.readFileSync(fullPath, "utf8").trim();
+    if (!content) continue;
+    inlinedPaths.push(relPath);
+    blocks.push(`### Inlined Reference: \`${relPath}\`\n\n${content}`);
+  }
+  return {
+    text: blocks.join("\n\n---\n\n"),
+    inlinedPaths
+  };
 }
 
 export function formatThreadTranscript(issue, comments = []) {
@@ -55,6 +143,66 @@ export function formatTurnFooter({ summaryBullets = [], options = [] }) {
   ].join("\n");
 }
 
+function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranchFiles = [] }) {
+  if (mode === "concept" || (mode === "skill" && !issue.pull_request)) {
+    return [
+      "## Task: Concept Brainstorming & Grilling (Read-Only Repo)",
+      "- Do NOT create or modify repository files on a concept turn; only read additional files if truly needed.",
+      "- Follow the inlined grill/idea skill to shape a clear creative direction (concept, palette, motion/structure, format: sketch vs sequence).",
+      "- Ask at most 2–3 sharp, high-leverage clarifying questions (with a recommended answer for each) so the user can reply quickly.",
+      "- In `### Next steps / Options`, include: answering the questions, `/bank` (to save the idea to `ideas/`), `/build sketch`, `/build sequence`, or `/fast`."
+    ].join("\n");
+  }
+  if (mode === "bank") {
+    return [
+      `## Task: Bank Concept to ideas/ (mode: ${bankKind || "auto"})`,
+      "- Follow the inlined `.agents/skills/studio-ideas/SKILL.md` to write the finalized concept/seed markdown into `ideas/concepts/`, `ideas/sketches/`, or `ideas/sequences/` (matching the thread) and update `ideas/README.md`.",
+      "- Do NOT build Ruby sketch or sequence code.",
+      "- Keep changes clean and valid Markdown; output a brief summary of the files created/updated."
+    ].join("\n");
+  }
+  if (mode === "build_sketch") {
+    return [
+      "## Task: Build Sketch from Thread",
+      "- Follow the inlined `sketch-build` and `asobi` skills.",
+      "- Use the Repository Map above to pick the next sequential `NN` slug under `sketches/` (e.g. `sketches/<NN>-<slug>/`).",
+      "- Write `sketches/<NN>-<slug>/SPEC.md` (with `# Title`, `- **Category**:`, `- **Created**:`, `- **Status**:`, `- **Canvas / Paper**:`, `## Concept`) and `sketches/<NN>-<slug>/sketch.rb`.",
+      "- Run `bin/rubocop <changed .rb files>` (only on files you created/modified) and `bundle exec bin/export <slug>` and fix any issues until both pass (skip `rake test`).",
+      "- Output a concise summary of the sketch created and verified."
+    ].join("\n");
+  }
+  if (mode === "build_sequence") {
+    return [
+      "## Task: Build Studio::Sequence from Thread",
+      "- Follow the inlined `sequence-build` and `studio-sequences` skills.",
+      "- Use the Repository Map above to pick the next sequential `NN` slug under `sequences/` (e.g. `sequences/<NN>-<slug>/`).",
+      "- Write `sequences/<NN>-<slug>/SPEC.md`, `sequence.rb`, and its `scenes/` / `transitions/`.",
+      "- Run `bin/rubocop <changed .rb files>` (only on files you created/modified) and `bundle exec bin/export <slug>` and fix any issues until both pass (skip `rake test`).",
+      "- Output a concise summary of the sequence created and verified."
+    ].join("\n");
+  }
+
+  const changedHint = existingBranchFiles.length > 0
+    ? `Existing branch changes:\n${existingBranchFiles.map((f) => `- \`${f}\``).join("\n")}`
+    : "";
+  return [
+    "## Task: Iterate on Existing Sketch or Sequence PR",
+    changedHint,
+    "- Apply the user's latest feedback to the sketch/sequence and update its `SPEC.md` if needed.",
+    "- If you modified `.rb` files in this turn, run `bin/rubocop <changed .rb files>` (skip RuboCop if no `.rb` files changed) and `bundle exec bin/export <slug>` until clean (skip `rake test`).",
+    "- Output a concise summary of the edits and verification results."
+  ].filter(Boolean).join("\n");
+}
+
+function buildImageSection(attachmentPaths = []) {
+  if (attachmentPaths.length === 0) return "";
+  return [
+    "## Attached Reference Images",
+    "Inspect these downloaded local image files directly when planning colors, composition, or motion:",
+    ...attachmentPaths.map((p) => `- \`${p}\``)
+  ].join("\n");
+}
+
 export function buildAgentPrompt({
   mode,
   skillName = "",
@@ -64,18 +212,19 @@ export function buildAgentPrompt({
   comments = [],
   attachmentPaths = [],
   triggerBody = "",
-  existingBranchFiles = []
+  existingBranchFiles = [],
+  repoDir = null
 }) {
-  const skills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody });
+  const skills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles });
+  const sortedSkills = [...skills].sort();
+  const inlined = inlineMarkdownFiles(repoDir, ["AGENTS.md", ...sortedSkills]);
+  const repoMap = buildRepoMap(repoDir);
   const transcript = formatThreadTranscript(issue, comments);
+  const imageSection = buildImageSection(attachmentPaths);
 
-  const imageSection = attachmentPaths.length > 0
-    ? [
-        "## Attached Reference Images",
-        "Inspect these downloaded local image files directly when planning colors, composition, or motion:",
-        ...attachmentPaths.map((p) => `- \`${p}\``)
-      ].join("\n")
-    : "";
+  const skillReadRule = inlined.inlinedPaths.length > 0
+    ? "- `AGENTS.md` and the required skill file(s) are ALREADY INLINED below — do NOT spend tool calls re-reading them unless you need an additional unlisted file."
+    : "- Always read `AGENTS.md` and the listed `.agents/skills/*/SKILL.md` file(s) before acting.";
 
   const headlessOverrides = [
     "## Headless Cloud Run Overrides (MANDATORY)",
@@ -84,7 +233,7 @@ export function buildAgentPrompt({
     "- NEVER use interactive CLI UI tools like `ask_question` or wait for stdin.",
     "- NEVER run `git push`, `gh`, or post comments directly to GitHub — the outer Node worker handles git commits/pushes, PRs, GCS uploads, and posting comments.",
     "- NEVER run `bundle exec rake test` in Cloud Run — only lint the new/modified `.rb` files with `bin/rubocop <file(s)>` and verify the piece with `bundle exec bin/export <slug>`.",
-    "- Always read `AGENTS.md` and the listed `.agents/skills/*/SKILL.md` file(s) before acting."
+    skillReadRule
   ].join("\n");
 
   const uxContract = [
@@ -95,58 +244,17 @@ export function buildAgentPrompt({
     "  2. `### Next steps / Options` — concrete options and exact slash commands the user can reply with next."
   ].join("\n");
 
-  let taskInstructions = "";
-  if (mode === "concept" || (mode === "skill" && !issue.pull_request)) {
-    taskInstructions = [
-      "## Task: Concept Brainstorming & Grilling (Read-Only Repo)",
-      "- Do NOT create or modify repository files on a concept turn; only read existing files/skills as needed.",
-      "- Follow the grill/idea skill to shape a clear creative direction (concept, palette, motion/structure, format: sketch vs sequence).",
-      "- Ask at most 2–3 sharp, high-leverage clarifying questions (with a recommended answer for each) so the user can reply quickly.",
-      "- In `### Next steps / Options`, include: answering the questions, `/bank` (to save the idea to `ideas/`), `/build sketch`, `/build sequence`, or `/fast`."
-    ].join("\n");
-  } else if (mode === "bank") {
-    taskInstructions = [
-      `## Task: Bank Concept to ideas/ (mode: ${bankKind || "auto"})`,
-      "- Follow `.agents/skills/studio-ideas/SKILL.md` to write the finalized concept/seed markdown into `ideas/concepts/`, `ideas/sketches/`, or `ideas/sequences/` (matching the thread) and update `ideas/README.md`.",
-      "- Do NOT build Ruby sketch or sequence code.",
-      "- Keep changes clean and valid Markdown; output a brief summary of the files created/updated."
-    ].join("\n");
-  } else if (mode === "build_sketch") {
-    taskInstructions = [
-      "## Task: Build Sketch from Thread",
-      "- Read `.agents/skills/sketch-build/SKILL.md` and `.agents/skills/asobi/SKILL.md`.",
-      "- Determine the next sequential NN slug under `sketches/` (e.g. `sketches/<NN>-<slug>/`).",
-      "- Write `sketches/<NN>-<slug>/SPEC.md` (with `# Title`, `- **Category**:`, `- **Created**:`, `- **Status**:`, `- **Canvas / Paper**:`, `## Concept`) and `sketches/<NN>-<slug>/sketch.rb`.",
-      "- Run `bin/rubocop <changed .rb files>` (only on files you created/modified) and `bundle exec bin/export <slug>` and fix any issues until both pass (skip `rake test`).",
-      "- Output a concise summary of the sketch created and verified."
-    ].join("\n");
-  } else if (mode === "build_sequence") {
-    taskInstructions = [
-      "## Task: Build Studio::Sequence from Thread",
-      "- Read `.agents/skills/sequence-build/SKILL.md` and `.agents/skills/studio-sequences/SKILL.md`.",
-      "- Determine the next sequential NN slug under `sequences/` (e.g. `sequences/<NN>-<slug>/`).",
-      "- Write `sequences/<NN>-<slug>/SPEC.md`, `sequence.rb`, and its `scenes/` / `transitions/`.",
-      "- Run `bin/rubocop <changed .rb files>` (only on files you created/modified) and `bundle exec bin/export <slug>` and fix any issues until both pass (skip `rake test`).",
-      "- Output a concise summary of the sequence created and verified."
-    ].join("\n");
-  } else {
-    const changedHint = existingBranchFiles.length > 0
-      ? `Existing branch changes:\n${existingBranchFiles.map((f) => `- \`${f}\``).join("\n")}`
-      : "";
-    taskInstructions = [
-      "## Task: Iterate on Existing Sketch or Sequence PR",
-      changedHint,
-      "- Apply the user's latest feedback to the sketch/sequence and update its `SPEC.md` if needed.",
-      "- Run `bin/rubocop <changed .rb files>` (only on files you created/modified) and `bundle exec bin/export <slug>` and fix any issues until both pass (skip `rake test`).",
-      "- Output a concise summary of the edits and verification results."
-    ].filter(Boolean).join("\n");
-  }
+  const taskInstructions = buildTaskInstructions({ mode, bankKind, issue, existingBranchFiles });
 
+  // Static prefix first (deterministic across issues/turns for Gemini implicit prompt caching),
+  // followed by dynamic per-turn context.
   return [
     "# Asobi Cloud Creative Agent Invocation",
-    `Skills to read first: ${skills.map((s) => `\`${s}\``).join(", ")}`,
+    `Skills: ${sortedSkills.map((s) => `\`${s}\``).join(", ")}`,
     headlessOverrides,
     uxContract,
+    inlined.text ? `## Inlined Studio Context & Skills\n\n${inlined.text}` : "",
+    repoMap,
     taskInstructions,
     imageSection,
     "## GitHub Thread Context",
@@ -155,4 +263,46 @@ export function buildAgentPrompt({
   ]
     .filter(Boolean)
     .join("\n\n");
+}
+
+export function buildResumePrompt({
+  mode,
+  skillName = "",
+  buildTarget = "",
+  bankKind = "",
+  issue = {},
+  attachmentPaths = [],
+  triggerBody = "",
+  existingBranchFiles = [],
+  repoDir = null,
+  loadedSkills = []
+}) {
+  const requiredSkills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles });
+  const loadedSet = new Set(loadedSkills);
+  const deltaSkills = requiredSkills.filter((s) => !loadedSet.has(s)).sort();
+  const inlinedDelta = deltaSkills.length > 0
+    ? inlineMarkdownFiles(repoDir, deltaSkills)
+    : { text: "", inlinedPaths: [] };
+
+  const repoMap = mode === "concept" ? "" : buildRepoMap(repoDir);
+  const taskInstructions = buildTaskInstructions({ mode, bankKind, issue, existingBranchFiles });
+  const imageSection = buildImageSection(attachmentPaths);
+
+  const prompt = [
+    "# Asobi Cloud Creative Agent — Resumed Session Turn",
+    "You are resuming our existing conversation for this Issue/PR. Do NOT re-read `AGENTS.md` or skills already loaded earlier in this session.",
+    taskInstructions,
+    inlinedDelta.text ? `## Newly Loaded Skills for This Phase\n\n${inlinedDelta.text}` : "",
+    repoMap,
+    imageSection,
+    "## Latest User Message",
+    String(triggerBody || "(continue with requested command)").trim()
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  return {
+    prompt,
+    newlyLoadedSkills: inlinedDelta.inlinedPaths
+  };
 }

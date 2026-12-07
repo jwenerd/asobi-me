@@ -155,6 +155,7 @@ functions.http("githubWebhook", async (req, res) => {
       { name: "BANK_KIND", value: String(decision.bankKind || "") },
       { name: "SKILL_NAME", value: String(decision.skillName || "") },
       { name: "MODEL_OVERRIDE", value: String(decision.modelOverride || "") },
+      { name: "RESET_SESSION", value: decision.resetSession ? "1" : "" },
       { name: "ISSUE_NUMBER", value: String(decision.issueNumber || "") },
       { name: "PR_NUMBER", value: String(decision.prNumber || "") },
       { name: "COMMENT_ID", value: String(decision.commentId || "") },

@@ -7,6 +7,7 @@ export function parseSlashCommands(body) {
   let bankKind = null;
   let skillName = null;
   let modelOverride = null;
+  let resetSession = false;
   const remainingLines = [];
 
   let inLeadingCommands = true;
@@ -22,6 +23,10 @@ export function parseSlashCommands(body) {
 
       if (head === "/fast") {
         modelOverride = "fast";
+        continue;
+      }
+      if (head === "/fresh") {
+        resetSession = true;
         continue;
       }
       if (head === "/model" && tokens[1]) {
@@ -68,6 +73,7 @@ export function parseSlashCommands(body) {
     bankKind,
     skillName,
     modelOverride,
+    resetSession,
     promptText: remainingLines.join("\n").trim()
   };
 }

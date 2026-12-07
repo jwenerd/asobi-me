@@ -21,9 +21,11 @@ export function contentTypeFor(filePath) {
   return CONTENT_TYPES[ext] || "application/octet-stream";
 }
 
-function walkFiles(dir) {
+function walkFiles(dir, { excludeTopDirs = [] } = {}) {
   const results = [];
+  const excluded = new Set(excludeTopDirs);
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (excluded.has(entry.name)) continue;
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       results.push(...walkFiles(fullPath));
@@ -50,9 +52,15 @@ export async function uploadFile({ bucketName, localPath, objectPath, storage = 
   return publicGcsUrl(bucketName, objectPath);
 }
 
-export async function uploadDirectory({ bucketName, localDir, prefix, storage = new Storage() }) {
+export async function uploadDirectory({
+  bucketName,
+  localDir,
+  prefix,
+  excludeTopDirs = [],
+  storage = new Storage()
+}) {
   const cleanPrefix = prefix.replace(/^\/+|\/+$/g, "");
-  const files = walkFiles(localDir);
+  const files = walkFiles(localDir, { excludeTopDirs });
   const uploaded = [];
 
   for (const localPath of files) {
@@ -66,4 +74,24 @@ export async function uploadDirectory({ bucketName, localDir, prefix, storage = 
     uploaded,
     indexUrl: publicGcsUrl(bucketName, `${cleanPrefix}/index.html`)
   };
+}
+
+export async function downloadDirectory({ bucketName, prefix, localDir, storage = new Storage() }) {
+  const cleanPrefix = prefix.replace(/^\/+|\/+$/g, "");
+  const listPrefix = cleanPrefix ? `${cleanPrefix}/` : "";
+  const bucket = storage.bucket(bucketName);
+  const [files] = await bucket.getFiles({ prefix: listPrefix });
+  const downloaded = [];
+
+  for (const file of files) {
+    if (file.name.endsWith("/")) continue;
+    const rel = listPrefix ? file.name.slice(listPrefix.length) : file.name;
+    if (!rel || rel.includes("..")) continue;
+    const localPath = path.join(localDir, ...rel.split("/"));
+    fs.mkdirSync(path.dirname(localPath), { recursive: true });
+    await file.download({ destination: localPath });
+    downloaded.push({ rel, objectPath: file.name, localPath });
+  }
+
+  return { downloaded };
 }

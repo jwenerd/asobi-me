@@ -7,8 +7,9 @@ import test from "node:test";
 import { parseSlashCommands, resolveModel } from "../src/commands.mjs";
 import { contentTypeFor, publicGcsUrl } from "../src/gcs.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
-import { buildAgentPrompt, formatTurnFooter, resolveSkillPaths } from "../src/prompts.mjs";
+import { buildAgentPrompt, buildRepoMap, buildResumePrompt, formatTurnFooter, resolveSkillPaths } from "../src/prompts.mjs";
 import { parseSvgDimensions } from "../src/rasterize_png.mjs";
+import { hasGeminiChatFiles, resolveSessionKey } from "../src/sessions.mjs";
 import { createGeminiStreamParser, formatDuration, formatToolActivity, StatusTracker } from "../src/status.mjs";
 
 test("resolveModel selects Pro defaults, FAST_MODEL on /fast, and explicit overrides", () => {
@@ -24,9 +25,10 @@ test("resolveModel selects Pro defaults, FAST_MODEL on /fast, and explicit overr
   assert.equal(resolveModel({ jobType: "build", modelOverride: "gemini-custom", env }), "gemini-custom");
 });
 
-test("parseSlashCommands handles /build, /bank, /fast, and /preview", () => {
-  const res = parseSlashCommands("/fast\n/build sketch\nKeep strokes crisp");
+test("parseSlashCommands handles /build, /bank, /fast, /fresh, and /preview", () => {
+  const res = parseSlashCommands("/fast\n/fresh\n/build sketch\nKeep strokes crisp");
   assert.equal(res.modelOverride, "fast");
+  assert.equal(res.resetSession, true);
   assert.equal(res.command, "build");
   assert.equal(res.buildTarget, "sketch");
   assert.equal(res.promptText, "Keep strokes crisp");
@@ -92,6 +94,14 @@ test("buildAgentPrompt injects Headless Overrides, UX Contract, skills, and atta
     ".agents/skills/sequence-build/SKILL.md",
     ".agents/skills/studio-sequences/SKILL.md"
   ]);
+  assert.deepEqual(
+    resolveSkillPaths({ mode: "pr_iterate", existingBranchFiles: ["sketches/19-leek/sketch.rb"] }),
+    [".agents/skills/sketch-build/SKILL.md", ".agents/skills/asobi/SKILL.md"]
+  );
+  assert.deepEqual(
+    resolveSkillPaths({ mode: "pr_iterate", existingBranchFiles: ["sequences/04-test/sequence.rb"] }),
+    [".agents/skills/sequence-build/SKILL.md", ".agents/skills/studio-sequences/SKILL.md"]
+  );
 
   const prompt = buildAgentPrompt({
     mode: "concept",
@@ -187,6 +197,78 @@ test("formatToolActivity, createGeminiStreamParser, and StatusTracker track stre
   assert.equal(events.length, 3);
   assert.equal(events[1].content, "Hello");
   assert.equal(events[2].tool_name, "read_file");
+  assert.equal(formatToolActivity("read_file", { file_path: "/workspace/repo/AGENTS.md" }), "Read `AGENTS.md`");
+});
+
+test("buildRepoMap, inlined static prefix, and buildResumePrompt delta skills work end-to-end", () => {
+  const repoRoot = path.resolve(process.cwd());
+  const repoMap = buildRepoMap(repoRoot);
+  assert.match(repoMap, /Repository Map \(Auto-Generated Snapshot\)/);
+  assert.match(repoMap, /Next sketch number:/);
+  assert.match(repoMap, /Next sequence number:/);
+  assert.match(repoMap, /`lib\/studio\/` files:/);
+
+  const fullPrompt = buildAgentPrompt({
+    mode: "concept",
+    issue: { number: 99, title: "Leek", user: { login: "jwenerd" }, body: "Kawaii leek" },
+    comments: [],
+    triggerBody: "Kawaii leek",
+    repoDir: repoRoot
+  });
+  assert.match(fullPrompt, /ALREADY INLINED below/);
+  assert.match(fullPrompt, /### Inlined Reference: `AGENTS\.md`/);
+  assert.match(fullPrompt, /### Inlined Reference: `\.agents\/skills\/sketch-grill\/SKILL\.md`/);
+  assert.match(fullPrompt, /### Inlined Reference: `\.agents\/skills\/studio-ideas\/SKILL\.md`/);
+  assert.ok(fullPrompt.indexOf("Inlined Studio Context & Skills") < fullPrompt.indexOf("GitHub Thread Context"));
+
+  // Resuming concept -> concept should NOT re-inline already-loaded skills or full transcript
+  const samePhase = buildResumePrompt({
+    mode: "concept",
+    issue: { number: 99, title: "Leek" },
+    triggerBody: "Make the eyes bigger",
+    repoDir: repoRoot,
+    loadedSkills: [".agents/skills/sketch-grill/SKILL.md", ".agents/skills/studio-ideas/SKILL.md"]
+  });
+  assert.deepEqual(samePhase.newlyLoadedSkills, []);
+  assert.doesNotMatch(samePhase.prompt, /Inlined Reference:/);
+  assert.match(samePhase.prompt, /Make the eyes bigger/);
+
+  // Resuming concept -> build_sketch should inline ONLY the newly required build skills + refreshed repo map
+  const buildPhase = buildResumePrompt({
+    mode: "build_sketch",
+    issue: { number: 99, title: "Leek" },
+    triggerBody: "/build sketch",
+    repoDir: repoRoot,
+    loadedSkills: [".agents/skills/sketch-grill/SKILL.md", ".agents/skills/studio-ideas/SKILL.md"]
+  });
+  assert.deepEqual(buildPhase.newlyLoadedSkills, [
+    ".agents/skills/asobi/SKILL.md",
+    ".agents/skills/sketch-build/SKILL.md"
+  ]);
+  assert.match(buildPhase.prompt, /Newly Loaded Skills for This Phase/);
+  assert.match(buildPhase.prompt, /### Inlined Reference: `\.agents\/skills\/asobi\/SKILL\.md`/);
+  assert.match(buildPhase.prompt, /### Inlined Reference: `\.agents\/skills\/sketch-build\/SKILL\.md`/);
+  assert.match(buildPhase.prompt, /Repository Map \(Auto-Generated Snapshot\)/);
+});
+
+test("resolveSessionKey and hasGeminiChatFiles unify Issue -> PR sessions", () => {
+  assert.equal(resolveSessionKey({ issueNumber: 42 }), "issue-42");
+  assert.equal(resolveSessionKey({ issueNumber: 55, prNumber: 55, prHeadRef: "agent/issue-42" }), "issue-42");
+  assert.equal(resolveSessionKey({ issueNumber: 55, prNumber: 55, prHeadRef: "agent/bank-issue-42" }), "issue-42");
+  assert.equal(resolveSessionKey({ issueNumber: 55, prNumber: 55, prHeadRef: "custom", prBody: "Closes #42\nDone" }), "issue-42");
+  assert.equal(resolveSessionKey({ issueNumber: 55, prNumber: 55, prHeadRef: "custom", prBody: "No ref" }), "pr-55");
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-sess-test-"));
+  try {
+    assert.equal(hasGeminiChatFiles(tmpDir), false);
+    const chatsDir = path.join(tmpDir, "abc123", "chats");
+    fs.mkdirSync(chatsDir, { recursive: true });
+    assert.equal(hasGeminiChatFiles(tmpDir), false);
+    fs.writeFileSync(path.join(chatsDir, "session-1.jsonl"), "{}\n");
+    assert.equal(hasGeminiChatFiles(tmpDir), true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 test("buildAgentPrompt scopes rubocop to changed .rb files and skips rake test", () => {

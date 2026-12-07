@@ -50,6 +50,14 @@ test("parseSlashCommands extracts commands, model overrides, and remaining prose
   const c4 = parseSlashCommands("/model gemini-4-neon\n/preview");
   assert.equal(c4.modelOverride, "gemini-4-neon");
   assert.equal(c4.command, "preview");
+  assert.equal(c4.resetSession, false);
+
+  const c5 = parseSlashCommands("/fresh\n/fast\n/build sketch\nStart over cleanly");
+  assert.equal(c5.resetSession, true);
+  assert.equal(c5.modelOverride, "fast");
+  assert.equal(c5.command, "build");
+  assert.equal(c5.buildTarget, "sketch");
+  assert.equal(c5.promptText, "Start over cleanly");
 });
 
 test("routeGitHubEvent routes Concept issues, /build upgrades, PR replies, locks, and PR close cleanup", () => {

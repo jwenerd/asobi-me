@@ -21,8 +21,14 @@ import {
   updateComment
 } from "./src/github.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "./src/images.mjs";
-import { buildAgentPrompt, formatTurnFooter } from "./src/prompts.mjs";
+import { buildAgentPrompt, buildResumePrompt, formatTurnFooter, resolveSkillPaths } from "./src/prompts.mjs";
 import { rasterizeSvgToPng } from "./src/rasterize_png.mjs";
+import {
+  clearLocalGeminiSessions,
+  downloadSession,
+  resolveSessionKey,
+  uploadSession
+} from "./src/sessions.mjs";
 import { createGeminiStreamParser, StatusTracker } from "./src/status.mjs";
 
 function parseCliArgs(argv) {
@@ -91,8 +97,9 @@ function parseGeminiOutput(rawStdout) {
   return trimmed;
 }
 
-async function invokeGemini({ prompt, model, cwd, attachmentDirs = [], tracker = null }) {
+async function invokeGemini({ prompt, model, cwd, attachmentDirs = [], tracker = null, resume = false }) {
   const args = [
+    ...(resume ? ["--resume", "latest"] : []),
     "-p",
     prompt,
     "--model",
@@ -122,6 +129,7 @@ async function invokeGemini({ prompt, model, cwd, attachmentDirs = [], tracker =
     const parser = createGeminiStreamParser({
       onEvent: (ev) => {
         if (ev.type === "tool_use") {
+          assistantParts.length = 0;
           tracker?.recordToolUse({
             toolId: ev.tool_id,
             toolName: ev.tool_name,
@@ -173,14 +181,22 @@ function detectPieceFromPaths(paths) {
   return null;
 }
 
-function detectChangedFiles(cwd) {
-  const diffOut = execFileSync("git", ["diff", "--name-only", "origin/main...HEAD"], { cwd, encoding: "utf8" });
+function detectDirtyFiles(cwd) {
   const statusOut = execFileSync("git", ["status", "--porcelain"], { cwd, encoding: "utf8" });
-  const untracked = statusOut
+  return statusOut
     .split(/\r?\n/)
     .filter(Boolean)
-    .map((line) => line.slice(3).trim());
-  return [...new Set([...diffOut.split(/\r?\n/).filter(Boolean), ...untracked])];
+    .map((line) => {
+      const raw = line.slice(3).trim();
+      const arrowIdx = raw.indexOf(" -> ");
+      return arrowIdx === -1 ? raw : raw.slice(arrowIdx + 4).trim();
+    })
+    .filter(Boolean);
+}
+
+function detectChangedFiles(cwd) {
+  const diffOut = execFileSync("git", ["diff", "--name-only", "origin/main...HEAD"], { cwd, encoding: "utf8" });
+  return [...new Set([...diffOut.split(/\r?\n/).filter(Boolean), ...detectDirtyFiles(cwd)])];
 }
 
 function stripTrailingUxFooter(markdown) {
@@ -211,6 +227,127 @@ function ensureUxFooter(markdown, { isConcept, issueNumber }) {
   return `${markdown.trim()}\n\n${footer}`;
 }
 
+async function runGeminiWithSession({
+  sessionsBucket,
+  sessionKey,
+  resetSession = false,
+  mode,
+  skillName = "",
+  buildTarget = "",
+  bankKind = "",
+  issue,
+  comments = [],
+  attachmentPaths = [],
+  triggerBody = "",
+  existingBranchFiles = [],
+  repoDir,
+  model,
+  attachmentDirs = [],
+  tracker = null
+}) {
+  let resumedAvailable = false;
+  let meta = null;
+
+  if (sessionsBucket && sessionKey && !resetSession) {
+    try {
+      const downloaded = await downloadSession({ bucketName: sessionsBucket, sessionKey });
+      resumedAvailable = downloaded.resumedAvailable;
+      meta = downloaded.meta;
+      if (resumedAvailable) {
+        console.log(`Restored Gemini session "${sessionKey}" (${downloaded.downloadedCount} files, prior turns: ${meta?.turnCount ?? "?"}).`);
+      }
+    } catch (err) {
+      console.warn(`Non-fatal error downloading session "${sessionKey}", starting fresh:`, err.message);
+      clearLocalGeminiSessions();
+    }
+  } else if (resetSession) {
+    clearLocalGeminiSessions();
+  }
+
+  const requiredSkills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles });
+  let usedResume = false;
+  let output = "";
+
+  if (resumedAvailable) {
+    await tracker?.startStep(`Running Gemini (${model} · resumed)`);
+    const { prompt: deltaPrompt } = buildResumePrompt({
+      mode,
+      skillName,
+      buildTarget,
+      bankKind,
+      issue,
+      attachmentPaths,
+      triggerBody,
+      existingBranchFiles,
+      repoDir,
+      loadedSkills: meta?.loadedSkills ?? []
+    });
+    try {
+      output = await invokeGemini({
+        prompt: deltaPrompt,
+        model,
+        cwd: repoDir,
+        attachmentDirs,
+        tracker,
+        resume: true
+      });
+      usedResume = true;
+    } catch (err) {
+      console.warn(`Gemini --resume failed for "${sessionKey}", falling back to fresh session:`, err.message);
+      clearLocalGeminiSessions();
+      await tracker?.startStep(`Running Gemini (${model} · fresh fallback)`);
+    }
+  } else {
+    await tracker?.startStep(`Running Gemini (${model})`);
+  }
+
+  if (!usedResume) {
+    const fullPrompt = buildAgentPrompt({
+      mode,
+      skillName,
+      buildTarget,
+      bankKind,
+      issue,
+      comments,
+      attachmentPaths,
+      triggerBody,
+      existingBranchFiles,
+      repoDir
+    });
+    output = await invokeGemini({
+      prompt: fullPrompt,
+      model,
+      cwd: repoDir,
+      attachmentDirs,
+      tracker,
+      resume: false
+    });
+  }
+
+  if (sessionsBucket && sessionKey) {
+    const priorSkills = usedResume && Array.isArray(meta?.loadedSkills) ? meta.loadedSkills : [];
+    const loadedSkills = [...new Set([...priorSkills, ...requiredSkills])].sort();
+    const turnCount = (usedResume ? Number(meta?.turnCount || 0) : 0) + 1;
+    try {
+      const uploaded = await uploadSession({
+        bucketName: sessionsBucket,
+        sessionKey,
+        meta: {
+          loadedSkills,
+          lastMode: mode,
+          lastModel: model,
+          turnCount
+        }
+      });
+      console.log(`Saved Gemini session "${sessionKey}" (${uploaded.uploadedCount} files, turn ${turnCount}).`);
+    } catch (err) {
+      console.warn(`Non-fatal error uploading session "${sessionKey}":`, err.message);
+    }
+  }
+
+  return output;
+}
+
 async function runLocalFixture(cli) {
   const fixturePath = path.resolve(cli.localFixture);
   const fixture = JSON.parse(fs.readFileSync(fixturePath, "utf8"));
@@ -227,7 +364,8 @@ async function runLocalFixture(cli) {
     issue: fixture.issue,
     comments: fixture.comments || [],
     attachmentPaths: fixture.attachmentPaths || [],
-    triggerBody: parsed.promptText || fixture.triggerBody || ""
+    triggerBody: parsed.promptText || fixture.triggerBody || "",
+    repoDir: process.cwd()
   });
 
   console.log("=== LOCAL DRY-RUN SUMMARY ===");
@@ -263,7 +401,9 @@ async function runCloudWorker() {
   const bankKind = process.env.BANK_KIND || "";
   const skillName = process.env.SKILL_NAME || "";
   const modelOverride = process.env.MODEL_OVERRIDE || "";
+  const resetSession = process.env.RESET_SESSION === "1";
   const previewBucket = process.env.PREVIEW_BUCKET;
+  const sessionsBucket = process.env.SESSIONS_BUCKET || "";
   const statusCommentId = process.env.STATUS_COMMENT_ID ? Number(process.env.STATUS_COMMENT_ID) : null;
   const startedAtMs = Number(process.env.DISPATCHED_AT_MS) || Date.now();
 
@@ -272,9 +412,14 @@ async function runCloudWorker() {
   }
 
   const token = await getInstallationToken({ appId, privateKeyPem, repoSlug, installationId });
-  const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), `asobi-work-${issueNumber}-`));
+  const workspaceRoot = process.env.WORKSPACE_ROOT || "/workspace";
   const repoDir = path.join(workspaceRoot, "repo");
   const attachDir = path.join(workspaceRoot, "attachments");
+  const siteOutDir = path.join(workspaceRoot, "pr-site");
+  fs.mkdirSync(workspaceRoot, { recursive: true });
+  fs.rmSync(repoDir, { recursive: true, force: true });
+  fs.rmSync(attachDir, { recursive: true, force: true });
+  fs.rmSync(siteOutDir, { recursive: true, force: true });
   let succeeded = false;
 
   const model = resolveModel({ jobType, modelOverride, env: process.env });
@@ -324,17 +469,23 @@ async function runCloudWorker() {
     await runCmd("git", ["config", "user.email", "asobi-agent[bot]@users.noreply.github.com"], { cwd: repoDir });
 
     if (command === "concept" || (command === "skill" && jobType === "concept")) {
-      await tracker.startStep(`Running Gemini (${model})`);
-      const prompt = buildAgentPrompt({
+      const sessionKey = resolveSessionKey({ issueNumber });
+      const rawReply = await runGeminiWithSession({
+        sessionsBucket,
+        sessionKey,
+        resetSession,
         mode: command === "skill" ? "skill" : "concept",
         skillName,
         buildTarget,
         issue,
         comments,
         attachmentPaths,
-        triggerBody: triggerSource
+        triggerBody: triggerSource,
+        repoDir,
+        model,
+        attachmentDirs,
+        tracker
       });
-      const rawReply = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs, tracker });
       const finalReply = ensureUxFooter(rawReply, { isConcept: true, issueNumber });
       await publishFinalReply({ targetIssueNumber: issueNumber, body: finalReply, replaceStatus: true });
       succeeded = true;
@@ -344,16 +495,22 @@ async function runCloudWorker() {
     if (command === "bank") {
       const bankBranch = `agent/bank-issue-${issueNumber}`;
       await runCmd("git", ["checkout", "-B", bankBranch], { cwd: repoDir });
-      await tracker.startStep(`Running Gemini (${model})`);
-      const prompt = buildAgentPrompt({
+      const sessionKey = resolveSessionKey({ issueNumber });
+      const summary = await runGeminiWithSession({
+        sessionsBucket,
+        sessionKey,
+        resetSession,
         mode: "bank",
         bankKind,
         issue,
         comments,
         attachmentPaths,
-        triggerBody: triggerSource
+        triggerBody: triggerSource,
+        repoDir,
+        model,
+        attachmentDirs,
+        tracker
       });
-      const summary = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs, tracker });
       await tracker.startStep(`Pushing branch ${bankBranch} & opening PR`);
       await runCmd("git", ["add", "-A"], { cwd: repoDir });
       const status = (await runCmd("git", ["status", "--porcelain"], { cwd: repoDir })).trim();
@@ -413,14 +570,23 @@ async function runCloudWorker() {
     }
 
     let geminiSummary = "";
+    let lintedRbFiles = [];
     if (command !== "preview") {
       const existingChanged = detectChangedFiles(repoDir);
       const mode = command === "build_sketch" || command === "build_sequence"
         ? command
         : (command === "skill" ? "skill" : "pr_iterate");
+      const sessionKey = resolveSessionKey({
+        issueNumber,
+        prNumber: prNumberEnv,
+        prHeadRef: activePr?.head?.ref || branch,
+        prBody: activePr?.body || ""
+      });
 
-      await tracker.startStep(`Running Gemini (${model})`);
-      const prompt = buildAgentPrompt({
+      geminiSummary = await runGeminiWithSession({
+        sessionsBucket,
+        sessionKey,
+        resetSession,
         mode,
         skillName,
         buildTarget,
@@ -428,15 +594,19 @@ async function runCloudWorker() {
         comments,
         attachmentPaths,
         triggerBody: triggerSource,
-        existingBranchFiles: existingChanged
+        existingBranchFiles: existingChanged,
+        repoDir,
+        model,
+        attachmentDirs,
+        tracker
       });
-      geminiSummary = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs, tracker });
 
-      const changedRbFiles = detectChangedFiles(repoDir)
+      const dirtyRbFiles = detectDirtyFiles(repoDir)
         .filter((f) => f.endsWith(".rb") && fs.existsSync(path.join(repoDir, f)));
-      if (changedRbFiles.length > 0) {
-        await tracker.startStep(`Running RuboCop on ${changedRbFiles.length} changed Ruby file(s)`);
-        await runCmd("bundle", ["exec", "bin/rubocop", "-a", ...changedRbFiles], { cwd: repoDir });
+      if (dirtyRbFiles.length > 0) {
+        await tracker.startStep(`Running RuboCop on ${dirtyRbFiles.length} modified Ruby file(s)`);
+        await runCmd("bundle", ["exec", "bin/rubocop", "-a", ...dirtyRbFiles], { cwd: repoDir });
+        lintedRbFiles = dirtyRbFiles;
       }
 
       await tracker.startStep(`Committing & pushing branch ${branch}`);
@@ -475,7 +645,6 @@ async function runCloudWorker() {
 
     // Export + focused site build + PNG thumbnail + GCS upload
     await tracker.startStep(`Building focused HTML preview & PNG thumbnail (${piece.slug})`);
-    const siteOutDir = path.join(workspaceRoot, "pr-site");
     await runCmd("bundle", ["exec", "bin/build-site", "--only", piece.slug, "--out", siteOutDir], { cwd: repoDir });
 
     const svgRel = piece.kind === "sequence"
@@ -510,7 +679,9 @@ async function runCloudWorker() {
       formatTurnFooter({
         summaryBullets: [
           `Updated \`${piece.kind === "sequence" ? "sequences" : "sketches"}/${piece.slug}/\` on \`${branch}\`.`,
-          "Linted changed Ruby files with `bin/rubocop -a`.",
+          ...(lintedRbFiles.length > 0
+            ? [`Linted ${lintedRbFiles.length} modified Ruby file(s) with \`bin/rubocop -a\`.`]
+            : []),
           `Published focused HTML preview & PNG thumbnail to \`${prefix}/\`.`
         ],
         options: [
@@ -565,6 +736,7 @@ async function runCloudWorker() {
         summaryBullets: ["Encountered an error before completing the turn; `agent:running` lock has been cleared."],
         options: [
           "Reply again to retry this step.",
+          "Comment `/fresh` with your message to start a clean Gemini session.",
           "Comment `/fast` with your message if you want to retry with the faster model."
         ]
       })
@@ -587,7 +759,9 @@ async function runCloudWorker() {
       token
     }).catch(() => {});
     await removeLabel({ repoSlug, issueNumber, label: "agent:running", token }).catch(() => {});
-    fs.rmSync(workspaceRoot, { recursive: true, force: true });
+    fs.rmSync(repoDir, { recursive: true, force: true });
+    fs.rmSync(attachDir, { recursive: true, force: true });
+    fs.rmSync(siteOutDir, { recursive: true, force: true });
   }
 }
 

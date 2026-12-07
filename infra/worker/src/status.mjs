@@ -21,6 +21,7 @@ function truncateText(value, maxLen) {
 function cleanRepoPath(filePath) {
   return String(filePath ?? "")
     .replace(/^\/tmp\/asobi-work-[^/]+\/repo\//, "")
+    .replace(/^\/workspace\/repo\//, "")
     .replace(/^\.\//, "");
 }
 

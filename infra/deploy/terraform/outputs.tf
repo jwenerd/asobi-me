@@ -13,6 +13,11 @@ output "preview_bucket_base_url" {
   value       = "https://storage.googleapis.com/${google_storage_bucket.previews.name}"
 }
 
+output "sessions_bucket_name" {
+  description = "Private GCS bucket storing persisted Gemini CLI sessions (30-day TTL)."
+  value       = google_storage_bucket.sessions.name
+}
+
 output "artifact_registry_repo" {
   description = "Artifact Registry Docker repository base path."
   value       = local.ar_base

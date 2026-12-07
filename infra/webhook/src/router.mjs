@@ -11,6 +11,7 @@ export function parseSlashCommands(body) {
   let bankKind = null;
   let skillName = null;
   let modelOverride = null;
+  let resetSession = false;
   const remainingLines = [];
 
   let inLeadingCommands = true;
@@ -26,6 +27,10 @@ export function parseSlashCommands(body) {
 
       if (head === "/fast") {
         modelOverride = "fast";
+        continue;
+      }
+      if (head === "/fresh") {
+        resetSession = true;
         continue;
       }
       if (head === "/model" && tokens[1]) {
@@ -72,6 +77,7 @@ export function parseSlashCommands(body) {
     bankKind,
     skillName,
     modelOverride,
+    resetSession,
     promptText: remainingLines.join("\n").trim()
   };
 }
@@ -106,6 +112,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
       command: parsed.command ?? "concept",
       skillName: parsed.skillName ?? "",
       modelOverride: parsed.modelOverride ?? "",
+      resetSession: parsed.resetSession,
       issueNumber: issue.number,
       prNumber: null,
       commentId: null,
@@ -143,6 +150,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
         buildTarget: parsed.buildTarget ?? "",
         skillName: parsed.skillName ?? "",
         modelOverride: parsed.modelOverride ?? "",
+        resetSession: parsed.resetSession,
         issueNumber: issue.number,
         prNumber: issue.number,
         commentId: comment.id,
@@ -163,6 +171,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
         buildTarget: parsed.buildTarget,
         skillName: parsed.skillName ?? "",
         modelOverride: parsed.modelOverride ?? "",
+        resetSession: parsed.resetSession,
         issueNumber: issue.number,
         prNumber: null,
         commentId: comment.id,
@@ -178,6 +187,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
       bankKind: parsed.bankKind ?? "",
       skillName: parsed.skillName ?? "",
       modelOverride: parsed.modelOverride ?? "",
+      resetSession: parsed.resetSession,
       issueNumber: issue.number,
       prNumber: null,
       commentId: comment.id,
