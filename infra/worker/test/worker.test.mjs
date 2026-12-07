@@ -9,7 +9,7 @@ import { contentTypeFor, publicGcsUrl } from "../src/gcs.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
 import { buildAgentPrompt, formatTurnFooter, resolveSkillPaths } from "../src/prompts.mjs";
 import { parseSvgDimensions } from "../src/rasterize_png.mjs";
-import { formatDuration, StatusTracker } from "../src/status.mjs";
+import { createGeminiStreamParser, formatDuration, formatToolActivity, StatusTracker } from "../src/status.mjs";
 
 test("resolveModel selects Pro defaults, FAST_MODEL on /fast, and explicit overrides", () => {
   const env = {
@@ -143,4 +143,48 @@ test("formatDuration and StatusTracker render elapsed milestones, heartbeat, and
 
   assert.equal(tracker.formatFinalTiming(86000), "_Completed in 1m 25s · `gemini-4-neon`_");
   assert.equal(tracker.formatFinalTiming(86000, { includeModel: false }), "_Completed in 1m 25s_");
+});
+
+test("formatToolActivity, createGeminiStreamParser, and StatusTracker track streamed tool calls", async () => {
+  assert.equal(formatToolActivity("read_file", { file_path: "/tmp/asobi-work-7/repo/Gemfile" }), "Read `Gemfile`");
+  assert.equal(formatToolActivity("write_file", { file_path: "sketches/18-saguaro/sketch.rb" }), "Write `sketches/18-saguaro/sketch.rb`");
+  assert.equal(formatToolActivity("replace", { file_path: "SPEC.md" }), "Edit `SPEC.md`");
+  assert.equal(formatToolActivity("run_shell_command", { command: "bundle exec bin/rubocop" }), "Run `bundle exec bin/rubocop`");
+  assert.equal(formatToolActivity("custom_tool", {}), "Tool `custom_tool`");
+
+  const updates = [];
+  const tracker = new StatusTracker({
+    command: "build_sketch",
+    model: "gemini-4-neon",
+    startedAtMs: 1000,
+    minUpdateIntervalMs: 8000,
+    onUpdate: async (body) => {
+      updates.push(body);
+    }
+  });
+
+  await tracker.startStep("Running Gemini (gemini-4-neon)", 2000);
+  tracker.recordToolUse({ toolId: "c1", toolName: "read_file", parameters: { file_path: "AGENTS.md" } }, 3000);
+  tracker.recordToolResult({ toolId: "c1", status: "success" }, 4000);
+  tracker.recordToolUse({ toolId: "c2", toolName: "run_shell_command", parameters: { command: "bin/rubocop" } }, 11000);
+  await tracker.flush(12000);
+
+  const latest = updates.at(-1);
+  assert.match(latest, /- 🔄 Running Gemini \(gemini-4-neon\) \(`10s` elapsed · 2 tools\)/);
+  assert.match(latest, /  - ✅ Read `AGENTS\.md`/);
+  assert.match(latest, /  - 🔄 Run `bin\/rubocop`…/);
+
+  await tracker.startStep("Running RuboCop & test suite", 15000);
+  const afterStep = updates.at(-1);
+  assert.match(afterStep, /- ✅ Running Gemini \(gemini-4-neon\) · 2 tools \(`13s`\)/);
+  assert.equal(tracker.formatFinalTiming(21000), "_Completed in 20s · `gemini-4-neon` · 2 tool calls_");
+
+  const events = [];
+  const parser = createGeminiStreamParser({ onEvent: (ev) => events.push(ev) });
+  parser.push('Warning: ignored\n{"type":"init"}\n{"type":"message","role":"assistant","content":"Hel');
+  parser.push('lo","delta":true}\n{"type":"tool_use","tool_name":"read_file"}');
+  parser.flush();
+  assert.equal(events.length, 3);
+  assert.equal(events[1].content, "Hello");
+  assert.equal(events[2].tool_name, "read_file");
 });

@@ -23,7 +23,7 @@ import {
 import { downloadAttachments, extractAttachmentUrls } from "./src/images.mjs";
 import { buildAgentPrompt, formatTurnFooter } from "./src/prompts.mjs";
 import { rasterizeSvgToPng } from "./src/rasterize_png.mjs";
-import { StatusTracker } from "./src/status.mjs";
+import { createGeminiStreamParser, StatusTracker } from "./src/status.mjs";
 
 function parseCliArgs(argv) {
   const args = { localFixture: null, dryRun: false, invokeGemini: false };
@@ -91,7 +91,7 @@ function parseGeminiOutput(rawStdout) {
   return trimmed;
 }
 
-async function invokeGemini({ prompt, model, cwd, attachmentDirs = [] }) {
+async function invokeGemini({ prompt, model, cwd, attachmentDirs = [], tracker = null }) {
   const args = [
     "-p",
     prompt,
@@ -101,13 +101,66 @@ async function invokeGemini({ prompt, model, cwd, attachmentDirs = [] }) {
     "--approval-mode",
     "yolo",
     "--output-format",
-    "json"
+    "stream-json"
   ];
   for (const dir of attachmentDirs) {
     args.push("--include-directories", dir);
   }
-  const stdout = await runCmd("gemini", args, { cwd });
-  return parseGeminiOutput(stdout);
+
+  return new Promise((resolve, reject) => {
+    const child = spawn("gemini", args, {
+      cwd,
+      env: process.env,
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+
+    const rawStdoutChunks = [];
+    const stderrChunks = [];
+    const assistantParts = [];
+    let resultError = null;
+
+    const parser = createGeminiStreamParser({
+      onEvent: (ev) => {
+        if (ev.type === "tool_use") {
+          tracker?.recordToolUse({
+            toolId: ev.tool_id,
+            toolName: ev.tool_name,
+            parameters: ev.parameters
+          });
+        } else if (ev.type === "tool_result") {
+          tracker?.recordToolResult({
+            toolId: ev.tool_id,
+            status: ev.status
+          });
+        } else if (ev.type === "message" && ev.role === "assistant" && typeof ev.content === "string") {
+          if (ev.delta === false) {
+            assistantParts.length = 0;
+          }
+          assistantParts.push(ev.content);
+        } else if (ev.type === "result" && ev.status === "error" && ev.error?.message) {
+          resultError = ev.error.message;
+        }
+      }
+    });
+
+    child.stdout.on("data", (chunk) => {
+      rawStdoutChunks.push(chunk);
+      parser.push(chunk.toString("utf8"));
+    });
+    child.stderr.on("data", (chunk) => stderrChunks.push(chunk));
+    child.on("error", reject);
+    child.on("close", (code) => {
+      parser.flush();
+      const rawStdout = Buffer.concat(rawStdoutChunks).toString("utf8");
+      const stderr = Buffer.concat(stderrChunks).toString("utf8");
+      if (code !== 0) {
+        reject(new Error(`gemini failed (${code}):\n${resultError || stderr || rawStdout}`));
+        return;
+      }
+      const streamedText = assistantParts.join("").trim();
+      resolve(streamedText || parseGeminiOutput(rawStdout));
+    });
+  });
 }
 
 function detectPieceFromPaths(paths) {
@@ -281,7 +334,7 @@ async function runCloudWorker() {
         attachmentPaths,
         triggerBody: triggerSource
       });
-      const rawReply = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs });
+      const rawReply = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs, tracker });
       const finalReply = ensureUxFooter(rawReply, { isConcept: true, issueNumber });
       await publishFinalReply({ targetIssueNumber: issueNumber, body: finalReply, replaceStatus: true });
       succeeded = true;
@@ -300,7 +353,7 @@ async function runCloudWorker() {
         attachmentPaths,
         triggerBody: triggerSource
       });
-      const summary = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs });
+      const summary = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs, tracker });
       await tracker.startStep(`Pushing branch ${bankBranch} & opening PR`);
       await runCmd("git", ["add", "-A"], { cwd: repoDir });
       const status = (await runCmd("git", ["status", "--porcelain"], { cwd: repoDir })).trim();
@@ -377,7 +430,7 @@ async function runCloudWorker() {
         triggerBody: triggerSource,
         existingBranchFiles: existingChanged
       });
-      geminiSummary = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs });
+      geminiSummary = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs, tracker });
 
       await tracker.startStep("Running RuboCop & test suite");
       await runCmd("bundle", ["exec", "bin/rubocop"], { cwd: repoDir });
