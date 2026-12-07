@@ -24,8 +24,8 @@ A vintage *New Yorker*–style Art Deco nocturne set on a rain-slicked city aven
   - Uses `Studio::Geometry.world_path`, `Studio::Geometry.diamond`, `Studio::Geometry.star_spike`, and `Studio::Ease.periodic_pulse` for seam-safe envelopes.
 - **Layers / Systems**:
   - **Stepped Deco Sky & Skyline**: Static stepped concentric sky arches, 1930s setback skyscraper silhouettes with warm lit window slits, and slowly twinkling 4-point Deco stars.
-  - **Avenue, Curb & Tall Brass Streetlamps**: Perspective curb, paving joints, dashed road stripes converging to `[56, -12]`, and two tall (`1.5×` height) receding Deco streetlamps casting wide translucent warm brass light cones.
-  - **Five Faceted Traffic Cones**: Finite line of 5 geometrically scaled cones receding from `[-94, 124]` toward `[25, 13]`, each built from a weighted base, two-tone lit/shaded trapezoidal facets, dual reflective cream collars, and an angular cast shadow.
+  - **Avenue, Curb & Tall Brass Streetlamps**: Perspective left/right curbs, paving joints, and dashed center traffic line all converging to `[74, -12]`, plus two tall (`1.5×` height) receding Deco streetlamps casting wide translucent warm brass light cones.
+  - **Five Faceted Traffic Cones**: Finite line of 5 geometrically scaled cones receding from `[-94, 124]` toward `[43, 13]` along the same perspective vanishing point `[74, -12]`, each built from a weighted base, two-tone lit/shaded trapezoidal facets, dual reflective cream collars, and an angular cast shadow.
   - **Passing Night Atmosphere**: Sweeping diagonal shadow bands across the pavement, 22 slanted Deco rain streaks on integer wrap cycles, and 10 tumbling diamond/kite geometric leaves & paper shards drifting across the avenue.
   - **Once-Per-Loop Surprise Accent (`t ≈ 0.68..0.75`, primary peak `t = 0.6875` / `11.0s` + re-strike at `t = 0.722`)**: A sharp double-flicker geometric Art Deco lightning bolt slices behind the skyline, washing the entire sky in storm-silver, rim-lighting every skyscraper roof, flooding the wet road and curb with specular glare, catching the falling rain streaks, and flashing all 5 cones and shadows with a subtle thunder-gust shudder.
 - **Motion / Loop duration**: `16.0s` seamless loop (`480` frames at `30` fps):
@@ -58,3 +58,4 @@ A vintage *New Yorker*–style Art Deco nocturne set on a rain-slicked city aven
 ## Notes & Iterations
 - v1: Built `21-art-deco-traffic-cone` from locked Issue #62 concept thread (`1C` -> `1B` pure atmospheric night breeze, `2B` `[360, 360]` square editorial spot, `3B` Deco Night palette, 16-second loop with once-per-loop sweeping Deco coupe headlight beam and cone wake wobble).
 - v2: Made streetlamps `1.5×` taller with wider light cones, removed the headlight sweep in favor of a once-per-loop double-flicker Art Deco lightning bolt that illuminates the entire sky, skyline rims, wet road, rain, and cones, and disabled paper grain (`grain: false`).
+- v3: Corrected the road perspective so the dashed center traffic line, left/right curbs, wet-asphalt lightning sheen, and all five cones converge consistently along the same diagonal angle toward `[74, -12]`.

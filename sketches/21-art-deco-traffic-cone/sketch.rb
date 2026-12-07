@@ -39,16 +39,16 @@ module ArtDecoTrafficCone
   SEED          = 2101
   FRAME_HALF    = 156.0
   HORIZON_Y     = -12.0
-  VP_X          = 56.0
+  VP_X          = 74.0
   VP_Y          = -12.0
 
-  # Finite line of 5 traffic cones receding diagonally from foreground lower-left toward horizon.
+  # Finite line of 5 traffic cones receding diagonally along a true perspective ray to [VP_X, VP_Y].
   CONES = [
     { x: -94.0, y: 124.0, scale: 1.00, lag: 0.000 },
-    { x: -56.0, y: 88.0,  scale: 0.77, lag: 0.018 },
-    { x: -24.0, y: 58.0,  scale: 0.58, lag: 0.036 },
-    { x: 3.0,   y: 33.0,  scale: 0.43, lag: 0.054 },
-    { x: 25.0,  y: 13.0,  scale: 0.31, lag: 0.072 }
+    { x: -49.5, y: 88.0,  scale: 0.77, lag: 0.018 },
+    { x: -12.5, y: 58.0,  scale: 0.58, lag: 0.036 },
+    { x: 18.4,  y: 33.0,  scale: 0.43, lag: 0.054 },
+    { x: 43.1,  y: 13.0,  scale: 0.31, lag: 0.072 }
   ].freeze
 
   # Static Art Deco skyline towers [x_left, x_right, top_y, step_inset, step_h, color]
@@ -239,21 +239,31 @@ module ArtDecoTrafficCone
       closed: true
     ).colored(PAVEMENT_DARK)
 
-    # Diagonal wet road plane converging to vanishing point.
+    # Diagonal wet road plane converging cleanly to vanishing point between left and right curbs.
     road = Geom.world_path(
-      [[VP_X, VP_Y], [160.0, 18.0], [160.0, 160.0], [-156.0, 160.0], [-156.0, 128.0]],
+      [[VP_X, VP_Y], [136.0, 160.0], [-156.0, 160.0], [-156.0, 128.0]],
       closed: true
     ).colored(PAVEMENT_MID)
 
-    # Left sidewalk wedge.
-    sidewalk = Geom.world_path(
+    # Left and right sidewalk wedges flanking the diagonal avenue.
+    sidewalk_left = Geom.world_path(
       [[-160.0, HORIZON_Y], [VP_X, VP_Y], [-156.0, 124.0], [-160.0, 124.0]],
       closed: true
     ).colored(SIDEWALK)
 
-    # Crisp perspective curb face.
-    curb = Geom.world_path(
+    sidewalk_right = Geom.world_path(
+      [[VP_X, VP_Y], [160.0, HORIZON_Y], [160.0, 160.0], [136.0, 160.0]],
+      closed: true
+    ).colored(SIDEWALK)
+
+    # Crisp perspective curb faces on both sides of the avenue.
+    curb_left = Geom.world_path(
       [[-156.0, 122.0], [VP_X, VP_Y], [VP_X, VP_Y + 1.5], [-156.0, 130.0]],
+      closed: true
+    ).colored(CURB_EDGE)
+
+    curb_right = Geom.world_path(
+      [[VP_X, VP_Y], [139.0, 160.0], [133.0, 160.0], [VP_X, VP_Y + 1.5]],
       closed: true
     ).colored(CURB_EDGE)
 
@@ -266,16 +276,16 @@ module ArtDecoTrafficCone
         .opacity(0.55)
     end
 
-    # Dashed Deco centerline receding to the vanishing point.
+    # Dashed Deco center traffic line aligned with the avenue & cone perspective toward the city.
     dashes = [
       [0.14, 0.22],
       [0.32, 0.45],
       [0.58, 0.76],
       [0.90, 1.00]
     ].map do |u0, u1|
-      x0 = Ease.lerp(VP_X, 92.0, u0)
+      x0 = Ease.lerp(VP_X, -43.0, u0)
       y0 = Ease.lerp(VP_Y, 160.0, u0)
-      x1 = Ease.lerp(VP_X, 92.0, u1)
+      x1 = Ease.lerp(VP_X, -43.0, u1)
       y1 = Ease.lerp(VP_Y, 160.0, u1)
       w0 = 0.8 + 2.4 * u0
       w1 = 0.8 + 2.4 * u1
@@ -290,7 +300,7 @@ module ArtDecoTrafficCone
                      .stroke(BRASS_DIM, width: 0.9)
                      .opacity(0.45)
 
-    Studio.compose(asphalt, road, sidewalk, curb, *seams, *dashes, horizon_rule)
+    Studio.compose(asphalt, road, sidewalk_left, sidewalk_right, curb_left, curb_right, *seams, *dashes, horizon_rule)
   end
 
   # Two tall (1.5x) receding Art Deco brass streetlamps with translucent triangular light cones.
@@ -454,18 +464,21 @@ module ArtDecoTrafficCone
       closed: true
     ).colored(STORM_SILVER).opacity(0.36 * flash)
 
-    # Specular wet-asphalt reflection sheen down the center of the avenue.
+    # Specular wet-asphalt reflection sheen down the center of the diagonal avenue.
     wet_sheen = Geom.world_path(
-      [[VP_X - 10.0, VP_Y], [VP_X + 18.0, VP_Y], [148.0, 160.0], [-128.0, 160.0]],
+      [[VP_X - 8.0, VP_Y], [VP_X + 10.0, VP_Y], [72.0, 160.0], [-115.0, 160.0]],
       closed: true
     ).colored(CREAM_FLASH).opacity(0.24 * flash)
 
-    # Bright curb glint catching the overhead flash.
-    curb_glint = Geom.world_path([[-156.0, 122.0], [VP_X, VP_Y]], closed: false)
-                   .stroke(CREAM_FLASH, width: 1.8)
-                   .opacity(0.72 * flash)
+    # Bright curb glints catching the overhead flash on both sides of the avenue.
+    curb_glint_left = Geom.world_path([[-156.0, 122.0], [VP_X, VP_Y]], closed: false)
+                        .stroke(CREAM_FLASH, width: 1.8)
+                        .opacity(0.72 * flash)
+    curb_glint_right = Geom.world_path([[136.0, 160.0], [VP_X, VP_Y]], closed: false)
+                         .stroke(CREAM_FLASH, width: 1.5)
+                         .opacity(0.58 * flash)
 
-    Studio.compose(*skyline_rims, road_glare, wet_sheen, curb_glint)
+    Studio.compose(*skyline_rims, road_glare, wet_sheen, curb_glint_left, curb_glint_right)
   end
 
   # Twinkling 4-point Deco stars in the night sky.
