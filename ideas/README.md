@@ -27,6 +27,7 @@ Individual standalone sketch ideas ready to flesh out into `sketches/<NN>-<slug>
 | [Tidal Night Pond](./sketches/tidal-night-pond.md) | [Ambient Botanical Landscapes](./concepts/ambient-botanical-landscapes.md) | Needs Technical Unlock *(has v1 fallback)* | [MIDI Reactivity](./technical/midi-reactivity.md) |
 | [Wind-Swept Terraced Meadow](./sketches/wind-swept-meadow.md) | [Ambient Botanical Landscapes](./concepts/ambient-botanical-landscapes.md) | Needs Technical Unlock *(has v1 fallback)* | [MIDI Reactivity](./technical/midi-reactivity.md), watches `Camera25D` |
 | [Breathing Conservatory](./sketches/breathing-conservatory.md) | [Ambient Botanical Landscapes](./concepts/ambient-botanical-landscapes.md) | Needs Technical Unlock *(has v1 fallback)* | [MIDI Reactivity](./technical/midi-reactivity.md), watches 3D foliage |
+| [Cobalt Pendulum Ripple](./sketches/cobalt-pendulum-ripple.md) | Standalone | Ready to Grill | None |
 
 ---
 
