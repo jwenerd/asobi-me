@@ -47,9 +47,9 @@ test("parseSlashCommands extracts commands, model overrides, and remaining prose
   assert.equal(c3.command, "bank");
   assert.equal(c3.bankKind, "sketch");
 
-  const c4 = parseSlashCommands("/model gemini-4-neon\n/render");
+  const c4 = parseSlashCommands("/model gemini-4-neon\n/preview");
   assert.equal(c4.modelOverride, "gemini-4-neon");
-  assert.equal(c4.command, "render");
+  assert.equal(c4.command, "preview");
 });
 
 test("routeGitHubEvent routes Concept issues, /build upgrades, PR replies, locks, and PR close cleanup", () => {
@@ -93,12 +93,12 @@ test("routeGitHubEvent routes Concept issues, /build upgrades, PR replies, locks
     payload: {
       action: "created",
       issue: { number: 15, pull_request: { url: "..." }, labels: [] },
-      comment: { id: 202, body: "/render" }
+      comment: { id: 202, body: "/preview" }
     }
   });
   assert.equal(prReply.action, "dispatch");
   assert.equal(prReply.jobType, "build");
-  assert.equal(prReply.command, "render");
+  assert.equal(prReply.command, "preview");
   assert.equal(prReply.prNumber, 15);
 
   const prClose = routeGitHubEvent({

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { parseSlashCommands, resolveModel } from "./src/commands.mjs";
-import { uploadDirectory, uploadFile } from "./src/gcs.mjs";
+import { uploadDirectory } from "./src/gcs.mjs";
 import {
   addLabels,
   createComment,
@@ -153,7 +153,7 @@ function ensureUxFooter(markdown, { isConcept, issueNumber }) {
           "Comment `/build sketch` or `/build sequence` to generate code and a live Draft PR preview.",
           "Prefix any reply with `/fast` to use the faster model."
         ]
-      : ["Reply in this PR thread to iterate, `/preview` to refresh visuals, or `/render` for MP4."]
+      : ["Reply in this PR thread to iterate, or `/preview` to refresh visuals."]
   });
   return `${markdown.trim()}\n\n${footer}`;
 }
@@ -225,7 +225,7 @@ async function runCloudWorker() {
   let succeeded = false;
 
   const model = resolveModel({ jobType, modelOverride, env: process.env });
-  const usesGemini = command !== "preview" && command !== "render";
+  const usesGemini = command !== "preview";
   const logUrl = buildCloudRunLogUrl({
     projectId: process.env.GCP_PROJECT_ID,
     region: process.env.GCP_REGION || "us-central1",
@@ -360,7 +360,7 @@ async function runCloudWorker() {
     }
 
     let geminiSummary = "";
-    if (command !== "preview" && command !== "render") {
+    if (command !== "preview") {
       const existingChanged = detectChangedFiles(repoDir);
       const mode = command === "build_sketch" || command === "build_sequence"
         ? command
@@ -417,43 +417,6 @@ async function runCloudWorker() {
     const prNum = activePr.number;
     const prefix = `pr-previews/pr-${prNum}`;
 
-    if (command === "render") {
-      if (piece.kind !== "sequence") {
-        throw new Error("`/render` currently supports `sequences/<slug>/` pieces.");
-      }
-      await tracker.startStep(`Rendering H.264 MP4 via Chromium + ffmpeg (${piece.slug})`);
-      await runCmd("bundle", ["exec", "bin/render-sequence", piece.slug], { cwd: repoDir });
-      const mp4Path = path.join(repoDir, "exports", "sequences", piece.slug, `${piece.slug}.mp4`);
-      if (!fs.existsSync(mp4Path)) {
-        throw new Error(`Expected rendered MP4 not found at ${mp4Path}`);
-      }
-      await tracker.startStep("Uploading rendered MP4 to GCS");
-      const mp4Url = previewBucket
-        ? await uploadFile({ bucketName: previewBucket, localPath: mp4Path, objectPath: `${prefix}/${piece.slug}.mp4` })
-        : mp4Path;
-
-      const renderMsg = [
-        `Rendered MP4 for \`${piece.slug}\`.`,
-        "",
-        `**Video:** [Watch / Download MP4](${mp4Url})`,
-        "",
-        formatTurnFooter({
-          summaryBullets: [
-            `Rendered \`sequences/${piece.slug}\` via \`bin/render-sequence\`.`,
-            `Uploaded MP4 to GCS (\`${prefix}/${piece.slug}.mp4\`, 30-day TTL).`
-          ],
-          options: [
-            "Reply with feedback to tweak timing, colors, or transitions.",
-            "Comment `/preview` to refresh the interactive HTML preview.",
-            "Mark Ready for Review and merge when satisfied."
-          ]
-        })
-      ].join("\n");
-      await publishFinalReply({ targetIssueNumber: prNum, body: renderMsg, replaceStatus: true, includeModel: false });
-      succeeded = true;
-      return;
-    }
-
     // Export + focused site build + PNG thumbnail + GCS upload
     await tracker.startStep(`Building focused HTML preview & PNG thumbnail (${piece.slug})`);
     const siteOutDir = path.join(workspaceRoot, "pr-site");
@@ -497,10 +460,9 @@ async function runCloudWorker() {
         options: [
           "Reply in this PR thread with visual/motion tweaks.",
           "Comment `/preview` to rebuild the HTML preview and PNG thumbnail.",
-          piece.kind === "sequence" ? "Comment `/render` to render and upload a full H.264 MP4." : null,
           "Prefix any reply with `/fast` to use the faster model.",
           "Ready to publish? Mark Ready for Review and merge when satisfied."
-        ].filter(Boolean)
+        ]
       })
     ].filter(Boolean).join("\n");
 

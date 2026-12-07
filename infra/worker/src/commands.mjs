@@ -52,8 +52,8 @@ export function parseSlashCommands(body) {
           continue;
         }
       }
-      if ((head === "/preview" || head === "/render") && !command) {
-        command = head.slice(1);
+      if (head === "/preview" && !command) {
+        command = "preview";
         continue;
       }
     }

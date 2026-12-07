@@ -24,7 +24,7 @@ test("resolveModel selects Pro defaults, FAST_MODEL on /fast, and explicit overr
   assert.equal(resolveModel({ jobType: "build", modelOverride: "gemini-custom", env }), "gemini-custom");
 });
 
-test("parseSlashCommands handles /build, /bank, /fast, and /render", () => {
+test("parseSlashCommands handles /build, /bank, /fast, and /preview", () => {
   const res = parseSlashCommands("/fast\n/build sketch\nKeep strokes crisp");
   assert.equal(res.modelOverride, "fast");
   assert.equal(res.command, "build");
@@ -108,10 +108,10 @@ test("buildAgentPrompt injects Headless Overrides, UX Contract, skills, and atta
   assert.match(prompt, /### Next steps \/ Options/);
   assert.match(prompt, /attachment-1\.png/);
 
-  const footer = formatTurnFooter({ summaryBullets: ["Did X"], options: ["Try `/render`"] });
+  const footer = formatTurnFooter({ summaryBullets: ["Did X"], options: ["Try `/preview`"] });
   assert.match(footer, /### What I did/);
   assert.match(footer, /- Did X/);
-  assert.match(footer, /Try `\/render`/);
+  assert.match(footer, /Try `\/preview`/);
 });
 
 test("formatDuration and StatusTracker render elapsed milestones, heartbeat, and final timing", async () => {

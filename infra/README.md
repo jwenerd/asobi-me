@@ -2,7 +2,7 @@
 
 GitHub-native creative coding agent for `jwenerd/asobi-me` powered by:
 - **Cloud Run Function (`infra/webhook/`)** — verifies `X-Hub-Signature-256`, enforces `jwenerd` allowlist, reacts with 👀, applies `agent:running`, dispatches Cloud Run Jobs, and cleans up GCS PR previews when PRs close.
-- **Cloud Run Jobs (`infra/worker/` + `infra/docker/`)** — runs headless Gemini CLI (`@google/gemini-cli`) against `.agents/skills/` to brainstorm concepts on Issues, `/bank` concepts into `ideas/`, `/build sketch` or `/build sequence` into Draft PRs with focused GCS HTML previews + PNG thumbnails, and `/render` sequence MP4s.
+- **Cloud Run Jobs (`infra/worker/` + `infra/docker/`)** — runs headless Gemini CLI (`@google/gemini-cli`) against `.agents/skills/` to brainstorm concepts on Issues, `/bank` concepts into `ideas/`, and `/build sketch` or `/build sequence` into Draft PRs with focused GCS HTML previews + PNG thumbnails.
 - **Terraform (`infra/deploy/terraform/`)** — provisions Artifact Registry, public 30-day-TTL GCS bucket, Secret Manager shells, IAM service accounts, Cloud Run Function, and Cloud Run Jobs.
 
 ---
