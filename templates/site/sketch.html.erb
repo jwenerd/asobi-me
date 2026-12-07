@@ -89,11 +89,27 @@
         <p class="viewer-concept"><%= h(entry.concept) %></p>
         <% end -%>
 
+        <% unless entry.palette_colors.empty? -%>
+        <section class="palette-strip" aria-label="Color palette">
+          <div class="palette-strip-header">
+            <span>PALETTE // <%= entry.palette_colors.size %> <%= entry.palette_colors.size == 1 ? "INK" : "INKS" %></span>
+          </div>
+          <ul class="palette-chips">
+            <% entry.palette_colors.each do |hex| -%>
+            <li class="palette-chip">
+              <span class="palette-chip-swatch" style="--swatch: <%= h(hex) %>" aria-hidden="true"></span>
+              <span class="palette-chip-hex"><%= h(hex) %></span>
+            </li>
+            <% end -%>
+          </ul>
+        </section>
+        <% end -%>
+
         <section class="accordion" aria-label="Sketch source and specification">
           <details>
             <summary>Source code — sketches/<%= h(entry.slug) %>/sketch.rb</summary>
             <div class="panel-body">
-              <pre class="code-block"><code><%= h(entry.source_code) %></code></pre>
+              <pre class="code-block highlight"><code><%= entry.highlighted_source_code %></code></pre>
             </div>
           </details>
 
@@ -101,7 +117,7 @@
           <details>
             <summary>Creative spec — sketches/<%= h(entry.slug) %>/SPEC.md</summary>
             <div class="panel-body">
-              <pre class="spec-block"><%= h(entry.spec_markdown) %></pre>
+              <div class="spec-prose"><%= entry.spec_html %></div>
             </div>
           </details>
           <% end -%>

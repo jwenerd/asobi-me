@@ -858,14 +858,322 @@ a:hover {
   white-space: pre;
 }
 
-.spec-block {
-  margin: 0;
-  overflow-x: auto;
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  line-height: 1.62;
+/* Rouge Syntax Highlighting — Plotter Pen Palette */
+.highlight .c,
+.highlight .c1,
+.highlight .cm,
+.highlight .cp,
+.highlight .cs {
+  color: #6f7682;
+  font-style: italic;
+}
+
+.highlight .k,
+.highlight .kc,
+.highlight .kd,
+.highlight .kn,
+.highlight .kp,
+.highlight .kr,
+.highlight .kt {
+  color: var(--pen-cobalt);
+  font-weight: 600;
+}
+
+.highlight .nb,
+.highlight .nc,
+.highlight .nn,
+.highlight .no {
+  color: var(--pen-violet);
+}
+
+.highlight .nf,
+.highlight .fm {
+  color: var(--pen-cobalt);
+}
+
+.highlight .s,
+.highlight .s1,
+.highlight .s2,
+.highlight .sb,
+.highlight .sc,
+.highlight .sd,
+.highlight .se,
+.highlight .sh,
+.highlight .si,
+.highlight .sr,
+.highlight .sx {
+  color: var(--pen-pine);
+}
+
+.highlight .ss {
+  color: var(--pen-vermilion);
+}
+
+.highlight .m,
+.highlight .mi,
+.highlight .mf,
+.highlight .mh,
+.highlight .mo,
+.highlight .il {
+  color: #9a3412;
+}
+
+.highlight .vi,
+.highlight .vc,
+.highlight .vg {
+  color: var(--pen-vermilion);
+}
+
+.highlight .o,
+.highlight .ow {
   color: var(--ink-muted);
-  white-space: pre-wrap;
+}
+
+.highlight .err {
+  color: var(--pen-vermilion);
+  text-decoration: underline wavy var(--pen-vermilion);
+}
+
+/* Inline hex color swatches (specs + Ruby source) */
+.hex-swatch {
+  display: inline-block;
+  width: 0.74em;
+  height: 0.74em;
+  margin-right: 0.35em;
+  vertical-align: -0.09em;
+  background-color: var(--swatch);
+  border: 1px solid rgba(22, 24, 28, 0.35);
+  border-radius: 1px;
+}
+
+.spec-prose code.hex-code {
+  white-space: nowrap;
+}
+
+/* Plotter Ink Palette Strip */
+.palette-strip {
+  margin-top: 1.25rem;
+  border: 1px solid var(--rule-strong);
+  background: var(--paper-panel);
+  box-shadow: var(--shadow-subtle);
+}
+
+.palette-strip-header {
+  padding: 0.48rem 0.95rem;
+  background: var(--paper-inset);
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+}
+
+.palette-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0.75rem 0.95rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.55rem;
+}
+
+.palette-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.24rem 0.52rem 0.24rem 0.34rem;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.palette-chip-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  background-color: var(--swatch);
+  border: 1px solid rgba(22, 24, 28, 0.32);
+  border-radius: 1px;
+}
+
+.palette-chip-hex {
+  font-variant-numeric: tabular-nums;
+}
+
+.spec-prose {
+  max-width: 78ch;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.68;
+  color: var(--ink);
+}
+
+.spec-prose > :first-child {
+  margin-top: 0;
+}
+
+.spec-prose > :last-child {
+  margin-bottom: 0;
+}
+
+.spec-prose h1,
+.spec-prose h2,
+.spec-prose h3,
+.spec-prose h4,
+.spec-prose h5,
+.spec-prose h6 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+  margin: 1.35rem 0 0.55rem;
+}
+
+.spec-prose h1 {
+  font-size: 1.05rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.spec-prose h2 {
+  font-size: 0.88rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding-bottom: 0.3rem;
+  border-bottom: 1px dashed var(--rule);
+}
+
+.spec-prose h3 {
+  font-size: 0.84rem;
+}
+
+.spec-prose h4,
+.spec-prose h5,
+.spec-prose h6 {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.spec-prose p {
+  margin: 0 0 0.75rem;
+  color: var(--ink-muted);
+}
+
+.spec-prose strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.spec-prose em {
+  font-style: italic;
+}
+
+.spec-prose ul,
+.spec-prose ol {
+  margin: 0 0 0.85rem;
+  padding-left: 1.45rem;
+  color: var(--ink-muted);
+}
+
+.spec-prose li {
+  margin: 0.25rem 0;
+}
+
+.spec-prose li > ul,
+.spec-prose li > ol {
+  margin: 0.3rem 0 0.35rem;
+}
+
+.spec-prose ul.task-list {
+  list-style: none;
+  padding-left: 0;
+}
+
+.spec-prose li.task-list-item {
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.spec-prose input.task-list-item-checkbox {
+  margin: 0;
+  accent-color: var(--pen-cobalt);
+  flex-shrink: 0;
+  transform: translateY(1px);
+}
+
+.spec-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  color: var(--ink);
+  background: var(--paper-inset);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.04rem 0.32rem;
+}
+
+.spec-prose pre {
+  margin: 0.75rem 0 0.9rem;
+  padding: 0.75rem 0.9rem;
+  overflow-x: auto;
+  background: var(--paper-inset);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  line-height: 1.55;
+}
+
+.spec-prose pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: 12.5px;
+}
+
+.spec-prose blockquote {
+  margin: 0.75rem 0 0.9rem;
+  padding: 0.45rem 0.9rem;
+  border-left: 3px solid var(--pen-cobalt);
+  background: var(--paper);
+  color: var(--ink-muted);
+}
+
+.spec-prose blockquote > :last-child {
+  margin-bottom: 0;
+}
+
+.spec-prose hr {
+  border: 0;
+  border-top: 1px dashed var(--rule-strong);
+  margin: 1.15rem 0;
+}
+
+.spec-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.85rem 0;
+  font-size: 12.5px;
+}
+
+.spec-prose th,
+.spec-prose td {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+
+.spec-prose th {
+  background: var(--paper-inset);
+  color: var(--ink);
+  font-weight: 600;
 }
 
 /* Prev / Next Navigation */

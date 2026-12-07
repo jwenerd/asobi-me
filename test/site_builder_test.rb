@@ -152,6 +152,18 @@ class SiteBuilderTest < Minitest::Test
       assert_includes sketch_html, 'id="mp4-download-btn"'
       assert_includes sketch_html, 'data-mp4-key="sketch/01-demo-sketch"'
       assert_includes sketch_html, 'data-mp4-eligible="false"'
+      assert_includes sketch_html, '<section class="palette-strip" aria-label="Color palette">'
+      assert_includes sketch_html, "PALETTE // 2 INKS"
+      assert_includes sketch_html, '<span class="palette-chip-hex">#fdf6ec</span>'
+      assert_includes sketch_html, '<span class="palette-chip-hex">#1d4ed8</span>'
+      assert_includes sketch_html, '<pre class="code-block highlight"><code>'
+      assert_includes sketch_html,
+                      '<span class="hex-swatch" style="--swatch: #1d4ed8" aria-hidden="true"></span>"#1d4ed8"'
+      assert_includes sketch_html, '<div class="spec-prose">'
+      assert_includes sketch_html, "<h1>01 — Demo Sketch</h1>"
+      assert_includes sketch_html, "<h2>Concept</h2>"
+      assert_includes sketch_html, "<li><strong>Category</strong>: <code>generative</code></li>"
+      refute_includes sketch_html, '<pre class="spec-block">'
 
       seq_dir = File.join(site_dir, "sequences", "02-demo-sequence")
       assert File.file?(File.join(seq_dir, "player.html"))
@@ -163,6 +175,14 @@ class SiteBuilderTest < Minitest::Test
       assert_includes seq_html, "sequences/02-demo-sequence/sequence.rb"
       assert_includes seq_html, "sequences/02-demo-sequence/scenes/opening.rb"
       assert_includes seq_html, "sequences/02-demo-sequence/SPEC.md"
+      assert_includes seq_html, '<section class="palette-strip" aria-label="Color palette">'
+      assert_includes seq_html, "PALETTE // 2 INKS"
+      assert_includes seq_html, '<pre class="code-block highlight"><code>'
+      assert_includes seq_html, '<span class="k">class</span>'
+      assert_includes seq_html, '<div class="spec-prose">'
+      assert_includes seq_html, "<h1>02 — Demo Sequence</h1>"
+      assert_includes seq_html, "<li><strong>Slug</strong>: <code>02-demo-sequence</code></li>"
+      refute_includes seq_html, '<pre class="spec-block">'
       assert_includes seq_html, 'id="mp4-download-btn"'
       assert_includes seq_html, 'data-mp4-key="sequence/02-demo-sequence"'
       assert_includes seq_html, 'data-mp4-eligible="true"'
@@ -233,6 +253,61 @@ class SiteBuilderTest < Minitest::Test
         )
       end
     end
+  end
+
+  def test_render_spec_markdown_formats_gfm_and_rewrites_spec_links
+    md = <<~MD
+      # 19 — Spec Title
+
+      Variation of [08-lofi-space-roadway](../08-lofi-space-roadway/SPEC.md) with **bold**, *italic*, `world_path(*pts)`, `#f7f4ea`, and [docs](https://example.com/a_b).
+
+      ## Layers
+      - **Outer**:
+        1. First nested step
+        2. Second nested step
+
+      ## Export Targets
+      - [x] Standalone HTML (`bin/export`)
+      - [ ] Video render
+
+      ```ruby
+      def render(t) = circle(20)
+      ```
+    MD
+
+    html = Studio::SiteBuilder.render_spec_markdown(md)
+
+    assert_includes html, "<h1>19 — Spec Title</h1>"
+    assert_includes html, "<strong>bold</strong>"
+    assert_includes html, "<em>italic</em>"
+    assert_includes html, "<code>world_path(*pts)</code>"
+    assert_includes html,
+                    '<code class="hex-code">' \
+                    '<span class="hex-swatch" style="--swatch: #f7f4ea" aria-hidden="true"></span>#f7f4ea</code>'
+    assert_includes html, '<a href="../08-lofi-space-roadway/">08-lofi-space-roadway</a>'
+    assert_includes html, '<a href="https://example.com/a_b" target="_blank" rel="noopener noreferrer">docs</a>'
+    assert_includes html, "<ol>\n      <li>First nested step</li>"
+    assert_includes html, 'class="task-list-item-checkbox"'
+    assert_includes html, 'checked="checked"'
+    assert_includes html, '<span class="k">def</span>'
+  end
+
+  def test_highlight_ruby_emits_rouge_spans
+    html = Studio::SiteBuilder.highlight_ruby("show circle(40).colored(\"#1d4ed8\")\n")
+
+    assert_includes html, '<span class="mi">40</span>'
+    assert_includes html,
+                    '<span class="s2">' \
+                    '<span class="hex-swatch" style="--swatch: #1d4ed8" aria-hidden="true"></span>"#1d4ed8"</span>'
+  end
+
+  def test_extract_palette_colors_orders_neutrals_then_hue_families_and_expands_palettes
+    colors = Studio::SiteBuilder.extract_palette_colors(
+      'on: Studio::Palettes.bg(:paper), accent: "#3a5a40", light: "#a3b18a", ink: "#2b2d42"',
+      "Palette: `#ffffff`, `#3A5A40`, `#ffb3c1`"
+    )
+
+    assert_equal %w[#2b2d42 #faf6ee #ffffff #ffb3c1 #3a5a40 #a3b18a], colors
   end
 
   private

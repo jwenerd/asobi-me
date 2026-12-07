@@ -4,6 +4,9 @@ require "cgi"
 require "erb"
 require "fileutils"
 require "json"
+require "kramdown"
+require "kramdown-parser-gfm"
+require "rouge"
 require "time"
 
 module Studio
@@ -72,6 +75,18 @@ module Studio
 
       def mp4_eligible?
         has_html && category != "interactive"
+      end
+
+      def spec_html
+        SiteBuilder.render_spec_markdown(spec_markdown)
+      end
+
+      def highlighted_source_code
+        SiteBuilder.highlight_ruby(source_code)
+      end
+
+      def palette_colors
+        SiteBuilder.extract_palette_colors(source_code, spec_markdown)
       end
     end
 
@@ -144,6 +159,14 @@ module Studio
       def mp4_key = "sequence/#{slug}"
 
       def mp4_eligible? = true
+
+      def spec_html
+        SiteBuilder.render_spec_markdown(spec_markdown)
+      end
+
+      def palette_colors
+        SiteBuilder.extract_palette_colors(*source_files.map { |f| f[:content] }, spec_markdown)
+      end
     end
 
     BuildResult = Data.define(:out_dir, :entries, :sketches, :sequences)
@@ -308,9 +331,11 @@ module Studio
         rb_paths.concat(Dir.glob(File.join(seq_dir, subdir, "**", "*.rb")))
       end
       source_files = rb_paths.uniq.map do |path|
+        content = File.read(path, encoding: "UTF-8")
         {
-          rel_path: "sequences/#{slug}/#{path.sub("#{seq_dir}/", '')}",
-          content:  File.read(path, encoding: "UTF-8")
+          rel_path:            "sequences/#{slug}/#{path.sub("#{seq_dir}/", '')}",
+          content:,
+          highlighted_content: highlight_ruby(content)
         }
       end
 
@@ -372,6 +397,109 @@ module Studio
 
       patched = html.sub(PLAYER_MOUNT_PATTERN, PLAYER_MOUNT_GALLERY)
       File.write(dest_path, patched, encoding: "UTF-8")
+    end
+
+    RUBY_LEXER = Rouge::Lexers::Ruby.new
+    ROUGE_FORMATTER = Rouge::Formatters::HTML.new
+    HEX_COLOR_RE = /\#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})/
+    SPEC_HEX_CODE_RE = %r{<code>(#{HEX_COLOR_RE})</code>}
+    RUBY_HEX_STRING_RE = %r{<span class="(s1|s2)">(["'])(#{HEX_COLOR_RE})\2</span>}
+
+    def highlight_ruby(code)
+      return "" if code.nil? || code.empty?
+
+      decorate_ruby_hex_swatches(ROUGE_FORMATTER.format(RUBY_LEXER.lex(code)))
+    end
+
+    def render_spec_markdown(text)
+      return "" if text.nil? || text.empty?
+
+      html = Kramdown::Document.new(
+        text,
+        input:              "GFM",
+        hard_wrap:          false,
+        auto_ids:           false,
+        syntax_highlighter: :rouge
+      ).to_html
+
+      html = html.gsub(/<a href="([^"]+)">/) do
+        url = rewrite_spec_link(Regexp.last_match(1))
+        attrs = url.start_with?("http://", "https://") ? ' target="_blank" rel="noopener noreferrer"' : ""
+        %(<a href="#{url}"#{attrs}>)
+      end
+
+      decorate_spec_hex_swatches(html)
+    end
+
+    def hex_swatch_span(hex)
+      %(<span class="hex-swatch" style="--swatch: #{hex}" aria-hidden="true"></span>)
+    end
+
+    def decorate_spec_hex_swatches(html)
+      html.gsub(SPEC_HEX_CODE_RE) do
+        hex = Regexp.last_match(1)
+        %(<code class="hex-code">#{hex_swatch_span(hex)}#{hex}</code>)
+      end
+    end
+
+    def decorate_ruby_hex_swatches(html)
+      html.gsub(RUBY_HEX_STRING_RE) do
+        token_class = Regexp.last_match(1)
+        quote = Regexp.last_match(2)
+        hex = Regexp.last_match(3)
+        %(<span class="#{token_class}">#{hex_swatch_span(hex)}#{quote}#{hex}#{quote}</span>)
+      end
+    end
+
+    PALETTE_CONST_RE = /\bPalettes::(MIDNIGHT_NEON|SUMI_GOLD|SOLAR_DRIFT|OCEAN_GLASS|BOTANICAL|CYBER_ROSE)\b/
+    PALETTE_BG_RE = /\bPalettes\.bg\(\s*:([a-z_]+)\s*\)/
+    NEUTRAL_CHROMA_THRESHOLD = 0.045
+
+    def extract_palette_colors(*texts)
+      found = []
+
+      texts.compact.each do |text|
+        text.scan(/(?<![&#0-9a-fA-F])#([0-9a-fA-F]{6})\b/) do |match|
+          found << "##{match[0].downcase}"
+        end
+
+        text.scan(PALETTE_CONST_RE) do |match|
+          const_name = match[0]
+          found.concat(Studio::Palettes.const_get(const_name).map(&:downcase))
+        end
+
+        text.scan(PALETTE_BG_RE) do |match|
+          bg_hex = Studio::Palettes::BACKGROUNDS[match[0].to_sym]
+          found << bg_hex.downcase if bg_hex
+        end
+      end
+
+      sort_palette_colors(found.uniq)
+    end
+
+    def sort_palette_colors(colors)
+      colors.sort_by do |hex|
+        l, a, b = Studio::Color.rgb_to_oklab(Studio::Color.hex_to_rgb(hex))
+        chroma = Math.hypot(a, b)
+        if chroma < NEUTRAL_CHROMA_THRESHOLD
+          [0, 0, l, 0.0, hex]
+        else
+          hue_deg = (Math.atan2(b, a) * 180.0 / Math::PI) % 360.0
+          hue_bucket = (hue_deg / 30.0).floor
+          [1, hue_bucket, l, hue_deg, hex]
+        end
+      end
+    end
+
+    def rewrite_spec_link(url)
+      case url
+      when %r{\A(\.\./[^/\s#?]+)/SPEC\.md\z}
+        "#{Regexp.last_match(1)}/"
+      when %r{\A(?:\.\./)+((?:sketches|sequences)/[^/\s#?]+)/SPEC\.md\z}
+        "../../#{Regexp.last_match(1)}/"
+      else
+        url
+      end
     end
 
     def strip_markdown(text)
