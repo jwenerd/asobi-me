@@ -152,6 +152,10 @@ class SiteBuilderTest < Minitest::Test
       assert_includes sketch_html, 'id="mp4-download-btn"'
       assert_includes sketch_html, 'data-mp4-key="sketch/01-demo-sketch"'
       assert_includes sketch_html, 'data-mp4-eligible="false"'
+      assert_includes sketch_html, '<section class="palette-strip" aria-label="Color palette">'
+      assert_includes sketch_html, "PALETTE // 2 INKS"
+      assert_includes sketch_html, '<span class="palette-chip-hex">#fdf6ec</span>'
+      assert_includes sketch_html, '<span class="palette-chip-hex">#1d4ed8</span>'
       assert_includes sketch_html, '<pre class="code-block highlight"><code>'
       assert_includes sketch_html,
                       '<span class="hex-swatch" style="--swatch: #1d4ed8" aria-hidden="true"></span>"#1d4ed8"'
@@ -171,6 +175,8 @@ class SiteBuilderTest < Minitest::Test
       assert_includes seq_html, "sequences/02-demo-sequence/sequence.rb"
       assert_includes seq_html, "sequences/02-demo-sequence/scenes/opening.rb"
       assert_includes seq_html, "sequences/02-demo-sequence/SPEC.md"
+      assert_includes seq_html, '<section class="palette-strip" aria-label="Color palette">'
+      assert_includes seq_html, "PALETTE // 2 INKS"
       assert_includes seq_html, '<pre class="code-block highlight"><code>'
       assert_includes seq_html, '<span class="k">class</span>'
       assert_includes seq_html, '<div class="spec-prose">'
@@ -293,6 +299,15 @@ class SiteBuilderTest < Minitest::Test
     assert_includes html,
                     '<span class="s2">' \
                     '<span class="hex-swatch" style="--swatch: #1d4ed8" aria-hidden="true"></span>"#1d4ed8"</span>'
+  end
+
+  def test_extract_palette_colors_orders_neutrals_then_hue_families_and_expands_palettes
+    colors = Studio::SiteBuilder.extract_palette_colors(
+      'on: Studio::Palettes.bg(:paper), accent: "#3a5a40", light: "#a3b18a", ink: "#2b2d42"',
+      "Palette: `#ffffff`, `#3A5A40`, `#ffb3c1`"
+    )
+
+    assert_equal %w[#2b2d42 #faf6ee #ffffff #ffb3c1 #3a5a40 #a3b18a], colors
   end
 
   private

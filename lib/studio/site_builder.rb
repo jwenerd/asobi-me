@@ -84,6 +84,10 @@ module Studio
       def highlighted_source_code
         SiteBuilder.highlight_ruby(source_code)
       end
+
+      def palette_colors
+        SiteBuilder.extract_palette_colors(source_code, spec_markdown)
+      end
     end
 
     SequenceEntry = Data.define(
@@ -158,6 +162,10 @@ module Studio
 
       def spec_html
         SiteBuilder.render_spec_markdown(spec_markdown)
+      end
+
+      def palette_colors
+        SiteBuilder.extract_palette_colors(*source_files.map { |f| f[:content] }, spec_markdown)
       end
     end
 
@@ -440,6 +448,46 @@ module Studio
         quote = Regexp.last_match(2)
         hex = Regexp.last_match(3)
         %(<span class="#{token_class}">#{hex_swatch_span(hex)}#{quote}#{hex}#{quote}</span>)
+      end
+    end
+
+    PALETTE_CONST_RE = /\bPalettes::(MIDNIGHT_NEON|SUMI_GOLD|SOLAR_DRIFT|OCEAN_GLASS|BOTANICAL|CYBER_ROSE)\b/
+    PALETTE_BG_RE = /\bPalettes\.bg\(\s*:([a-z_]+)\s*\)/
+    NEUTRAL_CHROMA_THRESHOLD = 0.045
+
+    def extract_palette_colors(*texts)
+      found = []
+
+      texts.compact.each do |text|
+        text.scan(/(?<![&#0-9a-fA-F])#([0-9a-fA-F]{6})\b/) do |match|
+          found << "##{match[0].downcase}"
+        end
+
+        text.scan(PALETTE_CONST_RE) do |match|
+          const_name = match[0]
+          found.concat(Studio::Palettes.const_get(const_name).map(&:downcase))
+        end
+
+        text.scan(PALETTE_BG_RE) do |match|
+          bg_hex = Studio::Palettes::BACKGROUNDS[match[0].to_sym]
+          found << bg_hex.downcase if bg_hex
+        end
+      end
+
+      sort_palette_colors(found.uniq)
+    end
+
+    def sort_palette_colors(colors)
+      colors.sort_by do |hex|
+        l, a, b = Studio::Color.rgb_to_oklab(Studio::Color.hex_to_rgb(hex))
+        chroma = Math.hypot(a, b)
+        if chroma < NEUTRAL_CHROMA_THRESHOLD
+          [0, 0, l, 0.0, hex]
+        else
+          hue_deg = (Math.atan2(b, a) * 180.0 / Math::PI) % 360.0
+          hue_bucket = (hue_deg / 30.0).floor
+          [1, hue_bucket, l, hue_deg, hex]
+        end
       end
     end
 
