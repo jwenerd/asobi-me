@@ -1,0 +1,84 @@
+import { runGeminiWithSession } from "../gemini.mjs";
+import { commitAndPush, runCmd } from "../git.mjs";
+import { createPullRequest, findOpenPrForBranch } from "../github.mjs";
+import { formatTurnFooter, stripTrailingUxFooter } from "../prompts.mjs";
+import { resolveSessionKey } from "../sessions.mjs";
+
+export async function runBankLane({
+  repoSlug,
+  token,
+  issueNumber,
+  bankKind,
+  sessionsBucket,
+  resetSession,
+  issue,
+  comments,
+  attachmentPaths,
+  triggerSource,
+  repoDir,
+  model,
+  attachmentDirs,
+  tracker,
+  publishFinalReply
+}) {
+  const bankBranch = `agent/bank-issue-${issueNumber}`;
+  await runCmd("git", ["checkout", "-B", bankBranch], { cwd: repoDir });
+  const sessionKey = resolveSessionKey({ issueNumber });
+  const summary = await runGeminiWithSession({
+    sessionsBucket,
+    sessionKey,
+    resetSession,
+    mode: "bank",
+    bankKind,
+    issue,
+    comments,
+    attachmentPaths,
+    triggerBody: triggerSource,
+    repoDir,
+    model,
+    attachmentDirs,
+    tracker
+  });
+
+  await tracker.startStep(`Pushing branch ${bankBranch} & opening PR`);
+  const { committed } = await commitAndPush({
+    repoDir,
+    branch: bankBranch,
+    message: `docs(ideas): bank concept from #${issueNumber}`,
+    forceWithLease: true
+  });
+  if (!committed) {
+    throw new Error("`/bank` produced no changes under `ideas/`.");
+  }
+
+  let pr = await findOpenPrForBranch({ repoSlug, branch: bankBranch, token });
+  if (!pr) {
+    pr = await createPullRequest({
+      repoSlug,
+      title: `docs(ideas): ${issue.title.replace(/^\[Concept\]\s*/i, "").trim() || `Concept #${issueNumber}`}`,
+      head: bankBranch,
+      base: "main",
+      body: `Closes #${issueNumber}\n\nBanked from Issue #${issueNumber} via \`/bank\`.`,
+      draft: false,
+      token
+    });
+  }
+
+  const commentBody = [
+    stripTrailingUxFooter(summary) || `Banked concept from #${issueNumber} into \`ideas/\`.`,
+    "",
+    `**PR:** ${pr.html_url}`,
+    "",
+    formatTurnFooter({
+      summaryBullets: [
+        `Committed concept markdown under \`ideas/\` on branch \`${bankBranch}\`.`,
+        `Opened PR #${pr.number} (\`Closes #${issueNumber}\`).`
+      ],
+      options: [
+        `Merge PR #${pr.number} when ready to archive the idea and close this issue.`,
+        "Or comment `/build sketch` or `/build sequence` here to build code now instead."
+      ]
+    })
+  ].join("\n");
+  await publishFinalReply({ targetIssueNumber: issueNumber, body: commentBody, replaceStatus: true });
+}

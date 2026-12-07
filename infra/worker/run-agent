@@ -1,35 +1,26 @@
 #!/usr/bin/env node
-import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import { parseSlashCommands, resolveModel } from "./src/commands.mjs";
-import { uploadDirectory } from "./src/gcs.mjs";
+import { invokeGemini } from "./src/gemini.mjs";
+import { cloneRepo } from "./src/git.mjs";
 import {
-  addLabels,
   createComment,
-  createPullRequest,
   deleteComment,
-  findOpenPrForBranch,
   getInstallationToken,
   getIssue,
-  getPullRequest,
   listIssueComments,
   removeLabel,
   swapReaction,
   updateComment
 } from "./src/github.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "./src/images.mjs";
-import { buildAgentPrompt, buildResumePrompt, formatTurnFooter, resolveSkillPaths } from "./src/prompts.mjs";
-import { rasterizeSvgToPng } from "./src/rasterize_png.mjs";
-import {
-  clearLocalGeminiSessions,
-  downloadSession,
-  resolveSessionKey,
-  uploadSession
-} from "./src/sessions.mjs";
-import { createGeminiStreamParser, StatusTracker } from "./src/status.mjs";
+import { runBankLane } from "./src/lanes/bank.mjs";
+import { runBuildLane } from "./src/lanes/build.mjs";
+import { runConceptLane } from "./src/lanes/concept.mjs";
+import { buildAgentPrompt, formatTurnFooter } from "./src/prompts.mjs";
+import { StatusTracker } from "./src/status.mjs";
 
 function parseCliArgs(argv) {
   const args = { localFixture: null, dryRun: false, invokeGemini: false };
@@ -46,306 +37,10 @@ function parseCliArgs(argv) {
   return args;
 }
 
-function runCmd(cmd, args, { cwd, env = process.env, input = undefined } = {}) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, {
-      cwd,
-      env,
-      stdio: ["pipe", "pipe", "pipe"]
-    });
-    const stdoutChunks = [];
-    const stderrChunks = [];
-
-    child.stdout.on("data", (chunk) => stdoutChunks.push(chunk));
-    child.stderr.on("data", (chunk) => stderrChunks.push(chunk));
-    child.on("error", reject);
-    child.on("close", (code) => {
-      const stdout = Buffer.concat(stdoutChunks).toString("utf8");
-      const stderr = Buffer.concat(stderrChunks).toString("utf8");
-      if (code !== 0) {
-        reject(new Error(`${cmd} ${args.join(" ")} failed (${code}):\n${stderr || stdout}`));
-        return;
-      }
-      resolve(stdout);
-    });
-
-    if (input !== undefined) {
-      child.stdin.end(input);
-    } else {
-      child.stdin.end();
-    }
-  });
-}
-
-function parseGeminiOutput(rawStdout) {
-  const trimmed = String(rawStdout ?? "").trim();
-  if (!trimmed) return "";
-  try {
-    const parsed = JSON.parse(trimmed);
-    if (typeof parsed?.response === "string") return parsed.response.trim();
-  } catch {
-    const lastBrace = trimmed.lastIndexOf("\n{");
-    if (lastBrace !== -1) {
-      try {
-        const parsed = JSON.parse(trimmed.slice(lastBrace + 1));
-        if (typeof parsed?.response === "string") return parsed.response.trim();
-      } catch {
-        // Fall back to raw output
-      }
-    }
-  }
-  return trimmed;
-}
-
-async function invokeGemini({ prompt, model, cwd, attachmentDirs = [], tracker = null, resume = false }) {
-  const args = [
-    ...(resume ? ["--resume", "latest"] : []),
-    "-p",
-    prompt,
-    "--model",
-    model,
-    "--skip-trust",
-    "--approval-mode",
-    "yolo",
-    "--output-format",
-    "stream-json"
-  ];
-  for (const dir of attachmentDirs) {
-    args.push("--include-directories", dir);
-  }
-
-  return new Promise((resolve, reject) => {
-    const child = spawn("gemini", args, {
-      cwd,
-      env: process.env,
-      stdio: ["ignore", "pipe", "pipe"]
-    });
-
-    const rawStdoutChunks = [];
-    const stderrChunks = [];
-    const assistantParts = [];
-    let resultError = null;
-
-    const parser = createGeminiStreamParser({
-      onEvent: (ev) => {
-        if (ev.type === "tool_use") {
-          assistantParts.length = 0;
-          tracker?.recordToolUse({
-            toolId: ev.tool_id,
-            toolName: ev.tool_name,
-            parameters: ev.parameters
-          });
-        } else if (ev.type === "tool_result") {
-          tracker?.recordToolResult({
-            toolId: ev.tool_id,
-            status: ev.status
-          });
-        } else if (ev.type === "message" && ev.role === "assistant" && typeof ev.content === "string") {
-          if (ev.delta === false) {
-            assistantParts.length = 0;
-          }
-          assistantParts.push(ev.content);
-        } else if (ev.type === "result" && ev.status === "error" && ev.error?.message) {
-          resultError = ev.error.message;
-        }
-      }
-    });
-
-    child.stdout.on("data", (chunk) => {
-      rawStdoutChunks.push(chunk);
-      parser.push(chunk.toString("utf8"));
-    });
-    child.stderr.on("data", (chunk) => stderrChunks.push(chunk));
-    child.on("error", reject);
-    child.on("close", (code) => {
-      parser.flush();
-      const rawStdout = Buffer.concat(rawStdoutChunks).toString("utf8");
-      const stderr = Buffer.concat(stderrChunks).toString("utf8");
-      if (code !== 0) {
-        reject(new Error(`gemini failed (${code}):\n${resultError || stderr || rawStdout}`));
-        return;
-      }
-      const streamedText = assistantParts.join("").trim();
-      resolve(streamedText || parseGeminiOutput(rawStdout));
-    });
-  });
-}
-
-function detectPieceFromPaths(paths) {
-  for (const file of paths) {
-    const seqMatch = file.match(/^sequences\/([^/]+)\//);
-    if (seqMatch) return { kind: "sequence", slug: seqMatch[1] };
-    const sketchMatch = file.match(/^sketches\/([^/]+)\//);
-    if (sketchMatch) return { kind: "sketch", slug: sketchMatch[1] };
-  }
-  return null;
-}
-
-function detectDirtyFiles(cwd) {
-  const statusOut = execFileSync("git", ["status", "--porcelain"], { cwd, encoding: "utf8" });
-  return statusOut
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .map((line) => {
-      const raw = line.slice(3).trim();
-      const arrowIdx = raw.indexOf(" -> ");
-      return arrowIdx === -1 ? raw : raw.slice(arrowIdx + 4).trim();
-    })
-    .filter(Boolean);
-}
-
-function detectChangedFiles(cwd) {
-  const diffOut = execFileSync("git", ["diff", "--name-only", "origin/main...HEAD"], { cwd, encoding: "utf8" });
-  return [...new Set([...diffOut.split(/\r?\n/).filter(Boolean), ...detectDirtyFiles(cwd)])];
-}
-
-function stripTrailingUxFooter(markdown) {
-  return String(markdown ?? "")
-    .replace(/(?:\r?\n+---)?\r?\n+###\s+What I did[\s\S]*$/i, "")
-    .trim();
-}
-
-function ensureUxFooter(markdown, { isConcept, issueNumber }) {
-  if (/###\s+What I did/i.test(markdown) && /###\s+Next steps/i.test(markdown)) {
-    return markdown;
-  }
-  const footer = formatTurnFooter({
-    summaryBullets: [
-      isConcept
-        ? `Brainstormed concept updates for Issue #${issueNumber}.`
-        : "Updated thread artifacts."
-    ],
-    options: isConcept
-      ? [
-          "Reply in this thread to refine the idea or answer the questions above.",
-          "Comment `/bank` to save this concept to `ideas/` via PR without building code yet.",
-          "Comment `/build sketch` or `/build sequence` to generate code and a live Draft PR preview.",
-          "Prefix any reply with `/fast` to use the faster model."
-        ]
-      : ["Reply in this PR thread to iterate, or `/preview` to refresh visuals."]
-  });
-  return `${markdown.trim()}\n\n${footer}`;
-}
-
-async function runGeminiWithSession({
-  sessionsBucket,
-  sessionKey,
-  resetSession = false,
-  mode,
-  skillName = "",
-  buildTarget = "",
-  bankKind = "",
-  issue,
-  comments = [],
-  attachmentPaths = [],
-  triggerBody = "",
-  existingBranchFiles = [],
-  repoDir,
-  model,
-  attachmentDirs = [],
-  tracker = null
-}) {
-  let resumedAvailable = false;
-  let meta = null;
-
-  if (sessionsBucket && sessionKey && !resetSession) {
-    try {
-      const downloaded = await downloadSession({ bucketName: sessionsBucket, sessionKey });
-      resumedAvailable = downloaded.resumedAvailable;
-      meta = downloaded.meta;
-      if (resumedAvailable) {
-        console.log(`Restored Gemini session "${sessionKey}" (${downloaded.downloadedCount} files, prior turns: ${meta?.turnCount ?? "?"}).`);
-      }
-    } catch (err) {
-      console.warn(`Non-fatal error downloading session "${sessionKey}", starting fresh:`, err.message);
-      clearLocalGeminiSessions();
-    }
-  } else if (resetSession) {
-    clearLocalGeminiSessions();
-  }
-
-  const requiredSkills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles });
-  let usedResume = false;
-  let output = "";
-
-  if (resumedAvailable) {
-    await tracker?.startStep(`Running Gemini (${model} · resumed)`);
-    const { prompt: deltaPrompt } = buildResumePrompt({
-      mode,
-      skillName,
-      buildTarget,
-      bankKind,
-      issue,
-      attachmentPaths,
-      triggerBody,
-      existingBranchFiles,
-      repoDir,
-      loadedSkills: meta?.loadedSkills ?? []
-    });
-    try {
-      output = await invokeGemini({
-        prompt: deltaPrompt,
-        model,
-        cwd: repoDir,
-        attachmentDirs,
-        tracker,
-        resume: true
-      });
-      usedResume = true;
-    } catch (err) {
-      console.warn(`Gemini --resume failed for "${sessionKey}", falling back to fresh session:`, err.message);
-      clearLocalGeminiSessions();
-      await tracker?.startStep(`Running Gemini (${model} · fresh fallback)`);
-    }
-  } else {
-    await tracker?.startStep(`Running Gemini (${model})`);
-  }
-
-  if (!usedResume) {
-    const fullPrompt = buildAgentPrompt({
-      mode,
-      skillName,
-      buildTarget,
-      bankKind,
-      issue,
-      comments,
-      attachmentPaths,
-      triggerBody,
-      existingBranchFiles,
-      repoDir
-    });
-    output = await invokeGemini({
-      prompt: fullPrompt,
-      model,
-      cwd: repoDir,
-      attachmentDirs,
-      tracker,
-      resume: false
-    });
-  }
-
-  if (sessionsBucket && sessionKey) {
-    const priorSkills = usedResume && Array.isArray(meta?.loadedSkills) ? meta.loadedSkills : [];
-    const loadedSkills = [...new Set([...priorSkills, ...requiredSkills])].sort();
-    const turnCount = (usedResume ? Number(meta?.turnCount || 0) : 0) + 1;
-    try {
-      const uploaded = await uploadSession({
-        bucketName: sessionsBucket,
-        sessionKey,
-        meta: {
-          loadedSkills,
-          lastMode: mode,
-          lastModel: model,
-          turnCount
-        }
-      });
-      console.log(`Saved Gemini session "${sessionKey}" (${uploaded.uploadedCount} files, turn ${turnCount}).`);
-    } catch (err) {
-      console.warn(`Non-fatal error uploading session "${sessionKey}":`, err.message);
-    }
-  }
-
-  return output;
+function buildCloudRunLogUrl({ projectId, region, jobName, executionName }) {
+  if (!projectId || !jobName) return null;
+  const execSegment = executionName ? `/executions/${encodeURIComponent(executionName)}` : "";
+  return `https://console.cloud.google.com/run/jobs/details/${region}/${jobName}${execSegment}/logs?project=${projectId}`;
 }
 
 async function runLocalFixture(cli) {
@@ -379,12 +74,6 @@ async function runLocalFixture(cli) {
     console.log("--- Gemini Response ---");
     console.log(out);
   }
-}
-
-function buildCloudRunLogUrl({ projectId, region, jobName, executionName }) {
-  if (!projectId || !jobName) return null;
-  const execSegment = executionName ? `/executions/${encodeURIComponent(executionName)}` : "";
-  return `https://console.cloud.google.com/run/jobs/details/${region}/${jobName}${execSegment}/logs?project=${projectId}`;
 }
 
 async function runCloudWorker() {
@@ -463,266 +152,38 @@ async function runCloudWorker() {
     const attachmentPaths = await downloadAttachments({ urls, destDir: attachDir, token });
     const attachmentDirs = attachmentPaths.length > 0 ? [attachDir] : [];
 
-    const cloneUrl = `https://x-access-token:${token}@github.com/${repoSlug}.git`;
-    await runCmd("git", ["clone", "--depth", "50", "--no-single-branch", cloneUrl, repoDir]);
-    await runCmd("git", ["config", "user.name", "asobi-agent[bot]"], { cwd: repoDir });
-    await runCmd("git", ["config", "user.email", "asobi-agent[bot]@users.noreply.github.com"], { cwd: repoDir });
+    await cloneRepo({ token, repoSlug, repoDir });
+
+    const ctx = {
+      repoSlug,
+      token,
+      issueNumber,
+      prNumberEnv,
+      command,
+      buildTarget,
+      bankKind,
+      skillName,
+      previewBucket,
+      sessionsBucket,
+      resetSession,
+      issue,
+      comments,
+      triggerSource,
+      attachmentPaths,
+      attachmentDirs,
+      repoDir,
+      siteOutDir,
+      model,
+      tracker,
+      publishFinalReply
+    };
 
     if (command === "concept" || (command === "skill" && jobType === "concept")) {
-      const sessionKey = resolveSessionKey({ issueNumber });
-      const rawReply = await runGeminiWithSession({
-        sessionsBucket,
-        sessionKey,
-        resetSession,
-        mode: command === "skill" ? "skill" : "concept",
-        skillName,
-        buildTarget,
-        issue,
-        comments,
-        attachmentPaths,
-        triggerBody: triggerSource,
-        repoDir,
-        model,
-        attachmentDirs,
-        tracker
-      });
-      const finalReply = ensureUxFooter(rawReply, { isConcept: true, issueNumber });
-      await publishFinalReply({ targetIssueNumber: issueNumber, body: finalReply, replaceStatus: true });
-      succeeded = true;
-      return;
-    }
-
-    if (command === "bank") {
-      const bankBranch = `agent/bank-issue-${issueNumber}`;
-      await runCmd("git", ["checkout", "-B", bankBranch], { cwd: repoDir });
-      const sessionKey = resolveSessionKey({ issueNumber });
-      const summary = await runGeminiWithSession({
-        sessionsBucket,
-        sessionKey,
-        resetSession,
-        mode: "bank",
-        bankKind,
-        issue,
-        comments,
-        attachmentPaths,
-        triggerBody: triggerSource,
-        repoDir,
-        model,
-        attachmentDirs,
-        tracker
-      });
-      await tracker.startStep(`Pushing branch ${bankBranch} & opening PR`);
-      await runCmd("git", ["add", "-A"], { cwd: repoDir });
-      const status = (await runCmd("git", ["status", "--porcelain"], { cwd: repoDir })).trim();
-      if (!status) {
-        throw new Error("`/bank` produced no changes under `ideas/`.");
-      }
-      await runCmd("git", ["commit", "-m", `docs(ideas): bank concept from #${issueNumber}`], { cwd: repoDir });
-      await runCmd("git", ["push", "-u", "origin", bankBranch, "--force-with-lease"], { cwd: repoDir });
-
-      let pr = await findOpenPrForBranch({ repoSlug, branch: bankBranch, token });
-      if (!pr) {
-        pr = await createPullRequest({
-          repoSlug,
-          title: `docs(ideas): ${issue.title.replace(/^\[Concept\]\s*/i, "").trim() || `Concept #${issueNumber}`}`,
-          head: bankBranch,
-          base: "main",
-          body: `Closes #${issueNumber}\n\nBanked from Issue #${issueNumber} via \`/bank\`.`,
-          draft: false,
-          token
-        });
-      }
-
-      const commentBody = [
-        stripTrailingUxFooter(summary) || `Banked concept from #${issueNumber} into \`ideas/\`.`,
-        "",
-        `**PR:** ${pr.html_url}`,
-        "",
-        formatTurnFooter({
-          summaryBullets: [
-            `Committed concept markdown under \`ideas/\` on branch \`${bankBranch}\`.`,
-            `Opened PR #${pr.number} (\`Closes #${issueNumber}\`).`
-          ],
-          options: [
-            `Merge PR #${pr.number} when ready to archive the idea and close this issue.`,
-            "Or comment `/build sketch` or `/build sequence` here to build code now instead."
-          ]
-        })
-      ].join("\n");
-      await publishFinalReply({ targetIssueNumber: issueNumber, body: commentBody, replaceStatus: true });
-      succeeded = true;
-      return;
-    }
-
-    // Build / PR iteration / Preview / Render lane
-    let activePr = prNumberEnv ? await getPullRequest({ repoSlug, prNumber: prNumberEnv, token }) : null;
-    const branch = activePr?.head?.ref || process.env.AGENT_BRANCH || `agent/issue-${issueNumber}`;
-
-    const remoteBranchCheck = spawnSync("git", ["ls-remote", "--heads", "origin", branch], {
-      cwd: repoDir,
-      encoding: "utf8"
-    });
-    if (remoteBranchCheck.stdout.trim()) {
-      await runCmd("git", ["fetch", "origin", `${branch}:refs/remotes/origin/${branch}`], { cwd: repoDir });
-      await runCmd("git", ["checkout", "-B", branch, `origin/${branch}`], { cwd: repoDir });
+      await runConceptLane(ctx);
+    } else if (command === "bank") {
+      await runBankLane(ctx);
     } else {
-      await runCmd("git", ["checkout", "-B", branch], { cwd: repoDir });
-    }
-
-    let geminiSummary = "";
-    let lintedRbFiles = [];
-    if (command !== "preview") {
-      const existingChanged = detectChangedFiles(repoDir);
-      const mode = command === "build_sketch" || command === "build_sequence"
-        ? command
-        : (command === "skill" ? "skill" : "pr_iterate");
-      const sessionKey = resolveSessionKey({
-        issueNumber,
-        prNumber: prNumberEnv,
-        prHeadRef: activePr?.head?.ref || branch,
-        prBody: activePr?.body || ""
-      });
-
-      geminiSummary = await runGeminiWithSession({
-        sessionsBucket,
-        sessionKey,
-        resetSession,
-        mode,
-        skillName,
-        buildTarget,
-        issue,
-        comments,
-        attachmentPaths,
-        triggerBody: triggerSource,
-        existingBranchFiles: existingChanged,
-        repoDir,
-        model,
-        attachmentDirs,
-        tracker
-      });
-
-      const dirtyRbFiles = detectDirtyFiles(repoDir)
-        .filter((f) => f.endsWith(".rb") && fs.existsSync(path.join(repoDir, f)));
-      if (dirtyRbFiles.length > 0) {
-        await tracker.startStep(`Running RuboCop on ${dirtyRbFiles.length} modified Ruby file(s)`);
-        await runCmd("bundle", ["exec", "bin/rubocop", "-a", ...dirtyRbFiles], { cwd: repoDir });
-        lintedRbFiles = dirtyRbFiles;
-      }
-
-      await tracker.startStep(`Committing & pushing branch ${branch}`);
-      await runCmd("git", ["add", "-A"], { cwd: repoDir });
-      const dirty = (await runCmd("git", ["status", "--porcelain"], { cwd: repoDir })).trim();
-      if (dirty) {
-        await runCmd("git", ["commit", "-m", `feat(studio): update from #${issueNumber}`], { cwd: repoDir });
-        await runCmd("git", ["push", "-u", "origin", branch], { cwd: repoDir });
-      }
-    }
-
-    const changedFiles = detectChangedFiles(repoDir);
-    const piece = detectPieceFromPaths(changedFiles);
-    if (!piece) {
-      throw new Error("Could not detect modified sketch or sequence directory on branch.");
-    }
-
-    if (!activePr) {
-      activePr = await findOpenPrForBranch({ repoSlug, branch, token });
-    }
-    if (!activePr) {
-      const cleanTitle = issue.title.replace(/^\[Concept\]\s*/i, "").trim() || piece.slug;
-      activePr = await createPullRequest({
-        repoSlug,
-        title: `${piece.kind === "sequence" ? "Sequence" : "Sketch"}: ${cleanTitle}`,
-        head: branch,
-        base: "main",
-        body: `Closes #${issueNumber}\n\nGenerated from Issue #${issueNumber}.`,
-        draft: true,
-        token
-      });
-    }
-
-    const prNum = activePr.number;
-    const prefix = `pr-previews/pr-${prNum}`;
-
-    // Export + focused site build + PNG thumbnail + GCS upload
-    await tracker.startStep(`Building focused HTML preview & PNG thumbnail (${piece.slug})`);
-    await runCmd("bundle", ["exec", "bin/build-site", "--only", piece.slug, "--out", siteOutDir], { cwd: repoDir });
-
-    const svgRel = piece.kind === "sequence"
-      ? path.join("sequences", piece.slug, "preview.svg")
-      : path.join("sketches", piece.slug, "preview.svg");
-    const svgPath = path.join(siteOutDir, svgRel);
-    let thumbUrl = null;
-    if (fs.existsSync(svgPath)) {
-      const thumbLocal = path.join(siteOutDir, "preview-thumb.png");
-      await rasterizeSvgToPng({ svgPath, outPngPath: thumbLocal });
-    }
-
-    await tracker.startStep("Uploading preview artifacts to GCS");
-    let previewUrl = "(GCS bucket not configured)";
-    if (previewBucket) {
-      const uploaded = await uploadDirectory({ bucketName: previewBucket, localDir: siteOutDir, prefix });
-      const pieceIndexPath = piece.kind === "sequence"
-        ? `${prefix}/sequences/${piece.slug}/index.html`
-        : `${prefix}/sketches/${piece.slug}/index.html`;
-      const foundPiece = uploaded.uploaded.find((u) => u.objectPath === pieceIndexPath);
-      previewUrl = foundPiece?.url || uploaded.indexUrl;
-      const foundThumb = uploaded.uploaded.find((u) => u.objectPath === `${prefix}/preview-thumb.png`);
-      thumbUrl = foundThumb?.url || null;
-    }
-
-    const prComment = [
-      stripTrailingUxFooter(geminiSummary) || `Built and verified \`${piece.slug}\`.`,
-      "",
-      `**Interactive Preview:** ${previewUrl}`,
-      thumbUrl ? `\n![Preview Thumbnail](${thumbUrl})` : "",
-      "",
-      formatTurnFooter({
-        summaryBullets: [
-          `Updated \`${piece.kind === "sequence" ? "sequences" : "sketches"}/${piece.slug}/\` on \`${branch}\`.`,
-          ...(lintedRbFiles.length > 0
-            ? [`Linted ${lintedRbFiles.length} modified Ruby file(s) with \`bin/rubocop -a\`.`]
-            : []),
-          `Published focused HTML preview & PNG thumbnail to \`${prefix}/\`.`
-        ],
-        options: [
-          "Reply in this PR thread with visual/motion tweaks.",
-          "Comment `/preview` to rebuild the HTML preview and PNG thumbnail.",
-          "Prefix any reply with `/fast` to use the faster model.",
-          "Ready to publish? Mark Ready for Review and merge when satisfied."
-        ]
-      })
-    ].filter(Boolean).join("\n");
-
-    await publishFinalReply({
-      targetIssueNumber: prNum,
-      body: prComment,
-      replaceStatus: Boolean(prNumberEnv)
-    });
-
-    if (!prNumberEnv) {
-      await removeLabel({ repoSlug, issueNumber, label: "agent:concept", token });
-      await addLabels({ repoSlug, issueNumber, labels: ["agent:built"], token });
-      const issueLinkComment = [
-        `Draft PR opened for \`${piece.slug}\`: ${activePr.html_url}`,
-        "",
-        `**Interactive Preview:** ${previewUrl}`,
-        "",
-        formatTurnFooter({
-          summaryBullets: [
-            `Created branch \`${branch}\` and Draft PR #${prNum}.`,
-            "Swapped label `agent:concept` → `agent:built`."
-          ],
-          options: [
-            `Continue iterating directly in PR #${prNum}.`,
-            "Merge the Draft PR when ready to close this Issue and deploy to GitHub Pages."
-          ]
-        })
-      ].join("\n");
-      await publishFinalReply({
-        targetIssueNumber: issueNumber,
-        body: issueLinkComment,
-        replaceStatus: true
-      });
+      await runBuildLane(ctx);
     }
 
     succeeded = true;

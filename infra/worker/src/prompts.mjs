@@ -143,6 +143,34 @@ export function formatTurnFooter({ summaryBullets = [], options = [] }) {
   ].join("\n");
 }
 
+export function stripTrailingUxFooter(markdown) {
+  return String(markdown ?? "")
+    .replace(/(?:\r?\n+---)?\r?\n+###\s+What I did[\s\S]*$/i, "")
+    .trim();
+}
+
+export function ensureUxFooter(markdown, { isConcept, issueNumber }) {
+  if (/###\s+What I did/i.test(markdown) && /###\s+Next steps/i.test(markdown)) {
+    return markdown;
+  }
+  const footer = formatTurnFooter({
+    summaryBullets: [
+      isConcept
+        ? `Brainstormed concept updates for Issue #${issueNumber}.`
+        : "Updated thread artifacts."
+    ],
+    options: isConcept
+      ? [
+          "Reply in this thread to refine the idea or answer the questions above.",
+          "Comment `/bank` to save this concept to `ideas/` via PR without building code yet.",
+          "Comment `/build sketch` or `/build sequence` to generate code and a live Draft PR preview.",
+          "Prefix any reply with `/fast` to use the faster model."
+        ]
+      : ["Reply in this PR thread to iterate, or `/preview` to refresh visuals."]
+  });
+  return `${markdown.trim()}\n\n${footer}`;
+}
+
 function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranchFiles = [] }) {
   if (mode === "concept" || (mode === "skill" && !issue.pull_request)) {
     return [
