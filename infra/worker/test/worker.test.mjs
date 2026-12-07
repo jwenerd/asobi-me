@@ -6,8 +6,18 @@ import test from "node:test";
 
 import { parseSlashCommands, resolveModel } from "../src/commands.mjs";
 import { contentTypeFor, publicGcsUrl } from "../src/gcs.mjs";
+import { parseGeminiOutput, runGeminiWithSession } from "../src/gemini.mjs";
+import { detectPieceFromPaths, parsePorcelainFiles } from "../src/git.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
-import { buildAgentPrompt, buildRepoMap, buildResumePrompt, formatTurnFooter, resolveSkillPaths } from "../src/prompts.mjs";
+import {
+  buildAgentPrompt,
+  buildRepoMap,
+  buildResumePrompt,
+  ensureUxFooter,
+  formatTurnFooter,
+  resolveSkillPaths,
+  stripTrailingUxFooter
+} from "../src/prompts.mjs";
 import { parseSvgDimensions } from "../src/rasterize_png.mjs";
 import { hasGeminiChatFiles, resolveSessionKey } from "../src/sessions.mjs";
 import { createGeminiStreamParser, formatDuration, formatToolActivity, StatusTracker } from "../src/status.mjs";
@@ -283,4 +293,183 @@ test("buildAgentPrompt scopes rubocop to changed .rb files and skips rake test",
     assert.match(prompt, /bin\/rubocop <changed \.rb files>/);
     assert.match(prompt, /skip `rake test`/);
   }
+});
+
+test("parsePorcelainFiles and detectPieceFromPaths parse git status and sketch/sequence paths", () => {
+  const statusOut = [
+    " M sketches/19-kawaii-blinking-leek/sketch.rb",
+    "?? sketches/19-kawaii-blinking-leek/SPEC.md",
+    "R  sketches/old.rb -> sketches/19-kawaii-blinking-leek/new.rb",
+    ""
+  ].join("\n");
+
+  assert.deepEqual(parsePorcelainFiles(statusOut), [
+    "sketches/19-kawaii-blinking-leek/sketch.rb",
+    "sketches/19-kawaii-blinking-leek/SPEC.md",
+    "sketches/19-kawaii-blinking-leek/new.rb"
+  ]);
+
+  assert.deepEqual(detectPieceFromPaths(["README.md", "sketches/19-leek/sketch.rb"]), {
+    kind: "sketch",
+    slug: "19-leek"
+  });
+  assert.deepEqual(detectPieceFromPaths(["sequences/03-lanterns/sequence.rb"]), {
+    kind: "sequence",
+    slug: "03-lanterns"
+  });
+  assert.equal(detectPieceFromPaths(["README.md", "ideas/README.md"]), null);
+});
+
+test("stripTrailingUxFooter, ensureUxFooter, and parseGeminiOutput handle edge cases", () => {
+  const withFooter = "Great idea!\n\n---\n\n### What I did\n- Foo\n\n### Next steps / Options\n- Bar";
+  assert.equal(stripTrailingUxFooter(withFooter), "Great idea!");
+  assert.equal(ensureUxFooter(withFooter, { isConcept: true, issueNumber: 5 }), withFooter);
+
+  const appended = ensureUxFooter("Short reply", { isConcept: true, issueNumber: 5 });
+  assert.match(appended, /Short reply/);
+  assert.match(appended, /### What I did/);
+  assert.match(appended, /Issue #5/);
+  assert.match(appended, /### Next steps \/ Options/);
+
+  assert.equal(parseGeminiOutput('{"response":"Hello world"}'), "Hello world");
+  assert.equal(parseGeminiOutput('Noise line\n{"response":"Recovered"}'), "Recovered");
+  assert.equal(parseGeminiOutput("Plain text reply"), "Plain text reply");
+  assert.equal(parseGeminiOutput(""), "");
+});
+
+test("runGeminiWithSession handles fresh turns, resume, fallback, /fresh reset, and failure isolation", async () => {
+  const baseArgs = {
+    sessionsBucket: "test-sessions",
+    sessionKey: "issue-40",
+    mode: "concept",
+    issue: { number: 40, title: "Leek", user: { login: "jwenerd" }, body: "Blinking leek" },
+    comments: [],
+    triggerBody: "Blinking leek",
+    repoDir: process.cwd(),
+    model: "gemini-4-neon"
+  };
+
+  // 1. Fresh turn (no prior session)
+  let uploadedMeta = null;
+  const calls1 = [];
+  const out1 = await runGeminiWithSession({
+    ...baseArgs,
+    deps: {
+      downloadSession: async () => ({ resumedAvailable: false, meta: null, downloadedCount: 0 }),
+      clearLocalGeminiSessions: () => {},
+      invokeGemini: async (opts) => {
+        calls1.push(opts.resume);
+        return "Turn 1 reply";
+      },
+      uploadSession: async ({ meta }) => {
+        uploadedMeta = meta;
+        return { uploadedCount: 4 };
+      }
+    }
+  });
+  assert.equal(out1, "Turn 1 reply");
+  assert.deepEqual(calls1, [false]);
+  assert.equal(uploadedMeta.turnCount, 1);
+
+  // 2. Resumed turn (prior session exists)
+  let uploadedMeta2 = null;
+  const calls2 = [];
+  const out2 = await runGeminiWithSession({
+    ...baseArgs,
+    mode: "build_sketch",
+    deps: {
+      downloadSession: async () => ({
+        resumedAvailable: true,
+        meta: { loadedSkills: [".agents/skills/sketch-grill/SKILL.md"], turnCount: 2 },
+        downloadedCount: 3
+      }),
+      clearLocalGeminiSessions: () => {},
+      invokeGemini: async (opts) => {
+        calls2.push(opts.resume);
+        return "Resumed reply";
+      },
+      uploadSession: async ({ meta }) => {
+        uploadedMeta2 = meta;
+        return { uploadedCount: 4 };
+      }
+    }
+  });
+  assert.equal(out2, "Resumed reply");
+  assert.deepEqual(calls2, [true]);
+  assert.equal(uploadedMeta2.turnCount, 3);
+  assert.ok(uploadedMeta2.loadedSkills.includes(".agents/skills/asobi/SKILL.md"));
+  assert.ok(uploadedMeta2.loadedSkills.includes(".agents/skills/sketch-grill/SKILL.md"));
+
+  // 3. Resume failure falls back to fresh session and resets turnCount to 1
+  let clearedCount = 0;
+  let uploadedMeta3 = null;
+  const calls3 = [];
+  const out3 = await runGeminiWithSession({
+    ...baseArgs,
+    deps: {
+      downloadSession: async () => ({
+        resumedAvailable: true,
+        meta: { loadedSkills: [], turnCount: 4 },
+        downloadedCount: 3
+      }),
+      clearLocalGeminiSessions: () => {
+        clearedCount += 1;
+      },
+      invokeGemini: async (opts) => {
+        calls3.push(opts.resume);
+        if (opts.resume) throw new Error("corrupt session");
+        return "Fallback reply";
+      },
+      uploadSession: async ({ meta }) => {
+        uploadedMeta3 = meta;
+        return { uploadedCount: 4 };
+      }
+    }
+  });
+  assert.equal(out3, "Fallback reply");
+  assert.deepEqual(calls3, [true, false]);
+  assert.equal(clearedCount, 1);
+  assert.equal(uploadedMeta3.turnCount, 1);
+
+  // 4. /fresh (resetSession: true) skips download and clears local sessions
+  let downloadCalled = false;
+  let clearedFresh = 0;
+  await runGeminiWithSession({
+    ...baseArgs,
+    resetSession: true,
+    deps: {
+      downloadSession: async () => {
+        downloadCalled = true;
+        return { resumedAvailable: true, meta: null, downloadedCount: 0 };
+      },
+      clearLocalGeminiSessions: () => {
+        clearedFresh += 1;
+      },
+      invokeGemini: async () => "Fresh reply",
+      uploadSession: async () => ({ uploadedCount: 4 })
+    }
+  });
+  assert.equal(downloadCalled, false);
+  assert.equal(clearedFresh, 1);
+
+  // 5. Gemini failure does NOT upload session to GCS
+  let uploadCalledOnErr = false;
+  await assert.rejects(
+    () => runGeminiWithSession({
+      ...baseArgs,
+      deps: {
+        downloadSession: async () => ({ resumedAvailable: false, meta: null, downloadedCount: 0 }),
+        clearLocalGeminiSessions: () => {},
+        invokeGemini: async () => {
+          throw new Error("boom");
+        },
+        uploadSession: async () => {
+          uploadCalledOnErr = true;
+          return { uploadedCount: 0 };
+        }
+      }
+    }),
+    /boom/
+  );
+  assert.equal(uploadCalledOnErr, false);
 });
