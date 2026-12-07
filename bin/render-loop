@@ -1,0 +1,76 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "optparse"
+require_relative "../lib/studio"
+
+options = {
+  list_json: false,
+  render:    nil,
+  out:       nil,
+  repeat:    Studio::LoopRenderer::DEFAULT_REPEAT,
+  crf:       Studio::LoopRenderer::DEFAULT_CRF,
+  preset:    Studio::LoopRenderer::DEFAULT_PRESET
+}
+
+parser = OptionParser.new do |o|
+  o.banner = "Usage: bin/render-loop [--list-json | --render <kind>/<slug> --out <path>] " \
+             "[--repeat 2] [--crf 18] [--preset medium]"
+  o.on("--list-json", "Print discovered sketch and sequence render targets as JSON") do
+    options[:list_json] = true
+  end
+  o.on("--render TARGET", "Render target (`<kind>/<slug>` or `<slug>`) to MP4") do |target|
+    options[:render] = target
+  end
+  o.on("-o", "--out PATH", "Output MP4 file path") do |path|
+    options[:out] = path
+  end
+  o.on("-r", "--repeat N", Integer, "Number of loops per MP4 (default: 2)") do |n|
+    options[:repeat] = n
+  end
+  o.on("--crf N", Integer, "x264 CRF quality (default: 18)") do |n|
+    options[:crf] = n
+  end
+  o.on("--preset PRESET", "x264 preset (default: medium)") do |p|
+    options[:preset] = p
+  end
+  o.on("-h", "--help", "Show help") do
+    puts o
+    exit 0
+  end
+end
+
+parser.parse!(ARGV)
+
+if options[:list_json]
+  targets = Studio::LoopRenderer.discover_targets(
+    repeat: options[:repeat],
+    crf:    options[:crf],
+    preset: options[:preset]
+  )
+  puts JSON.pretty_generate(targets)
+  exit 0
+end
+
+if options[:render]
+  if options[:out].nil? || options[:out].strip.empty?
+    warn "--out PATH is required with --render"
+    exit 1
+  end
+
+  kind, slug, = Studio::LoopRenderer.resolve_target(options[:render])
+  result = Studio::LoopRenderer.render_target(
+    kind:,
+    slug:,
+    out_path: options[:out],
+    repeat:   options[:repeat],
+    crf:      options[:crf],
+    preset:   options[:preset]
+  )
+  puts JSON.generate(result)
+  exit 0
+end
+
+warn parser.banner
+exit 1

@@ -47,6 +47,12 @@ resource "google_storage_bucket_iam_member" "worker_sessions_access" {
   member = "serviceAccount:${google_service_account.worker.email}"
 }
 
+resource "google_storage_bucket_iam_member" "worker_media_admin" {
+  bucket = google_storage_bucket.media.name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${google_service_account.worker.email}"
+}
+
 resource "google_cloud_run_v2_job_iam_member" "webhook_invoke_concept" {
   project  = var.project_id
   location = var.region
@@ -59,6 +65,14 @@ resource "google_cloud_run_v2_job_iam_member" "webhook_invoke_build" {
   project  = var.project_id
   location = var.region
   name     = google_cloud_run_v2_job.build.name
+  role     = "roles/run.developer"
+  member   = "serviceAccount:${google_service_account.webhook.email}"
+}
+
+resource "google_cloud_run_v2_job_iam_member" "webhook_invoke_render" {
+  project  = var.project_id
+  location = var.region
+  name     = google_cloud_run_v2_job.render.name
   role     = "roles/run.developer"
   member   = "serviceAccount:${google_service_account.webhook.email}"
 }

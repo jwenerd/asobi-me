@@ -30,3 +30,22 @@ output "concept_job_name" {
 output "build_job_name" {
   value = google_cloud_run_v2_job.build.name
 }
+
+output "media_bucket_name" {
+  description = "Permanent public GCS bucket storing pre-rendered 2x looping MP4s and manifest.json."
+  value       = google_storage_bucket.media.name
+}
+
+output "media_bucket_base_url" {
+  description = "Base HTTPS URL for permanent pre-rendered MP4s."
+  value       = "https://storage.googleapis.com/${google_storage_bucket.media.name}"
+}
+
+output "media_manifest_url" {
+  description = "Public HTTPS URL of the MP4 render manifest consumed by the GitHub Pages gallery."
+  value       = "https://storage.googleapis.com/${google_storage_bucket.media.name}/manifest.json"
+}
+
+output "render_job_name" {
+  value = google_cloud_run_v2_job.render.name
+}

@@ -172,6 +172,81 @@ resource "google_cloud_run_v2_job" "build" {
   depends_on = [google_secret_manager_secret_iam_member.worker_secrets]
 }
 
+resource "google_cloud_run_v2_job" "render" {
+  name                = "asobi-render-job"
+  location            = var.region
+  deletion_protection = false
+
+  template {
+    template {
+      max_retries     = 0
+      timeout         = "1800s"
+      service_account = google_service_account.worker.email
+
+      containers {
+        image   = local.resolved_build_image
+        command = ["node", "/app/worker/render-loops"]
+
+        resources {
+          limits = {
+            cpu    = "4"
+            memory = "4Gi"
+          }
+        }
+
+        env {
+          name  = "GCP_PROJECT_ID"
+          value = var.project_id
+        }
+        env {
+          name  = "GCP_REGION"
+          value = var.region
+        }
+        env {
+          name  = "REPO_SLUG"
+          value = var.repo_slug
+        }
+        env {
+          name  = "MEDIA_BUCKET"
+          value = google_storage_bucket.media.name
+        }
+        env {
+          name  = "CHROME_BIN"
+          value = "/usr/bin/chromium"
+        }
+        env {
+          name  = "CHROME_NO_SANDBOX"
+          value = "1"
+        }
+        env {
+          name  = "CONCURRENCY"
+          value = "2"
+        }
+        env {
+          name = "GITHUB_APP_ID"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.secrets["github-app-id"].secret_id
+              version = "latest"
+            }
+          }
+        }
+        env {
+          name = "GITHUB_APP_PRIVATE_KEY"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.secrets["github-app-private-key"].secret_id
+              version = "latest"
+            }
+          }
+        }
+      }
+    }
+  }
+
+  depends_on = [google_secret_manager_secret_iam_member.worker_secrets]
+}
+
 data "archive_file" "webhook_zip" {
   type        = "zip"
   source_dir  = "${path.module}/../../webhook"
@@ -220,6 +295,7 @@ resource "google_cloudfunctions2_function" "webhook" {
       PREVIEW_BUCKET       = google_storage_bucket.previews.name
       CONCEPT_JOB_NAME     = google_cloud_run_v2_job.concept.name
       BUILD_JOB_NAME       = google_cloud_run_v2_job.build.name
+      RENDER_JOB_NAME      = google_cloud_run_v2_job.render.name
     }
 
     secret_environment_variables {

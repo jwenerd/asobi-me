@@ -56,6 +56,29 @@ resource "google_storage_bucket_iam_member" "previews_public_read" {
   member = "allUsers"
 }
 
+resource "google_storage_bucket" "media" {
+  name                        = "${var.project_id}-media"
+  location                    = var.region
+  uniform_bucket_level_access = true
+  public_access_prevention    = "inherited"
+  force_destroy               = false
+
+  cors {
+    origin          = ["*"]
+    method          = ["GET", "HEAD"]
+    response_header = ["Content-Type", "Content-Disposition", "Content-Length"]
+    max_age_seconds = 3600
+  }
+
+  depends_on = [google_project_service.enabled]
+}
+
+resource "google_storage_bucket_iam_member" "media_public_read" {
+  bucket = google_storage_bucket.media.name
+  role   = "roles/storage.objectViewer"
+  member = "allUsers"
+}
+
 resource "google_storage_bucket" "fn_source" {
   name                        = "${var.project_id}-fn-source"
   location                    = var.region

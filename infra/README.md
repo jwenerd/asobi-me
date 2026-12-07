@@ -1,9 +1,9 @@
 # Asobi Cloud Creative Agent (`infra/`)
 
 GitHub-native creative coding agent for `jwenerd/asobi-me` powered by:
-- **Cloud Run Function (`infra/webhook/`)** — verifies `X-Hub-Signature-256`, enforces `jwenerd` allowlist, reacts with 👀, applies `agent:running`, dispatches Cloud Run Jobs, and cleans up GCS PR previews when PRs close.
-- **Cloud Run Jobs (`infra/worker/` + `infra/docker/`)** — runs headless Gemini CLI (`@google/gemini-cli`) against `.agents/skills/` to brainstorm concepts on Issues, `/bank` concepts into `ideas/`, and `/build sketch` or `/build sequence` into Draft PRs with focused GCS HTML previews + PNG thumbnails.
-- **Terraform (`infra/deploy/terraform/`)** — provisions Artifact Registry, public 30-day-TTL GCS bucket, Secret Manager shells, IAM service accounts, Cloud Run Function, and Cloud Run Jobs.
+- **Cloud Run Function (`infra/webhook/`)** — verifies `X-Hub-Signature-256`, enforces `jwenerd` allowlist, reacts with 👀, applies `agent:running`, dispatches Cloud Run Jobs (`concept`, `build`, and `push`-to-`main` MP4 renders), and cleans up GCS PR previews when PRs close.
+- **Cloud Run Jobs (`infra/worker/` + `infra/docker/`)** — runs headless Gemini CLI (`@google/gemini-cli`) against `.agents/skills/` to brainstorm concepts on Issues, `/bank` concepts into `ideas/`, `/build sketch` or `/build sequence` into Draft PRs with focused GCS HTML previews + PNG thumbnails, and `render-loops` (`asobi-render-job`) to pre-render 2× looping MP4s into a permanent public GCS media bucket (`manifest.json`).
+- **Terraform (`infra/deploy/terraform/`)** — provisions Artifact Registry, public 30-day-TTL GCS previews bucket, permanent public GCS media bucket, Secret Manager shells, IAM service accounts, Cloud Run Function, and Cloud Run Jobs.
 
 ---
 
@@ -82,7 +82,7 @@ Create a **Private** GitHub App (`asobi-agent`) in GitHub Settings → Developer
   - `Issues`: Read & write
   - `Pull requests`: Read & write
   - `Metadata`: Read-only
-- **Subscribe to events:** `Issues`, `Issue comment`, `Pull request`
+- **Subscribe to events:** `Issues`, `Issue comment`, `Pull request`, `Push`
 - Generate a Webhook Secret (`openssl rand -hex 32`), generate & download the `.pem` Private Key, and install the App **only** on `jwenerd/asobi-me`.
 
 Populate Secret Manager:
@@ -99,6 +99,19 @@ terraform -chdir=infra/deploy/terraform apply
 terraform -chdir=infra/deploy/terraform output -raw webhook_url
 ```
 Paste the printed `webhook_url` into the GitHub App's **Webhook URL** field and set **Content type** to `application/json`.
+
+---
+
+## Pre-Rendered 2× Looping MP4s (`asobi-render-job`)
+- **Trigger:** Pushes to `main` touching `sketches/` or `sequences/` (excluding `SPEC.md` and `.DS_Store`) dispatch `asobi-render-job` via `asobi-webhook`, and per-piece cache digests hash only the piece's own directory. Changes to `lib/studio/`, `assets/`, or `Gemfile.lock` never trigger automatic cloud re-renders; use `FORCE_RENDER=1` (or bump `Studio::LoopRenderer::CACHE_VERSION`) for an intentional global rebuild.
+- **Cache & Storage:** Renders 1 loop in Headless Chrome (`chrome_rasterizer.mjs`), muxes 2× (`repeat: 2`) into H.264 `yuv420p` (`CRF 18`, `+faststart`) via `ffmpeg`, uploads content-addressed MP4s to `gs://<project_id>-media/mp4/<kind>/<slug>/<digest>.mp4`, and updates `manifest.json` incrementally.
+- **Manual backfill / targeted render:**
+  ```sh
+  gcloud run jobs execute asobi-render-job --region=us-central1
+  # Optional targeted / forced re-render:
+  gcloud run jobs execute asobi-render-job --region=us-central1 \
+    --update-env-vars="TARGET_SLUGS=17-snowman-wave,FORCE_RENDER=1"
+  ```
 
 ---
 

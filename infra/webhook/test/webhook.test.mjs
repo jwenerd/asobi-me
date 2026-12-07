@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import test from "node:test";
 
-import { parseSlashCommands, routeGitHubEvent } from "../src/router.mjs";
+import { isRenderAffectingPath, parseSlashCommands, routeGitHubEvent } from "../src/router.mjs";
 import { DeliveryDeduper, isAllowedActor, verifySignature } from "../src/verify.mjs";
 
 test("verifySignature validates valid HMAC-SHA256 signatures and rejects invalid ones", () => {
@@ -118,4 +118,55 @@ test("routeGitHubEvent routes Concept issues, /build upgrades, PR replies, locks
   });
   assert.equal(prClose.action, "cleanup_gcs");
   assert.equal(prClose.prefix, "pr-previews/pr-15/");
+});
+
+test("isRenderAffectingPath and push-to-main routing filter non-render commits cleanly", () => {
+  assert.equal(isRenderAffectingPath("sketches/17-snowman-wave/sketch.rb"), true);
+  assert.equal(isRenderAffectingPath("sequences/01-solar-greenhouse/scenes/dawn.rb"), true);
+  assert.equal(isRenderAffectingPath("sketches/17-snowman-wave/SPEC.md"), false);
+  assert.equal(isRenderAffectingPath("lib/studio/ease.rb"), false);
+  assert.equal(isRenderAffectingPath("lib/studio/site_builder.rb"), false);
+  assert.equal(isRenderAffectingPath("Gemfile.lock"), false);
+  assert.equal(isRenderAffectingPath("assets/foo.png"), false);
+  assert.equal(isRenderAffectingPath("README.md"), false);
+
+  const renderPush = routeGitHubEvent({
+    eventName: "push",
+    payload: {
+      ref: "refs/heads/main",
+      after: "abc123",
+      commits: [{ added: ["sketches/19-new/sketch.rb"], modified: [], removed: [] }]
+    }
+  });
+  assert.equal(renderPush.action, "dispatch_render");
+  assert.equal(renderPush.sha, "abc123");
+
+  const docsPush = routeGitHubEvent({
+    eventName: "push",
+    payload: {
+      ref: "refs/heads/main",
+      after: "def456",
+      commits: [{ added: [], modified: ["README.md", "sketches/17-snowman-wave/SPEC.md"], removed: [] }]
+    }
+  });
+  assert.equal(docsPush.action, "ignore");
+
+  const branchPush = routeGitHubEvent({
+    eventName: "push",
+    payload: {
+      ref: "refs/heads/agent/issue-12",
+      after: "ghi789",
+      commits: [{ added: ["sketches/19-new/sketch.rb"], modified: [], removed: [] }]
+    }
+  });
+  assert.equal(branchPush.action, "ignore");
+
+  const deletedMain = routeGitHubEvent({
+    eventName: "push",
+    payload: {
+      ref: "refs/heads/main",
+      deleted: true
+    }
+  });
+  assert.equal(deletedMain.action, "ignore");
 });

@@ -50,6 +50,15 @@
           <% if entry.has_svg -%>
           <a class="btn" href="./preview.svg" target="_blank" rel="noopener">SVG still ↗</a>
           <% end -%>
+          <a
+            class="btn btn--mp4"
+            id="mp4-download-btn"
+            data-mp4-key="<%= h(entry.mp4_key) %>"
+            data-mp4-slug="<%= h(entry.slug) %>"
+            data-mp4-eligible="<%= entry.mp4_eligible? %>"
+            hidden
+          ></a>
+          <span class="btn btn--mp4-pending" id="mp4-pending-badge" hidden aria-live="polite">MP4 rendering…</span>
         </div>
       </header>
 
@@ -142,6 +151,38 @@
           const y = String(Math.round(e.clientY)).padStart(4, "0");
           readout.textContent = `X ${x} · Y ${y}`;
         }, { passive: true });
+      }
+
+      const manifestUrl = <%= JSON.generate(media_manifest_url.to_s) %>;
+      const mp4Btn = document.getElementById("mp4-download-btn");
+      const mp4Pending = document.getElementById("mp4-pending-badge");
+      if (manifestUrl && mp4Btn) {
+        const key = mp4Btn.dataset.mp4Key;
+        const slug = mp4Btn.dataset.mp4Slug;
+        const eligible = mp4Btn.dataset.mp4Eligible === "true";
+
+        fetch(manifestUrl, { mode: "cors" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((manifest) => {
+            const item = manifest?.items?.[key];
+            if (item?.status === "ready" && item.url) {
+              const sizeMb = item.size_bytes ? (item.size_bytes / (1024 * 1024)).toFixed(1) : null;
+              mp4Btn.href = item.url;
+              mp4Btn.download = `${slug}.mp4`;
+              mp4Btn.textContent = sizeMb ? `MP4 ↓ (${sizeMb} MB)` : "MP4 ↓";
+              const meta = [
+                item.width && item.height ? `${item.width}x${item.height}` : null,
+                item.duration ? `${item.duration}s` : null,
+                item.loops ? `${item.loops}x loop` : null
+              ].filter(Boolean).join(" · ");
+              if (meta) mp4Btn.title = `Download H.264 MP4 (${meta})`;
+              mp4Btn.hidden = false;
+              if (mp4Pending) mp4Pending.hidden = true;
+            } else if (item?.status !== "skipped" && eligible && mp4Pending) {
+              mp4Pending.hidden = false;
+            }
+          })
+          .catch(() => {});
       }
     })();
   </script>

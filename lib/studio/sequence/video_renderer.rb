@@ -23,7 +23,7 @@ module Studio
       # builds `concat.txt` repeating each scene by `loops` (and the full timeline by `repeat`),
       # and stitches an H.264 `yuv420p` MP4 (`+faststart`) via an atomic `.tmp.mp4` rename.
       def render(sequence, out_root: File.join(Studio::EXPORTS_DIR, "sequences"), out_path: nil,
-                 force: false, repeat: 1)
+                 force: false, repeat: 1, crf: 16, preset: "slow")
         repeat_count = Integer(repeat)
         raise ArgumentError, "repeat must be a positive integer" unless repeat_count.positive?
 
@@ -86,8 +86,8 @@ module Studio
           "-f", "concat", "-safe", "0", "-i", concat_path,
           "-c:v", "libx264",
           "-pix_fmt", "yuv420p",
-          "-crf", "16",
-          "-preset", "slow",
+          "-crf", crf.to_s,
+          "-preset", preset.to_s,
           "-movflags", "+faststart",
           tmp_mp4
         )

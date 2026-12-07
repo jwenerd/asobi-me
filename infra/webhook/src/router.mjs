@@ -1,5 +1,16 @@
 const VALID_SKILLS = /^[a-z0-9][a-z0-9-]*$/;
 
+export function isRenderAffectingPath(filePath) {
+  const clean = String(filePath ?? "").replace(/^\/+/, "");
+  if (!clean) return false;
+
+  if (clean.startsWith("sketches/") || clean.startsWith("sequences/")) {
+    const base = clean.split("/").pop();
+    return base !== "SPEC.md" && base !== ".DS_Store";
+  }
+  return false;
+}
+
 /**
  * Parses leading slash commands from an Issue/PR comment body.
  * Supports combining `/fast` or `/model <name>` with another command or normal prose.
@@ -210,6 +221,33 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
       action: "cleanup_gcs",
       prNumber: pr.number,
       prefix: `pr-previews/pr-${pr.number}/`
+    };
+  }
+
+  if (eventName === "push") {
+    if (payload?.ref !== "refs/heads/main") {
+      return { action: "ignore", reason: `push is not to main: ${payload?.ref}` };
+    }
+    if (payload?.deleted === true) {
+      return { action: "ignore", reason: "main branch deletion ignored" };
+    }
+
+    const commits = Array.isArray(payload?.commits) ? payload.commits : [];
+    if (commits.length > 0) {
+      const changedFiles = commits.flatMap((c) => [
+        ...(Array.isArray(c?.added) ? c.added : []),
+        ...(Array.isArray(c?.modified) ? c.modified : []),
+        ...(Array.isArray(c?.removed) ? c.removed : [])
+      ]);
+      if (!changedFiles.some((f) => isRenderAffectingPath(f))) {
+        return { action: "ignore", reason: "push has no render-affecting changes" };
+      }
+    }
+
+    return {
+      action: "dispatch_render",
+      ref: payload.ref,
+      sha: payload?.after || ""
     };
   }
 

@@ -4,6 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
       chromium \
       curl \
+      ffmpeg \
       fonts-dejavu-core \
       git \
       gnupg \
@@ -55,6 +56,6 @@ RUN mkdir -p /root/.gemini && printf '%s\n' \
   '}' > /root/.gemini/settings.json
 
 COPY infra/worker/ ./
-RUN chmod +x /app/worker/run-agent
+RUN chmod +x /app/worker/run-agent /app/worker/render-loops
 
 ENTRYPOINT ["node", "/app/worker/run-agent"]
