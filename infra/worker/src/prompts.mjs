@@ -56,6 +56,15 @@ function listRubyFiles(dirPath) {
     .sort();
 }
 
+function listFontFiles(dirPath) {
+  if (!dirPath || !fs.existsSync(dirPath)) return [];
+  return fs
+    .readdirSync(dirPath, { withFileTypes: true })
+    .filter((d) => d.isFile() && /\.(ttf|otf|woff)$/i.test(d.name))
+    .map((d) => d.name)
+    .sort();
+}
+
 function nextSequentialNumber(slugs) {
   let max = 0;
   for (const slug of slugs) {
@@ -75,6 +84,7 @@ export function buildRepoMap(repoDir) {
   const sequences = listSubdirs(path.join(repoDir, "sequences"));
   const studioLibs = listRubyFiles(path.join(repoDir, "lib", "studio"));
   const seqLibs = listRubyFiles(path.join(repoDir, "lib", "studio", "sequence"));
+  const fontFiles = listFontFiles(path.join(repoDir, "assets", "fonts"));
 
   if (sketches.length === 0 && sequences.length === 0 && studioLibs.length === 0) {
     return "";
@@ -92,7 +102,10 @@ export function buildRepoMap(repoDir) {
   if (seqLibs.length > 0) {
     lines.push(`- **\`lib/studio/sequence/\` files:** ${seqLibs.map((f) => `\`${f}\``).join(", ")}`);
   }
-  lines.push("- Use this snapshot directly instead of running `ls` on `sketches/`, `sequences/`, or `lib/studio/`.");
+  lines.push(
+    `- **\`assets/fonts/\` files:** ${fontFiles.map((f) => `\`${f}\``).join(", ") || "none"} (fetch additional Google Fonts via \`bin/fetch-font "<Family>" --weight <W>\`)`
+  );
+  lines.push("- Use this snapshot directly instead of running `ls` on `sketches/`, `sequences/`, `lib/studio/`, or `assets/fonts/`.");
   return lines.join("\n");
 }
 

@@ -18,8 +18,9 @@ Implement or iterate on `sequences/<slug>/` from `sequences/<slug>/SPEC.md`, ver
 
 ## Step 1 — Pre-Flight & Contract Check
 
-1. Read `sequences/<slug>/SPEC.md`, `.agents/skills/studio-sequences/SKILL.md`, `.agents/skills/asobi/SKILL.md`, and the Shared Primitives Catalog in `AGENTS.md` (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Palettes`), plus existing sequence files if iterating.
-2. Validate feasibility before writing code:
+1. Read `sequences/<slug>/SPEC.md`, `.agents/skills/studio-sequences/SKILL.md`, `.agents/skills/asobi/SKILL.md`, and the Shared Primitives Catalog in `AGENTS.md` (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Palettes`, `Studio::Fonts`, `Studio::Typography`), plus existing sequence files if iterating.
+2. Validate feasibility and fetch any missing assets before writing code:
+   - **Fonts**: If `SPEC.md` specifies a font role or Google Font family/weight not yet in `assets/fonts/`, download its static `.ttf` via `bin/fetch-font "<Family>" --weight <W>` so it commits with the sequence and renders identically in `preview.html` and Headless Chrome MP4s.
    - Stage preset (`:reel`, `:widescreen`, `:square`, `:landscape`, `:classic`) or explicit `preset: nil, paper: [w, h], scale: s` matches `SPEC.md`.
    - Every scene `#background` returns a 6-digit hex string (`"#rrggbb"`).
    - Transition tiers match storyboard requirements (Tier 2 `render_enter`/`render_exit` for `:choreography`, Tier 3 `elements_at` for `:swarm_morph`, or custom `Studio::Sequence::Transition` for shared stateful worlds).

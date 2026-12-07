@@ -33,7 +33,7 @@ Turn open-ended creative riffing or engineering thoughts into structured, cross-
 
 Before pitching ideas or writing files, silently inspect:
 1. `ideas/README.md` and relevant files in `ideas/{concepts,sketches,sequences,technical}/` so you build on existing themes and avoid duplicate slugs.
-2. `.agents/skills/asobi/SKILL.md`, `.agents/skills/studio-sequences/SKILL.md`, and `AGENTS.md` (Shared Primitives Catalog) so you accurately distinguish **what works out of the box today** from **what requires an `ideas/technical/` unlock**.
+2. `.agents/skills/asobi/SKILL.md`, `.agents/skills/studio-sequences/SKILL.md`, and `AGENTS.md` (Shared Primitives Catalog — including `Studio::Fonts` + `Studio::Typography` + `bin/fetch-font`) so you accurately distinguish **what works out of the box today** from **what requires an `ideas/technical/` unlock**.
 3. Existing `sketches/*/SPEC.md` and `sequences/*/SPEC.md` when referencing visual kinship with finished studio pieces.
 
 ## Modes & Workflows

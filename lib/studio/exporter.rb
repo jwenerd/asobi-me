@@ -111,10 +111,13 @@ module Studio
       sketch_dir = File.dirname(File.expand_path(sketch_path))
       files = []
 
-      lockfile = File.join(ROOT, "Gemfile.lock")
-      files << lockfile if File.file?(lockfile)
+      %w[Gemfile.lock package-lock.json].each do |name|
+        lockfile = File.join(ROOT, name)
+        files << lockfile if File.file?(lockfile)
+      end
 
       files.concat(Dir.glob(File.join(ROOT, "lib", "**", "*.rb")))
+      files.concat(Dir.glob(File.join(ROOT, "lib", "**", "*.mjs")))
       files.concat(
         Dir.glob(File.join(ROOT, "assets", "**", "*")).select do |f|
           File.file?(f) && !IGNORED_ASSET_FILES.include?(File.basename(f))

@@ -1,0 +1,11 @@
+{
+  "name": "asobi-me",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "opentype.js": "^2.0.0"
+  }
+}

@@ -32,6 +32,8 @@ module Studio
 end
 
 require "studio/palettes"
+require "studio/fonts"
+require "studio/typography"
 require "studio/color"
 require "studio/ease"
 require "studio/geometry"

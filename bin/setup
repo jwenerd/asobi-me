@@ -19,6 +19,13 @@ echo "Bundler: $(bundle -v)"
 bundle install
 echo "asobi:   $(bundle exec asobi --version)"
 
+if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+  echo "Node:    $(node -v)"
+  npm install --no-audit --no-fund
+else
+  echo "Node:    not found (optional — needed for Studio::Typography & sequence MP4 render)"
+fi
+
 if command -v ffmpeg >/dev/null 2>&1; then
   echo "ffmpeg:  $(ffmpeg -version | head -n 1)"
 else

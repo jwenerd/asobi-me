@@ -8,6 +8,7 @@ module Studio
     # and computes deterministic per-segment SHA256 cache fingerprints.
     module FrameRenderer
       CACHE_VERSION = "seq-v1"
+      IGNORED_FONT_FILES = %w[.gitkeep .DS_Store].freeze
 
       module_function
 
@@ -83,15 +84,27 @@ module Studio
         sha.hexdigest[0, 16]
       end
 
-      # Lists files hashed into `segment_digest` (`Gemfile.lock`, `lib/studio.rb`,
-      # `lib/studio/**/*.rb`, and the sequence's own `*.rb` files). Intentionally omits
-      # `chrome_rasterizer.mjs` and `templates/sequence/preview.html.erb`.
+      # Lists files hashed into `segment_digest` (`Gemfile.lock`, `package-lock.json`,
+      # `lib/studio.rb`, `lib/studio/**/*.rb`, `lib/studio/typography/*.mjs`, `assets/fonts/**`,
+      # and the sequence's own `*.rb` files). Intentionally omits `chrome_rasterizer.mjs` and
+      # `templates/sequence/preview.html.erb`.
       def source_files_for(sequence)
         files = []
-        lockfile = File.join(Studio::ROOT, "Gemfile.lock")
-        files << lockfile if File.file?(lockfile)
+        %w[Gemfile.lock package-lock.json].each do |name|
+          lockfile = File.join(Studio::ROOT, name)
+          files << lockfile if File.file?(lockfile)
+        end
         files << File.join(Studio::ROOT, "lib", "studio.rb")
         files.concat(Dir.glob(File.join(Studio::ROOT, "lib", "studio", "**", "*.rb")))
+        files.concat(Dir.glob(File.join(Studio::ROOT, "lib", "studio", "typography", "*.mjs")))
+        fonts_dir = File.join(Studio::ASSETS_DIR, "fonts")
+        if Dir.exist?(fonts_dir)
+          files.concat(
+            Dir.glob(File.join(fonts_dir, "**", "*")).reject do |f|
+              IGNORED_FONT_FILES.include?(File.basename(f))
+            end
+          )
+        end
 
         if sequence.source_dir && Dir.exist?(sequence.source_dir)
           files.concat(Dir.glob(File.join(sequence.source_dir, "**", "*.rb")))

@@ -26,7 +26,7 @@ Run these lookups silently first so you never ask about settled facts or repo co
    - **Unbuilt Technical Dependency Gate**: If the seed links to an unbuilt `ideas/technical/<slug>.md` capability, flag it immediately before interviewing and call `ask_question` with:
      1. `(Recommended) Scope a self-contained v1 now (save full vision for v2)` — adapt the sequence using today's `Studio::Sequence` capabilities (using the seed's `v1 Fallback` if present) and note the `v2` upgrade in `SPEC.md`.
      2. `Pause and build the technical feature first` — stop grilling so the user can plan/implement the `ideas/technical/` proposal first.
-4. Read `lib/studio/palettes.rb`, `lib/studio/stage.rb`, and `.agents/skills/studio-sequences/SKILL.md` so visual proposals, preset/paper options, transitions, and feasibility checks stay grounded in `Studio::Sequence`.
+4. Read `lib/studio/palettes.rb`, `lib/studio/fonts.rb`, `lib/studio/stage.rb`, and `.agents/skills/studio-sequences/SKILL.md` so visual proposals, preset/paper options, typography choices (`Studio::Typography` + local `assets/fonts/` or recording a Google Font family/weight in `SPEC.md` for `bin/fetch-font`), transitions, and feasibility checks stay grounded in `Studio::Sequence`.
 5. Extract every detail already settled in the user's prompt (and seed doc) so you skip resolved branches.
 
 ## Step 1 — Adaptive Co-Creative Interview Rules

@@ -224,6 +224,8 @@ test("buildRepoMap, inlined static prefix, and buildResumePrompt delta skills wo
   assert.match(repoMap, /Next sketch number:/);
   assert.match(repoMap, /Next sequence number:/);
   assert.match(repoMap, /`lib\/studio\/` files:/);
+  assert.match(repoMap, /`assets\/fonts\/` files:/);
+  assert.match(repoMap, /Fredoka-SemiBold\.ttf/);
 
   const fullPrompt = buildAgentPrompt({
     mode: "concept",
