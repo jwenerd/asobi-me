@@ -45,7 +45,7 @@ resource "google_cloud_run_v2_job_iam_member" "webhook_invoke_concept" {
   project  = var.project_id
   location = var.region
   name     = google_cloud_run_v2_job.concept.name
-  role     = "roles/run.invoker"
+  role     = "roles/run.developer"
   member   = "serviceAccount:${google_service_account.webhook.email}"
 }
 
@@ -53,6 +53,6 @@ resource "google_cloud_run_v2_job_iam_member" "webhook_invoke_build" {
   project  = var.project_id
   location = var.region
   name     = google_cloud_run_v2_job.build.name
-  role     = "roles/run.invoker"
+  role     = "roles/run.developer"
   member   = "serviceAccount:${google_service_account.webhook.email}"
 }
