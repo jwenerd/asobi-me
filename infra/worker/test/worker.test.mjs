@@ -94,6 +94,14 @@ test("buildAgentPrompt injects Headless Overrides, UX Contract, skills, and atta
     ".agents/skills/sequence-build/SKILL.md",
     ".agents/skills/studio-sequences/SKILL.md"
   ]);
+  assert.deepEqual(
+    resolveSkillPaths({ mode: "pr_iterate", existingBranchFiles: ["sketches/19-leek/sketch.rb"] }),
+    [".agents/skills/sketch-build/SKILL.md", ".agents/skills/asobi/SKILL.md"]
+  );
+  assert.deepEqual(
+    resolveSkillPaths({ mode: "pr_iterate", existingBranchFiles: ["sequences/04-test/sequence.rb"] }),
+    [".agents/skills/sequence-build/SKILL.md", ".agents/skills/studio-sequences/SKILL.md"]
+  );
 
   const prompt = buildAgentPrompt({
     mode: "concept",

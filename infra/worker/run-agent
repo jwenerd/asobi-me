@@ -129,6 +129,7 @@ async function invokeGemini({ prompt, model, cwd, attachmentDirs = [], tracker =
     const parser = createGeminiStreamParser({
       onEvent: (ev) => {
         if (ev.type === "tool_use") {
+          assistantParts.length = 0;
           tracker?.recordToolUse({
             toolId: ev.tool_id,
             toolName: ev.tool_name,
@@ -180,14 +181,22 @@ function detectPieceFromPaths(paths) {
   return null;
 }
 
-function detectChangedFiles(cwd) {
-  const diffOut = execFileSync("git", ["diff", "--name-only", "origin/main...HEAD"], { cwd, encoding: "utf8" });
+function detectDirtyFiles(cwd) {
   const statusOut = execFileSync("git", ["status", "--porcelain"], { cwd, encoding: "utf8" });
-  const untracked = statusOut
+  return statusOut
     .split(/\r?\n/)
     .filter(Boolean)
-    .map((line) => line.slice(3).trim());
-  return [...new Set([...diffOut.split(/\r?\n/).filter(Boolean), ...untracked])];
+    .map((line) => {
+      const raw = line.slice(3).trim();
+      const arrowIdx = raw.indexOf(" -> ");
+      return arrowIdx === -1 ? raw : raw.slice(arrowIdx + 4).trim();
+    })
+    .filter(Boolean);
+}
+
+function detectChangedFiles(cwd) {
+  const diffOut = execFileSync("git", ["diff", "--name-only", "origin/main...HEAD"], { cwd, encoding: "utf8" });
+  return [...new Set([...diffOut.split(/\r?\n/).filter(Boolean), ...detectDirtyFiles(cwd)])];
 }
 
 function stripTrailingUxFooter(markdown) {
@@ -255,7 +264,7 @@ async function runGeminiWithSession({
     clearLocalGeminiSessions();
   }
 
-  const requiredSkills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody });
+  const requiredSkills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles });
   let usedResume = false;
   let output = "";
 
@@ -561,6 +570,7 @@ async function runCloudWorker() {
     }
 
     let geminiSummary = "";
+    let lintedRbFiles = [];
     if (command !== "preview") {
       const existingChanged = detectChangedFiles(repoDir);
       const mode = command === "build_sketch" || command === "build_sequence"
@@ -591,11 +601,12 @@ async function runCloudWorker() {
         tracker
       });
 
-      const changedRbFiles = detectChangedFiles(repoDir)
+      const dirtyRbFiles = detectDirtyFiles(repoDir)
         .filter((f) => f.endsWith(".rb") && fs.existsSync(path.join(repoDir, f)));
-      if (changedRbFiles.length > 0) {
-        await tracker.startStep(`Running RuboCop on ${changedRbFiles.length} changed Ruby file(s)`);
-        await runCmd("bundle", ["exec", "bin/rubocop", "-a", ...changedRbFiles], { cwd: repoDir });
+      if (dirtyRbFiles.length > 0) {
+        await tracker.startStep(`Running RuboCop on ${dirtyRbFiles.length} modified Ruby file(s)`);
+        await runCmd("bundle", ["exec", "bin/rubocop", "-a", ...dirtyRbFiles], { cwd: repoDir });
+        lintedRbFiles = dirtyRbFiles;
       }
 
       await tracker.startStep(`Committing & pushing branch ${branch}`);
@@ -668,7 +679,9 @@ async function runCloudWorker() {
       formatTurnFooter({
         summaryBullets: [
           `Updated \`${piece.kind === "sequence" ? "sequences" : "sketches"}/${piece.slug}/\` on \`${branch}\`.`,
-          "Linted changed Ruby files with `bin/rubocop -a`.",
+          ...(lintedRbFiles.length > 0
+            ? [`Linted ${lintedRbFiles.length} modified Ruby file(s) with \`bin/rubocop -a\`.`]
+            : []),
           `Published focused HTML preview & PNG thumbnail to \`${prefix}/\`.`
         ],
         options: [

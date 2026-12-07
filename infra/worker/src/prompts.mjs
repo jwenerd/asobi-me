@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export function resolveSkillPaths({ mode, skillName, buildTarget, triggerBody }) {
+export function resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles = [] }) {
   if (mode === "skill" && skillName) {
     return [`.agents/skills/${skillName}/SKILL.md`];
   }
@@ -15,6 +15,14 @@ export function resolveSkillPaths({ mode, skillName, buildTarget, triggerBody })
     return [".agents/skills/sequence-build/SKILL.md", ".agents/skills/studio-sequences/SKILL.md"];
   }
   if (mode === "pr_iterate") {
+    const hasSequence = existingBranchFiles.some((f) => String(f).startsWith("sequences/"));
+    const hasSketch = existingBranchFiles.some((f) => String(f).startsWith("sketches/"));
+    if (hasSequence && !hasSketch) {
+      return [".agents/skills/sequence-build/SKILL.md", ".agents/skills/studio-sequences/SKILL.md"];
+    }
+    if (hasSketch && !hasSequence) {
+      return [".agents/skills/sketch-build/SKILL.md", ".agents/skills/asobi/SKILL.md"];
+    }
     return [
       ".agents/skills/sketch-build/SKILL.md",
       ".agents/skills/sequence-build/SKILL.md",
@@ -181,7 +189,7 @@ function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranch
     "## Task: Iterate on Existing Sketch or Sequence PR",
     changedHint,
     "- Apply the user's latest feedback to the sketch/sequence and update its `SPEC.md` if needed.",
-    "- Run `bin/rubocop <changed .rb files>` (only on files you created/modified) and `bundle exec bin/export <slug>` and fix any issues until both pass (skip `rake test`).",
+    "- If you modified `.rb` files in this turn, run `bin/rubocop <changed .rb files>` (skip RuboCop if no `.rb` files changed) and `bundle exec bin/export <slug>` until clean (skip `rake test`).",
     "- Output a concise summary of the edits and verification results."
   ].filter(Boolean).join("\n");
 }
@@ -207,7 +215,7 @@ export function buildAgentPrompt({
   existingBranchFiles = [],
   repoDir = null
 }) {
-  const skills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody });
+  const skills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles });
   const sortedSkills = [...skills].sort();
   const inlined = inlineMarkdownFiles(repoDir, ["AGENTS.md", ...sortedSkills]);
   const repoMap = buildRepoMap(repoDir);
@@ -269,7 +277,7 @@ export function buildResumePrompt({
   repoDir = null,
   loadedSkills = []
 }) {
-  const requiredSkills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody });
+  const requiredSkills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles });
   const loadedSet = new Set(loadedSkills);
   const deltaSkills = requiredSkills.filter((s) => !loadedSet.has(s)).sort();
   const inlinedDelta = deltaSkills.length > 0
