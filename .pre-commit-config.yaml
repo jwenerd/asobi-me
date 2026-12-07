@@ -24,3 +24,15 @@ repos:
         entry: bin/rubocop -a --force-exclusion
         language: system
         types: [ruby]
+      - id: terraform-check
+        name: terraform (fmt & validate)
+        entry: infra/hooks/check-terraform
+        language: system
+        files: '^infra/deploy/terraform/.*\.tf$'
+        pass_filenames: false
+      - id: cloud-deploy-reminder
+        name: cloud deploy reminder (non-blocking)
+        entry: infra/hooks/cloud-deploy-reminder
+        language: system
+        files: '^(Gemfile\.lock|package-lock\.json|infra/docker/|infra/worker/|infra/webhook/|infra/deploy/terraform/)'
+        verbose: true
