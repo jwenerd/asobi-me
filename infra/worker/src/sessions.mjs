@@ -31,10 +31,11 @@ export function hasGeminiChatFiles(geminiTmpDir) {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
+        if (dir === geminiTmpDir && entry.name === "bin") continue;
         stack.push(full);
       } else if (entry.isFile()) {
         const parentName = path.basename(dir);
-        if (parentName === "chats" && entry.name.endsWith(".json")) {
+        if (parentName === "chats" && /\.jsonl?$/i.test(entry.name)) {
           return true;
         }
       }
@@ -45,6 +46,8 @@ export function hasGeminiChatFiles(geminiTmpDir) {
 
 export function clearLocalGeminiSessions(geminiTmpDir = getGeminiTmpDir()) {
   fs.rmSync(geminiTmpDir, { recursive: true, force: true });
+  const projectsPath = path.join(path.dirname(geminiTmpDir), "projects.json");
+  fs.rmSync(projectsPath, { force: true });
 }
 
 export async function downloadSession({
@@ -68,6 +71,16 @@ export async function downloadSession({
     meta = null;
   }
 
+  let extraCount = 0;
+  const projectsPath = path.join(path.dirname(geminiTmpDir), "projects.json");
+  try {
+    fs.mkdirSync(path.dirname(projectsPath), { recursive: true });
+    await storage.bucket(bucketName).file(`${basePrefix}/projects.json`).download({ destination: projectsPath });
+    extraCount += 1;
+  } catch {
+    // Optional; older sessions or fresh runs may not have projects.json
+  }
+
   const { downloaded } = await downloadDirectory({
     bucketName,
     prefix: `${basePrefix}/gemini-tmp`,
@@ -78,7 +91,7 @@ export async function downloadSession({
   return {
     resumedAvailable: hasGeminiChatFiles(geminiTmpDir),
     meta,
-    downloadedCount: downloaded.length
+    downloadedCount: downloaded.length + extraCount
   };
 }
 
@@ -101,9 +114,21 @@ export async function uploadSession({
       bucketName,
       localDir: geminiTmpDir,
       prefix: `${basePrefix}/gemini-tmp`,
+      excludeTopDirs: ["bin"],
       storage
     });
     uploadedCount += res.uploaded.length;
+  }
+
+  const projectsPath = path.join(path.dirname(geminiTmpDir), "projects.json");
+  if (fs.existsSync(projectsPath)) {
+    await uploadFile({
+      bucketName,
+      localPath: projectsPath,
+      objectPath: `${basePrefix}/projects.json`,
+      storage
+    });
+    uploadedCount += 1;
   }
 
   const tmpMetaDir = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-session-meta-"));

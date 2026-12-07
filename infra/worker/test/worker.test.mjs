@@ -256,7 +256,7 @@ test("resolveSessionKey and hasGeminiChatFiles unify Issue -> PR sessions", () =
     const chatsDir = path.join(tmpDir, "abc123", "chats");
     fs.mkdirSync(chatsDir, { recursive: true });
     assert.equal(hasGeminiChatFiles(tmpDir), false);
-    fs.writeFileSync(path.join(chatsDir, "session-1.json"), "{}");
+    fs.writeFileSync(path.join(chatsDir, "session-1.jsonl"), "{}\n");
     assert.equal(hasGeminiChatFiles(tmpDir), true);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
