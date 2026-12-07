@@ -16,6 +16,13 @@ module Studio
     IGNORED_ASSET_FILES = %w[.gitkeep .DS_Store].freeze
     IGNORED_SKETCH_FILES = %w[SPEC.md .DS_Store].freeze
     RESERVED_EXPORT_DIRS = %w[sequences].freeze
+    EXCLUDED_LIB_FILES = %w[
+      lib/studio/site_builder.rb
+      lib/studio/loop_renderer.rb
+    ].freeze
+    EXCLUDED_LIB_PREFIXES = %w[
+      lib/studio/sequence/
+    ].freeze
 
     Result = Data.define(:slug, :sketch_path, :outputs, :cached)
 
@@ -108,6 +115,18 @@ module Studio
       sha = Digest::SHA256.new
       sha.update("#{CACHE_VERSION}|at=#{at.nil? ? 'nil' : format('%.6f', Float(at))}|svg_still=#{svg_still}\n")
 
+      source_files_for(sketch_path).each do |file|
+        rel = file.sub("#{ROOT}/", "")
+        sha.update(rel)
+        sha.update("\0")
+        sha.file(file)
+        sha.update("\0")
+      end
+
+      sha.hexdigest
+    end
+
+    def source_files_for(sketch_path)
       sketch_dir = File.dirname(File.expand_path(sketch_path))
       files = []
 
@@ -116,8 +135,18 @@ module Studio
         files << lockfile if File.file?(lockfile)
       end
 
-      files.concat(Dir.glob(File.join(ROOT, "lib", "**", "*.rb")))
-      files.concat(Dir.glob(File.join(ROOT, "lib", "**", "*.mjs")))
+      studio_entry = File.join(ROOT, "lib", "studio.rb")
+      files << studio_entry if File.file?(studio_entry)
+
+      Dir.glob(File.join(ROOT, "lib", "studio", "**", "*.rb")).each do |file|
+        rel = file.sub("#{ROOT}/", "")
+        next if EXCLUDED_LIB_FILES.include?(rel)
+        next if EXCLUDED_LIB_PREFIXES.any? { |prefix| rel.start_with?(prefix) }
+
+        files << file
+      end
+
+      files.concat(Dir.glob(File.join(ROOT, "lib", "studio", "typography", "*.mjs")))
       files.concat(
         Dir.glob(File.join(ROOT, "assets", "**", "*")).select do |f|
           File.file?(f) && !IGNORED_ASSET_FILES.include?(File.basename(f))
@@ -129,15 +158,7 @@ module Studio
         end
       )
 
-      files.uniq.sort.each do |file|
-        rel = file.sub("#{ROOT}/", "")
-        sha.update(rel)
-        sha.update("\0")
-        sha.file(file)
-        sha.update("\0")
-      end
-
-      sha.hexdigest
+      files.select { |f| File.file?(f) }.uniq.sort
     end
 
     def read_valid_cache(meta_path, out_dir, expected_digest)
