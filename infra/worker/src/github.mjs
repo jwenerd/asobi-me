@@ -74,8 +74,22 @@ export async function getIssue({ repoSlug, issueNumber, token }) {
   return ghFetch(`/repos/${repoSlug}/issues/${issueNumber}`, { token });
 }
 
-export async function listIssueComments({ repoSlug, issueNumber, token }) {
-  return ghFetch(`/repos/${repoSlug}/issues/${issueNumber}/comments?per_page=100`, { token });
+export async function getComment({ repoSlug, commentId, token }) {
+  return ghFetch(`/repos/${repoSlug}/issues/comments/${commentId}`, { token });
+}
+
+export async function listIssueComments({ repoSlug, issueNumber, token, maxPages = 10 }) {
+  const all = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const batch = await ghFetch(
+      `/repos/${repoSlug}/issues/${issueNumber}/comments?per_page=100&page=${page}`,
+      { token }
+    );
+    if (!Array.isArray(batch) || batch.length === 0) break;
+    all.push(...batch);
+    if (batch.length < 100) break;
+  }
+  return all;
 }
 
 export async function getPullRequest({ repoSlug, prNumber, token }) {

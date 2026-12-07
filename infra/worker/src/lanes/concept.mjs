@@ -10,7 +10,7 @@ export async function runConceptLane({
   sessionsBucket,
   resetSession,
   issue,
-  comments,
+  loadComments,
   attachmentPaths,
   triggerSource,
   repoDir,
@@ -28,7 +28,7 @@ export async function runConceptLane({
     skillName,
     buildTarget,
     issue,
-    comments,
+    loadComments,
     attachmentPaths,
     triggerBody: triggerSource,
     repoDir,
@@ -36,6 +36,6 @@ export async function runConceptLane({
     attachmentDirs,
     tracker
   });
-  const finalReply = ensureUxFooter(rawReply, { isConcept: true, issueNumber });
+  const finalReply = ensureUxFooter(rawReply, { issueNumber });
   await publishFinalReply({ targetIssueNumber: issueNumber, body: finalReply, replaceStatus: true });
 }

@@ -1,9 +1,8 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { Storage } from "@google-cloud/storage";
 
-import { downloadDirectory, uploadDirectory, uploadFile } from "./gcs.mjs";
+import { downloadDirectory, getDefaultStorage, uploadDirectory, uploadFile } from "./gcs.mjs";
 
 export function resolveSessionKey({ issueNumber = null, prNumber = null, prHeadRef = "", prBody = "" } = {}) {
   if (prNumber) {
@@ -54,7 +53,7 @@ export async function downloadSession({
   bucketName,
   sessionKey,
   geminiTmpDir = getGeminiTmpDir(),
-  storage = new Storage()
+  storage = getDefaultStorage()
 }) {
   if (!bucketName || !sessionKey) {
     return { resumedAvailable: false, meta: null, downloadedCount: 0 };
@@ -100,7 +99,7 @@ export async function uploadSession({
   sessionKey,
   geminiTmpDir = getGeminiTmpDir(),
   meta = {},
-  storage = new Storage()
+  storage = getDefaultStorage()
 }) {
   if (!bucketName || !sessionKey) {
     return { uploadedCount: 0 };

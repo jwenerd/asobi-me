@@ -36,6 +36,32 @@ function walkFiles(dir, { excludeTopDirs = [] } = {}) {
   return results;
 }
 
+let defaultStorageInstance = null;
+
+export function getDefaultStorage() {
+  if (!defaultStorageInstance) {
+    defaultStorageInstance = new Storage();
+  }
+  return defaultStorageInstance;
+}
+
+async function mapWithConcurrency(items, limit, fn) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+
+  async function worker() {
+    while (nextIndex < items.length) {
+      const idx = nextIndex;
+      nextIndex += 1;
+      results[idx] = await fn(items[idx], idx);
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(limit, items.length) }, () => worker());
+  await Promise.all(workers);
+  return results;
+}
+
 export function publicGcsUrl(bucketName, objectPath) {
   return `https://storage.googleapis.com/${bucketName}/${objectPath}`;
 }
@@ -47,7 +73,7 @@ export async function uploadFile({
   cacheControl = "no-cache, max-age=0",
   contentDisposition = undefined,
   contentType = contentTypeFor(localPath),
-  storage = new Storage()
+  storage = getDefaultStorage()
 }) {
   const bucket = storage.bucket(bucketName);
   const metadata = {
@@ -69,18 +95,18 @@ export async function uploadDirectory({
   localDir,
   prefix,
   excludeTopDirs = [],
-  storage = new Storage()
+  concurrency = 6,
+  storage = getDefaultStorage()
 }) {
   const cleanPrefix = prefix.replace(/^\/+|\/+$/g, "");
   const files = walkFiles(localDir, { excludeTopDirs });
-  const uploaded = [];
 
-  for (const localPath of files) {
+  const uploaded = await mapWithConcurrency(files, concurrency, async (localPath) => {
     const rel = path.relative(localDir, localPath).split(path.sep).join("/");
     const objectPath = `${cleanPrefix}/${rel}`;
     const url = await uploadFile({ bucketName, localPath, objectPath, storage });
-    uploaded.push({ rel, objectPath, url });
-  }
+    return { rel, objectPath, url };
+  });
 
   return {
     uploaded,
@@ -88,22 +114,31 @@ export async function uploadDirectory({
   };
 }
 
-export async function downloadDirectory({ bucketName, prefix, localDir, storage = new Storage() }) {
+export async function downloadDirectory({
+  bucketName,
+  prefix,
+  localDir,
+  concurrency = 6,
+  storage = getDefaultStorage()
+}) {
   const cleanPrefix = prefix.replace(/^\/+|\/+$/g, "");
   const listPrefix = cleanPrefix ? `${cleanPrefix}/` : "";
   const bucket = storage.bucket(bucketName);
   const [files] = await bucket.getFiles({ prefix: listPrefix });
-  const downloaded = [];
 
+  const targets = [];
   for (const file of files) {
     if (file.name.endsWith("/")) continue;
     const rel = listPrefix ? file.name.slice(listPrefix.length) : file.name;
     if (!rel || rel.includes("..")) continue;
-    const localPath = path.join(localDir, ...rel.split("/"));
+    targets.push({ file, rel, localPath: path.join(localDir, ...rel.split("/")) });
+  }
+
+  const downloaded = await mapWithConcurrency(targets, concurrency, async ({ file, rel, localPath }) => {
     fs.mkdirSync(path.dirname(localPath), { recursive: true });
     await file.download({ destination: localPath });
-    downloaded.push({ rel, objectPath: file.name, localPath });
-  }
+    return { rel, objectPath: file.name, localPath };
+  });
 
   return { downloaded };
 }
@@ -112,7 +147,7 @@ function isNotFoundError(err) {
   return err?.code === 404 || err?.status === 404 || /\b404\b/.test(String(err?.message ?? ""));
 }
 
-export async function downloadJsonIfExists({ bucketName, objectPath, storage = new Storage() }) {
+export async function downloadJsonIfExists({ bucketName, objectPath, storage = getDefaultStorage() }) {
   const file = storage.bucket(bucketName).file(objectPath);
   try {
     const [contents] = await file.download();
@@ -128,7 +163,7 @@ export async function uploadJson({
   objectPath,
   data,
   cacheControl = "public, max-age=60",
-  storage = new Storage()
+  storage = getDefaultStorage()
 }) {
   const file = storage.bucket(bucketName).file(objectPath);
   const body = `${JSON.stringify(data, null, 2)}\n`;
@@ -143,13 +178,13 @@ export async function uploadJson({
   return publicGcsUrl(bucketName, objectPath);
 }
 
-export async function objectExists({ bucketName, objectPath, storage = new Storage() }) {
+export async function objectExists({ bucketName, objectPath, storage = getDefaultStorage() }) {
   const file = storage.bucket(bucketName).file(objectPath);
   const [exists] = await file.exists();
   return Boolean(exists);
 }
 
-export async function deleteObjectIfExists({ bucketName, objectPath, storage = new Storage() }) {
+export async function deleteObjectIfExists({ bucketName, objectPath, storage = getDefaultStorage() }) {
   const file = storage.bucket(bucketName).file(objectPath);
   try {
     await file.delete({ ignoreNotFound: true });

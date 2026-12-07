@@ -136,4 +136,12 @@ task :test do
   end
 end
 
+namespace :test do
+  desc "Run cloud agent Node.js unit tests (infra/webhook + infra/worker)"
+  task :infra do
+    sh("node", "--test", *Dir.glob(File.join(Studio::ROOT, "infra", "webhook", "test", "*.test.mjs")))
+    sh("node", "--test", *Dir.glob(File.join(Studio::ROOT, "infra", "worker", "test", "*.test.mjs")))
+  end
+end
+
 task default: :list

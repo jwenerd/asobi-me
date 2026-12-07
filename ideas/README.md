@@ -50,7 +50,7 @@ Engineering features, plugins, studio tooling, and hygiene items that unlock cre
 | [Interactive Parameter Playground (`Studio.params`)](./technical/parameter-playground.md) | CLI & Studio DSL | Proposed | Live browser sliders/color pickers, 2-phase preview/steps, presets, and MIDI Learn |
 | [Audio Input Picker, Live Meters & Silent Testing Panel](./technical/audio-testing-panel.md) | Tooling | Proposed | Audio device selector, FFT bars, drag-and-drop track test, silent signal faders |
 | [Sequence Cache Inputs & Deterministic Load Order](./technical/sequence-cache-and-load-hygiene.md) | Hygiene | Proposed | Sort `Dir.glob` in `Sequence.load`; hash `preview.html.erb` & `chrome_rasterizer.mjs` |
-| [Cloud Agent Worker & Webhook Hygiene](./technical/cloud-agent-worker-hygiene.md) | Cloud Infra | Proposed | Lazy comment fetching, parallel GCS transfers + shared `Storage` singleton, cross-mode cache prefix, `infra/shared/` dedup |
+| [Cloud Agent Worker & Webhook Hygiene](./technical/cloud-agent-worker-hygiene.md) | Cloud Infra | In Progress | Steps A & C shipped; Step B (`infra/shared/` dedup for webhook + worker) remaining |
 | [Shared `lib/studio/` Primitives & Approved Gems](./technical/shared-primitives-and-gems.md) | Core Library | Proposed (Living) | Triggers for `geom2d`, `perlin_noise`, `vector2d` + Rule-of-Two watch list (`Camera25D`, `toroidal_wrap`, 3D projection) |
 
 ---
