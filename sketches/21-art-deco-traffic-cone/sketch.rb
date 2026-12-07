@@ -5,8 +5,8 @@ require_relative "../../lib/studio"
 # 21 — Art Deco Traffic Cone
 # Vintage New Yorker–style Art Deco nocturne (360x360 square editorial spot, 16.0s seamless loop):
 # a finite line of five faceted geometric traffic cones recedes diagonally toward a 1930s skyline
-# beneath brass streetlamp cones while slanted rain, drifting leaves, and shadow bands pass by,
-# punctuated once per loop by a sweeping coupe headlight beam and staggered cone wake wobble.
+# beneath tall brass streetlamp cones while slanted rain, drifting leaves, and shadow bands pass by,
+# punctuated once per loop by a dramatic Art Deco lightning bolt illuminating the entire city and road.
 
 module ArtDecoTrafficCone
   # Limited Deco Night Print Palette
@@ -27,12 +27,12 @@ module ArtDecoTrafficCone
   CREAM         = "#f4e8c1"
   CREAM_SHADE   = "#b8ad8f"
   CREAM_FLASH   = "#fff8e4"
+  STORM_SILVER  = "#dbe4f2"
 
   CONE_ORANGE   = "#d95626"
   CONE_BRIGHT   = "#f2783b"
   CONE_SHADE    = "#8c331c"
   CONE_BASE     = "#342024"
-  TAIL_CRIMSON  = "#e04832"
   SHADOW_INK    = "#090b12"
 
   LOOP_DURATION = 16.0
@@ -68,6 +68,24 @@ module ArtDecoTrafficCone
   LAMPS = [
     { x: -126.0, y: 72.0, scale: 1.00 },
     { x: -46.0,  y: 18.0, scale: 0.56 }
+  ].freeze
+
+  # Stylized geometric Art Deco lightning bolt spine and secondary fork behind the skyline.
+  BOLT_MAIN = [
+    [68.0, -158.0],
+    [52.0, -124.0],
+    [66.0, -116.0],
+    [40.0, -78.0],
+    [54.0, -72.0],
+    [28.0, -28.0],
+    [36.0, -10.0]
+  ].freeze
+
+  BOLT_FORK = [
+    [52.0, -124.0],
+    [30.0, -102.0],
+    [38.0, -98.0],
+    [18.0, -68.0]
   ].freeze
 
   Ease  = Studio::Ease
@@ -275,52 +293,52 @@ module ArtDecoTrafficCone
     Studio.compose(asphalt, road, sidewalk, curb, *seams, *dashes, horizon_rule)
   end
 
-  # Two receding Art Deco brass streetlamps with translucent triangular light cones.
+  # Two tall (1.5x) receding Art Deco brass streetlamps with translucent triangular light cones.
   def build_static_lamps
     LAMPS.map do |lamp|
       s = lamp[:scale]
       bx = lamp[:x]
       by = lamp[:y]
-      top_y = by - 118.0 * s
-      arm_x = bx + 18.0 * s
+      top_y = by - 177.0 * s
+      arm_x = bx + 24.0 * s
 
-      # Translucent triangular light cone falling onto the sidewalk & avenue.
+      # Translucent triangular light cone falling from the tall lamp onto sidewalk & avenue.
       light_cone = Geom.world_path(
         [
-          [arm_x - 3.0 * s, top_y + 4.0 * s],
-          [arm_x + 3.0 * s, top_y + 4.0 * s],
-          [arm_x + 54.0 * s, by + 26.0 * s],
-          [arm_x - 36.0 * s, by + 26.0 * s]
+          [arm_x - 3.5 * s, top_y + 5.0 * s],
+          [arm_x + 3.5 * s, top_y + 5.0 * s],
+          [arm_x + 70.0 * s, by + 30.0 * s],
+          [arm_x - 46.0 * s, by + 30.0 * s]
         ],
         closed: true
       ).colored(BRASS_GOLD).opacity(0.11)
 
       # Soft warm pool on the wet pavement.
-      pool = Asobi.ellipse(42.0 * s, 10.0 * s)
+      pool = Asobi.ellipse(52.0 * s, 12.0 * s)
                .colored(BRASS_GOLD)
                .opacity(0.10)
-               .move(right: arm_x + 8.0 * s, down: by + 24.0 * s)
+               .move(right: arm_x + 12.0 * s, down: by + 27.0 * s)
 
-      # Fluted Deco pole + stepped base + angled lantern arm.
+      # Tall fluted Deco pole + stepped base + angled lantern arm.
       pole = Geom.world_path(
-        [[bx - 2.4 * s, by], [bx - 1.3 * s, top_y], [bx + 1.3 * s, top_y], [bx + 2.4 * s, by]],
+        [[bx - 2.8 * s, by], [bx - 1.5 * s, top_y], [bx + 1.5 * s, top_y], [bx + 2.8 * s, by]],
         closed: true
       ).colored(BRASS_DIM)
 
-      plinth = Asobi.rect(8.0 * s, 6.0 * s).colored(BRASS_DIM).move(right: bx, down: by - 2.0 * s)
+      plinth = Asobi.rect(9.5 * s, 8.0 * s).colored(BRASS_DIM).move(right: bx, down: by - 3.0 * s)
 
       arm = Geom.world_path(
-        [[bx, top_y + 2.0 * s], [arm_x, top_y - 2.0 * s], [arm_x, top_y + 3.0 * s]],
+        [[bx, top_y + 2.5 * s], [arm_x, top_y - 2.5 * s], [arm_x, top_y + 4.0 * s]],
         closed: false
-      ).stroke(BRASS_GOLD, width: 1.8 * s)
+      ).stroke(BRASS_GOLD, width: 2.0 * s)
 
       hood = Geom.world_path(
-        [[arm_x - 7.5 * s, top_y + 3.0 * s], [arm_x, top_y - 3.5 * s], [arm_x + 7.5 * s, top_y + 3.0 * s]],
+        [[arm_x - 8.5 * s, top_y + 4.0 * s], [arm_x, top_y - 4.0 * s], [arm_x + 8.5 * s, top_y + 4.0 * s]],
         closed: true
       ).colored(BRASS_DIM)
 
-      bulb = Asobi.circle(3.6 * s).colored(CREAM).move(right: arm_x, down: top_y + 4.5 * s)
-      glow = Asobi.circle(8.5 * s).colored(BRASS_GOLD).opacity(0.28).move(right: arm_x, down: top_y + 4.5 * s)
+      bulb = Asobi.circle(4.0 * s).colored(CREAM).move(right: arm_x, down: top_y + 5.5 * s)
+      glow = Asobi.circle(10.0 * s).colored(BRASS_GOLD).opacity(0.28).move(right: arm_x, down: top_y + 5.5 * s)
 
       Studio.compose(light_cone, pool, pole, plinth, arm, glow, bulb, hood)
     end.sum(Asobi.nothing)
@@ -368,9 +386,86 @@ module ArtDecoTrafficCone
     g1 + g2
   end
 
-  # Computes the once-per-loop sweeping coupe headlight envelope for a given phase offset.
-  def headlight_envelope(t, offset = 0.0)
-    Ease.periodic_pulse(t, 0.69 + offset, 0.045, 0.095)
+  # Once-per-loop double-flicker lightning flash envelope peaking at t = 0.6875 (11.0s).
+  def lightning_flash(t)
+    primary  = Ease.periodic_pulse(t, 0.6875, 0.008, 0.028)
+    restrike = Ease.periodic_pulse(t, 0.722, 0.006, 0.024) * 0.68
+    Ease.clamp(primary + restrike)
+  end
+
+  # Full-sky illumination + crisp geometric Art Deco lightning bolt behind the skyline.
+  def render_lightning_sky(t)
+    flash = lightning_flash(t)
+    return Asobi.nothing if flash <= 0.005
+
+    # Sheet-lightning sky wash lighting up the entire night sky above the horizon.
+    sky_wash = Geom.world_path(
+      [[-160.0, -160.0], [160.0, -160.0], [160.0, HORIZON_Y + 4.0], [-160.0, HORIZON_Y + 4.0]],
+      closed: true
+    ).colored(STORM_SILVER).opacity(0.62 * flash)
+
+    # Radial burst centered near the bolt strike behind the skyline.
+    sky_burst = Asobi.circle(135.0)
+                  .colored(CREAM_FLASH)
+                  .opacity(0.38 * flash)
+                  .move(right: 46.0, down: -96.0)
+
+    # Crisp geometric lightning bolt & secondary fork with bright halo.
+    main_halo = Geom.world_path(BOLT_MAIN, closed: false)
+                  .stroke(STORM_SILVER, width: 7.5)
+                  .opacity(0.42 * flash)
+    main_core = Geom.world_path(BOLT_MAIN, closed: false)
+                  .stroke(CREAM_FLASH, width: 2.6)
+                  .opacity(0.98 * flash)
+
+    fork_halo = Geom.world_path(BOLT_FORK, closed: false)
+                  .stroke(STORM_SILVER, width: 4.5)
+                  .opacity(0.35 * flash)
+    fork_core = Geom.world_path(BOLT_FORK, closed: false)
+                  .stroke(CREAM_FLASH, width: 1.5)
+                  .opacity(0.92 * flash)
+
+    Studio.compose(sky_wash, sky_burst, main_halo, fork_halo, main_core, fork_core)
+  end
+
+  # City-wide and full-road illumination during the lightning flash (roof rims + wet street glare).
+  def render_lightning_city_and_road(t)
+    flash = lightning_flash(t)
+    return Asobi.nothing if flash <= 0.005
+
+    # Bright silver-cream rim highlights catching the tops and setbacks of every skyline tower.
+    skyline_rims = BUILDINGS.map do |x0, x1, top_y, inset, step_h, _color|
+      pts = [
+        [x0, top_y + step_h],
+        [x0 + inset, top_y + step_h],
+        [x0 + inset, top_y],
+        [x1 - inset, top_y],
+        [x1 - inset, top_y + step_h],
+        [x1, top_y + step_h]
+      ]
+      Geom.world_path(pts, closed: false)
+        .stroke(CREAM_FLASH, width: 1.3)
+        .opacity(0.75 * flash)
+    end
+
+    # Full wet road & sidewalk glare wash illuminating the entire avenue.
+    road_glare = Geom.world_path(
+      [[-160.0, HORIZON_Y], [160.0, HORIZON_Y], [160.0, 160.0], [-160.0, 160.0]],
+      closed: true
+    ).colored(STORM_SILVER).opacity(0.36 * flash)
+
+    # Specular wet-asphalt reflection sheen down the center of the avenue.
+    wet_sheen = Geom.world_path(
+      [[VP_X - 10.0, VP_Y], [VP_X + 18.0, VP_Y], [148.0, 160.0], [-128.0, 160.0]],
+      closed: true
+    ).colored(CREAM_FLASH).opacity(0.24 * flash)
+
+    # Bright curb glint catching the overhead flash.
+    curb_glint = Geom.world_path([[-156.0, 122.0], [VP_X, VP_Y]], closed: false)
+                   .stroke(CREAM_FLASH, width: 1.8)
+                   .opacity(0.72 * flash)
+
+    Studio.compose(*skyline_rims, road_glare, wet_sheen, curb_glint)
   end
 
   # Twinkling 4-point Deco stars in the night sky.
@@ -406,20 +501,20 @@ module ArtDecoTrafficCone
     bx = cone[:x]
     by = cone[:y]
 
-    # Ambient breeze + staggered gust sway + once-per-loop headlight wake wobble.
+    # Ambient breeze + staggered gust sway + subtle thunder-gust shudder after lightning strike.
     t_local = (t - cone[:lag]) % 1.0
     breath = Math.sin(t_local * Ease::TAU * 2.0 + idx * 0.55) * 1.4
     gust = wind_gust(t_local) * (2.8 + 0.6 * Math.sin(t_local * Ease::TAU * 6.0))
 
-    flash = headlight_envelope(t, idx * 0.014)
-    wake_env = Ease.periodic_pulse(t, 0.725 + idx * 0.015, 0.025, 0.090)
-    wake_wobble = wake_env * Math.sin((t - 0.70 - idx * 0.015) * Ease::TAU * 14.0) * 6.8
+    flash = lightning_flash(t)
+    thunder_env = Ease.periodic_pulse(t, 0.72 + idx * 0.012, 0.015, 0.075)
+    thunder_tremble = thunder_env * Math.sin((t - 0.69) * Ease::TAU * 16.0 + idx * 0.7) * 4.2
 
-    tilt_deg = breath + gust + wake_wobble
+    tilt_deg = breath + gust + thunder_tremble
 
-    # Angular cast shadow on the wet pavement (swings & deepens during headlight pass).
-    shadow_reach = (42.0 + 18.0 * flash) * s
-    shadow_drop  = (14.0 - 5.0 * flash) * s
+    # Angular cast shadow on the wet pavement (sharpens & stretches slightly during lightning flash).
+    shadow_reach = (42.0 + 14.0 * flash) * s
+    shadow_drop  = (14.0 + 2.0 * flash) * s
     shadow_pts = [
       [bx - 12.0 * s, by + 2.0 * s],
       [bx + 12.0 * s, by + 2.0 * s],
@@ -428,17 +523,17 @@ module ArtDecoTrafficCone
     ]
     cast_shadow = Geom.world_path(shadow_pts, closed: true)
                     .colored(SHADOW_INK)
-                    .opacity(0.58 + 0.22 * flash)
+                    .opacity(0.58 + 0.28 * flash)
 
     # Local cone geometry centered at pivot [0, 0] (base bottom) extending upward into -y.
     h      = 58.0 * s
     bot_hw = 14.0 * s
     top_hw = 3.2 * s
 
-    lit_col   = Color.lerp(CONE_ORANGE, CONE_BRIGHT, flash * 0.85)
-    shade_col = Color.lerp(CONE_SHADE, CONE_ORANGE, flash * 0.45)
+    lit_col   = Color.lerp(CONE_ORANGE, CONE_BRIGHT, flash * 0.90)
+    shade_col = Color.lerp(CONE_SHADE, CONE_ORANGE, flash * 0.50)
     band_lit  = Color.lerp(CREAM, CREAM_FLASH, flash)
-    band_shd  = Color.lerp(CREAM_SHADE, CREAM_FLASH, flash * 0.75)
+    band_shd  = Color.lerp(CREAM_SHADE, CREAM_FLASH, flash * 0.85)
 
     # Weighted Art Deco trapezoidal rubber pedestal.
     base_pad = Geom.world_path(
@@ -448,7 +543,7 @@ module ArtDecoTrafficCone
     base_rim = Geom.world_path(
       [[-15.0 * s, -4.5 * s], [15.0 * s, -4.5 * s], [14.0 * s, -2.5 * s], [-14.0 * s, -2.5 * s]],
       closed: true
-    ).colored(BRASS_DIM).opacity(0.45 + 0.40 * flash)
+    ).colored(BRASS_DIM).opacity(0.45 + 0.45 * flash)
 
     # Two-tone faceted body (left lit face + right shaded face).
     left_face = Geom.world_path(
@@ -476,7 +571,7 @@ module ArtDecoTrafficCone
     # Crisp Deco center ridge highlight + top rim.
     ridge = Geom.world_path([[0.0, -3.5 * s], [0.0, -h]], closed: false)
               .stroke(CREAM_FLASH, width: 0.7 * s)
-              .opacity(0.25 + 0.55 * flash)
+              .opacity(0.25 + 0.65 * flash)
     cap = Asobi.ellipse(top_hw, 1.3 * s).colored(CONE_BASE).move(up: h)
 
     # Pivot cone around its base center [0, 0] and place in world space.
@@ -495,60 +590,10 @@ module ArtDecoTrafficCone
     end.sum(Asobi.nothing)
   end
 
-  # Once-per-loop surprise accent: sweeping Deco coupe twin headlight wedge + crimson taillight glint.
-  def render_headlight_sweep(t)
-    env = Ease.periodic_pulse(t, 0.69, 0.055, 0.085)
-    return Asobi.nothing if env <= 0.005
-
-    # Sweep progress from lower-right foreground across the 5 cones toward the horizon.
-    progress = Ease.remap(t, 0.635, 0.775, 0.0, 1.0)
-    ease_p = Ease.in_out_cubic(progress)
-
-    origin_x = Ease.lerp(185.0, 62.0, ease_p)
-    origin_y = Ease.lerp(158.0, 2.0, ease_p)
-    target_x = Ease.lerp(-140.0, 36.0, ease_p)
-    target_y = Ease.lerp(148.0, 4.0, ease_p)
-
-    # Outer warm-brass headlight wedge.
-    outer_beam = Geom.world_path(
-      [
-        [origin_x, origin_y - 10.0],
-        [origin_x + 12.0, origin_y + 14.0],
-        [target_x - 36.0, target_y + 42.0],
-        [target_x - 16.0, target_y - 34.0]
-      ],
-      closed: true
-    ).colored(BRASS_GOLD).opacity(0.26 * env)
-
-    # Bright cream inner headlight core.
-    inner_beam = Geom.world_path(
-      [
-        [origin_x, origin_y - 4.0],
-        [origin_x + 6.0, origin_y + 6.0],
-        [target_x - 24.0, target_y + 18.0],
-        [target_x - 14.0, target_y - 14.0]
-      ],
-      closed: true
-    ).colored(CREAM_FLASH).opacity(0.32 * env)
-
-    # Crisp crimson taillight glint streaking away toward the vanishing point as the beam exits.
-    tail_env = Ease.periodic_pulse(t, 0.745, 0.025, 0.045)
-    taillight = if tail_env > 0.01
-                  tx = Ease.lerp(122.0, VP_X + 6.0, Ease.remap(t, 0.71, 0.79, 0.0, 1.0))
-                  ty = Ease.lerp(92.0, VP_Y + 4.0, Ease.remap(t, 0.71, 0.79, 0.0, 1.0))
-                  dot = Asobi.circle(2.8 * (0.4 + 0.6 * tail_env)).colored(TAIL_CRIMSON).opacity(0.9 * tail_env)
-                  flare = Geom.star_spike(12.0 * tail_env, 1.4).colored(TAIL_CRIMSON).opacity(0.65 * tail_env)
-                  (dot + flare).move(right: tx, down: ty)
-                else
-                  Asobi.nothing
-                end
-
-    Studio.compose(outer_beam, inner_beam, taillight)
-  end
-
   # Passing slanted Art Deco rain streaks wrapping seamlessly on integer cycles.
   def render_rain(rain, t)
     gust = wind_gust(t)
+    flash = lightning_flash(t)
     dx = -11.0 - 4.0 * gust
     dy = 28.0
 
@@ -557,11 +602,12 @@ module ArtDecoTrafficCone
       x = ((drop[:x0] + 180.0 - u * 120.0) % 360.0) - 180.0
       y = ((drop[:y0] + 170.0 + u * 340.0) % 340.0) - 170.0
       scale = drop[:len] / 28.0
-      color = drop[:brass] ? BRASS_GOLD : CREAM
+      base_col = drop[:brass] ? BRASS_GOLD : CREAM
+      color = flash > 0.05 ? Color.lerp(base_col, CREAM_FLASH, flash * 0.85) : base_col
 
       Geom.world_path([[x, y], [x + dx * scale, y + dy * scale]], closed: false)
-        .stroke(color, width: 0.85)
-        .opacity(drop[:opacity] + 0.08 * gust)
+        .stroke(color, width: 0.85 + 0.35 * flash)
+        .opacity(Ease.clamp(drop[:opacity] + 0.08 * gust + 0.45 * flash, 0.0, 0.92))
     end.sum(Asobi.nothing)
   end
 
@@ -575,17 +621,16 @@ module ArtDecoTrafficCone
       s = leaf[:size]
 
       # Crisp Art Deco kite/diamond leaf silhouette.
-      kite = Geom.world_path([[0.0, -s], [s * 0.55, 0.0], [0.0, s * 1.15], [-s * 0.55, 0.0]], closed: true)
-               .colored(leaf[:color])
-               .opacity(0.86)
-               .rotate(rot)
-               .move(right: x, down: y)
-      kite
+      Geom.world_path([[0.0, -s], [s * 0.55, 0.0], [0.0, s * 1.15], [-s * 0.55, 0.0]], closed: true)
+        .colored(leaf[:color])
+        .opacity(0.86)
+        .rotate(rot)
+        .move(right: x, down: y)
     end.sum(Asobi.nothing)
   end
 end
 
-Studio.sketch(preset: :square, on: ArtDecoTrafficCone::INK_NIGHT, grain: true, seed: ArtDecoTrafficCone::SEED) do |_s|
+Studio.sketch(preset: :square, on: ArtDecoTrafficCone::INK_NIGHT, grain: false, seed: ArtDecoTrafficCone::SEED) do |_s|
   particles      = ArtDecoTrafficCone.build_particles
   static_sky     = ArtDecoTrafficCone.build_static_sky
   static_skyline = ArtDecoTrafficCone.build_static_skyline
@@ -597,13 +642,14 @@ Studio.sketch(preset: :square, on: ArtDecoTrafficCone::INK_NIGHT, grain: true, s
     Studio.compose(
       static_sky,
       ArtDecoTrafficCone.render_stars(particles[:stars], t),
+      ArtDecoTrafficCone.render_lightning_sky(t),
       static_skyline,
       static_street,
       ArtDecoTrafficCone.render_shadow_bands(t),
+      ArtDecoTrafficCone.render_lightning_city_and_road(t),
       static_lamps,
       ArtDecoTrafficCone.render_leaves(particles[:leaves], t, front: false),
       ArtDecoTrafficCone.render_cones(t),
-      ArtDecoTrafficCone.render_headlight_sweep(t),
       ArtDecoTrafficCone.render_rain(particles[:rain], t),
       ArtDecoTrafficCone.render_leaves(particles[:leaves], t, front: true),
       deco_frame
