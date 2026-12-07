@@ -72,15 +72,31 @@ if sketch_targets.empty? && sequence_targets.empty?
   exit 0
 end
 
+total_started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+stats = {
+  sketches:  { hit: 0, miss: 0, rebuilt: [] },
+  sequences: { hit: 0, miss: 0, rebuilt: [] }
+}
+
 sketch_targets.each do |sketch_path|
+  started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
   result = Studio::Exporter.export(
     sketch_path,
     at: options[:at],
     svg_still: options[:svg_still],
     force: options[:force]
   )
-  status = result.cached ? " (cached)" : ""
-  puts "[#{result.slug}]#{status}"
+  elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
+
+  if result.cached
+    stats[:sketches][:hit] += 1
+    puts "[#{result.slug}] [HIT]"
+  else
+    stats[:sketches][:miss] += 1
+    stats[:sketches][:rebuilt] << [result.slug, elapsed]
+    puts "[#{result.slug}] [MISS] (#{format('%.2fs', elapsed)})"
+  end
+
   result.outputs.each do |out|
     rel = out.sub("#{Studio::ROOT}/", "")
     size_kb = (File.size(out) / 1024.0).round(1)
@@ -89,13 +105,69 @@ sketch_targets.each do |sketch_path|
 end
 
 sequence_targets.each do |seq_path|
+  started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
   seq = Studio::Sequence.load(seq_path)
   result = Studio::Sequence::PreviewBuilder.build(seq, force: options[:force])
-  status = result.cached ? "cached, " : ""
-  puts "[#{result.slug}] (#{status}sequence, #{result.scene_count} scenes, #{format('%.2fs', result.total_duration)})"
+  elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
+  meta = "sequence, #{result.scene_count} scenes, #{format('%.2fs', result.total_duration)}"
+
+  if result.cached
+    stats[:sequences][:hit] += 1
+    puts "[#{result.slug}] [HIT] (#{meta})"
+  else
+    stats[:sequences][:miss] += 1
+    stats[:sequences][:rebuilt] << [result.slug, elapsed]
+    puts "[#{result.slug}] [MISS] (#{meta}, rendered in #{format('%.2fs', elapsed)})"
+  end
+
   [result.html_path, result.player_path, result.svg_path].each do |out|
     rel = out.sub("#{Studio::ROOT}/", "")
     size_kb = (File.size(out) / 1024.0).round(1)
     puts "  -> #{rel} (#{size_kb} KB)"
   end
+end
+
+total_elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - total_started_at
+total_hit = stats[:sketches][:hit] + stats[:sequences][:hit]
+total_miss = stats[:sketches][:miss] + stats[:sequences][:miss]
+
+puts "[export] summary: #{total_hit} cache hit(s), #{total_miss} cache miss(es) " \
+     "(sketches: #{stats[:sketches][:hit]} hit / #{stats[:sketches][:miss]} miss; " \
+     "sequences: #{stats[:sequences][:hit]} hit / #{stats[:sequences][:miss]} miss) " \
+     "in #{format('%.2fs', total_elapsed)}"
+
+summary_path = ENV.fetch("GITHUB_STEP_SUMMARY", "").strip
+unless summary_path.empty?
+  cache_status =
+    case ENV.fetch("ASOBI_EXPORTS_CACHE_HIT", nil)
+    when "true" then "exact hit (`actions/cache`)"
+    when "false" then "restore-key / miss (`actions/cache`)"
+    end
+
+  lines = []
+  lines << "### Export Cache Summary"
+  lines << ""
+  lines << "- **GitHub Actions cache**: #{cache_status}" if cache_status
+  lines << "- **Elapsed**: `#{format('%.2fs', total_elapsed)}`"
+  lines << ""
+  lines << "| Type | Total | Cache Hit | Cache Miss |"
+  lines << "| --- | ---: | ---: | ---: |"
+  sk = stats[:sketches]
+  sq = stats[:sequences]
+  lines << "| Sketches | #{sk[:hit] + sk[:miss]} | #{sk[:hit]} | #{sk[:miss]} |"
+  lines << "| Sequences | #{sq[:hit] + sq[:miss]} | #{sq[:hit]} | #{sq[:miss]} |"
+  lines << "| **Total** | **#{total_hit + total_miss}** | **#{total_hit}** | **#{total_miss}** |"
+
+  rebuilt_rows = stats[:sketches][:rebuilt].map { |slug, secs| "sketch `#{slug}` (`#{format('%.2fs', secs)}`)" } +
+                 stats[:sequences][:rebuilt].map { |slug, secs| "sequence `#{slug}` (`#{format('%.2fs', secs)}`)" }
+  lines << ""
+  if rebuilt_rows.empty?
+    lines << "All exports served from cache."
+  else
+    lines << "**Rebuilt (cache misses):**"
+    rebuilt_rows.each { |row| lines << "- #{row}" }
+  end
+  lines << ""
+
+  File.open(summary_path, "a", encoding: "UTF-8") { |f| f.write("#{lines.join("\n")}\n") }
 end
