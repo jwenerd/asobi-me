@@ -9,8 +9,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app/worker
 COPY infra/worker/package.json infra/worker/package-lock.json ./
 RUN npm ci --omit=dev
-COPY infra/worker/ ./
-RUN chmod +x /app/worker/run-agent
 
 RUN mkdir -p /root/.gemini && printf '%s\n' \
   '{' \
@@ -37,5 +35,8 @@ RUN mkdir -p /root/.gemini && printf '%s\n' \
   '    ]' \
   '  }' \
   '}' > /root/.gemini/settings.json
+
+COPY infra/worker/ ./
+RUN chmod +x /app/worker/run-agent
 
 ENTRYPOINT ["node", "/app/worker/run-agent"]

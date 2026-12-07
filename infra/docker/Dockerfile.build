@@ -1,4 +1,4 @@
-FROM ruby:3.4.1-bookworm
+FROM ruby:3.4.1-slim-bookworm
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
@@ -6,6 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       curl \
       fonts-dejavu-core \
       git \
+      gnupg \
     && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/* \
@@ -14,15 +15,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Pre-bake Ruby gems from Gemfile / Gemfile.lock into system bundle path (/usr/local/bundle)
 WORKDIR /tmp/gem-cache
 COPY Gemfile Gemfile.lock ./
-RUN bundle config set --global jobs 4 \
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential \
+    && bundle config set --global jobs 4 \
     && bundle install \
-    && rm -rf /tmp/gem-cache
+    && apt-get purge -y --auto-remove build-essential \
+    && rm -rf /var/lib/apt/lists/* /tmp/gem-cache
 
 WORKDIR /app/worker
 COPY infra/worker/package.json infra/worker/package-lock.json ./
 RUN npm ci --omit=dev
-COPY infra/worker/ ./
-RUN chmod +x /app/worker/run-agent
 
 ENV CHROME_BIN=/usr/bin/chromium \
     CHROME_NO_SANDBOX=1
@@ -52,5 +53,8 @@ RUN mkdir -p /root/.gemini && printf '%s\n' \
   '    ]' \
   '  }' \
   '}' > /root/.gemini/settings.json
+
+COPY infra/worker/ ./
+RUN chmod +x /app/worker/run-agent
 
 ENTRYPOINT ["node", "/app/worker/run-agent"]
