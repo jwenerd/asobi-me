@@ -39,6 +39,9 @@
             <% if entry.created -%>
             <span class="badge"><%= h(entry.created) %></span>
             <% end -%>
+            <% if entry.updated_after_creation? -%>
+            <span class="badge">Updated <%= h(entry.modified_date) %></span>
+            <% end -%>
           </div>
         </div>
 

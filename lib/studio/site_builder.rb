@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
 require "cgi"
+require "date"
 require "erb"
 require "fileutils"
 require "json"
 require "kramdown"
 require "kramdown-parser-gfm"
+require "open3"
 require "rouge"
 require "time"
 
@@ -15,12 +17,15 @@ module Studio
   # and exported assets in `exports/`.
   module SiteBuilder
     DEFAULT_MEDIA_MANIFEST_URL = "https://storage.googleapis.com/asobi-me-agent-media/manifest.json"
+    BULK_COMMIT_PIECE_LIMIT = 3
 
     SketchEntry = Data.define(
       :slug,
       :title,
       :category,
       :created,
+      :updated,
+      :modified_at,
       :status,
       :canvas_width,
       :canvas_height,
@@ -33,6 +38,24 @@ module Studio
       :svg_size_kb
     ) do
       def sequence? = false
+
+      def modified_at_epoch
+        modified_at ? modified_at.tv_sec : 0
+      end
+
+      def modified_date
+        modified_at&.utc&.strftime("%Y-%m-%d")
+      end
+
+      def updated_after_creation?
+        modified_date && created && modified_date > created
+      end
+
+      def footer_date_label
+        return "Updated #{modified_date}" if updated_after_creation?
+
+        modified_date || created || status || "Studio"
+      end
 
       def portrait?
         canvas_width && canvas_height && canvas_height > canvas_width
@@ -95,6 +118,8 @@ module Studio
       :title,
       :category,
       :created,
+      :updated,
+      :modified_at,
       :status,
       :canvas_width,
       :canvas_height,
@@ -111,6 +136,24 @@ module Studio
       :svg_size_kb
     ) do
       def sequence? = true
+
+      def modified_at_epoch
+        modified_at ? modified_at.tv_sec : 0
+      end
+
+      def modified_date
+        modified_at&.utc&.strftime("%Y-%m-%d")
+      end
+
+      def updated_after_creation?
+        modified_date && created && modified_date > created
+      end
+
+      def footer_date_label
+        return "Updated #{modified_date}" if updated_after_creation?
+
+        modified_date || created || status || "Studio"
+      end
 
       def portrait?
         canvas_width && canvas_height && canvas_height > canvas_width
@@ -180,7 +223,8 @@ module Studio
       exports_dir: Studio::EXPORTS_DIR,
       templates_dir: File.join(Studio::TEMPLATES_DIR, "site"),
       only_slug: nil,
-      media_manifest_url: ENV.fetch("ASOBI_MEDIA_MANIFEST_URL", DEFAULT_MEDIA_MANIFEST_URL)
+      media_manifest_url: ENV.fetch("ASOBI_MEDIA_MANIFEST_URL", DEFAULT_MEDIA_MANIFEST_URL),
+      now: Time.now
     )
       sketch_paths = Dir.glob(File.join(sketches_dir, "*", "sketch.rb"))
       sequence_paths = Dir.glob(File.join(sequences_dir, "*", "sequence.rb"))
@@ -194,10 +238,11 @@ module Studio
         end
       end
 
-      sketches = sketch_paths.map { |path| load_entry(path, exports_dir:) }
-      sequences = sequence_paths.map { |path| load_sequence_entry(path, exports_dir:) }
+      git_times = collect_git_modified_times(sketches_dir:, sequences_dir:)
+      sketches = sketch_paths.map { |path| load_entry(path, exports_dir:, git_times:, now:) }
+      sequences = sequence_paths.map { |path| load_sequence_entry(path, exports_dir:, git_times:, now:) }
 
-      entries = (sketches + sequences).sort_by { |e| [e.created || "", e.slug] }.reverse
+      entries = (sketches + sequences).sort_by { |e| [e.modified_at_epoch, e.created || "", e.slug] }.reverse
 
       FileUtils.rm_rf(out_dir)
       FileUtils.mkdir_p(File.join(out_dir, "assets"))
@@ -269,14 +314,15 @@ module Studio
       BuildResult.new(out_dir:, entries:, sketches:, sequences:)
     end
 
-    def load_entry(sketch_path, exports_dir:)
+    def load_entry(sketch_path, exports_dir:, git_times: {}, now: Time.now)
       sketch_dir = File.dirname(sketch_path)
       slug = Studio::Exporter.slug_for(sketch_path)
       spec_path = File.join(sketch_dir, "SPEC.md")
 
       spec_text = File.file?(spec_path) ? File.read(spec_path, encoding: "UTF-8") : ""
       source_code = File.read(sketch_path, encoding: "UTF-8")
-      meta = parse_spec(spec_text, slug:)
+      meta = parse_spec(spec_text, slug:, now:)
+      modified_at = resolve_modified_at(meta:, piece_dir: sketch_dir, git_times:, now:)
 
       export_dir = File.join(exports_dir, slug)
       svg_path = File.join(export_dir, "#{slug}.svg")
@@ -292,6 +338,8 @@ module Studio
         title: meta[:title],
         category: meta[:category],
         created: meta[:created],
+        updated: meta[:updated],
+        modified_at:,
         status: meta[:status],
         canvas_width: meta[:canvas_width],
         canvas_height: meta[:canvas_height],
@@ -305,13 +353,14 @@ module Studio
       )
     end
 
-    def load_sequence_entry(sequence_path, exports_dir:)
+    def load_sequence_entry(sequence_path, exports_dir:, git_times: {}, now: Time.now)
       seq_dir = File.dirname(sequence_path)
       slug = File.basename(seq_dir)
       spec_path = File.join(seq_dir, "SPEC.md")
 
       spec_text = File.file?(spec_path) ? File.read(spec_path, encoding: "UTF-8") : ""
-      meta = parse_spec(spec_text, slug:)
+      meta = parse_spec(spec_text, slug:, now:)
+      modified_at = resolve_modified_at(meta:, piece_dir: seq_dir, git_times:, now:)
 
       export_dir = File.join(exports_dir, "sequences", slug)
       player_path = File.join(export_dir, "player.html")
@@ -346,6 +395,8 @@ module Studio
         title:,
         category:       "sequence",
         created:        meta[:created],
+        updated:        meta[:updated],
+        modified_at:,
         status:         meta[:status],
         canvas_width:   compiled_meta["output_width"] || meta[:canvas_width],
         canvas_height:  compiled_meta["output_height"] || meta[:canvas_height],
@@ -363,10 +414,14 @@ module Studio
       )
     end
 
-    def parse_spec(spec_text, slug:)
+    def parse_spec(spec_text, slug:, now: Time.now)
       title = spec_text[/^#\s+(.+)$/, 1]&.strip || slug.split("-").map(&:capitalize).join(" ")
       category = spec_text[/^-\s+\*\*Category\*\*:\s*`?([^`\n]+)`?/i, 1]&.strip&.downcase || "sketch"
-      created = spec_text[/^-\s+\*\*Created\*\*:\s*(\d{4}-\d{2}-\d{2})/i, 1]
+      created_raw = spec_text[/^-\s+\*\*Created\*\*:\s*`?([^`\n]+)`?/i, 1]&.strip
+      created = created_raw&.[](/\A(\d{4}-\d{2}-\d{2})/, 1)
+      updated_raw = spec_text[/^-\s+\*\*Updated\*\*:\s*`?([^`\n]+)`?/i, 1]&.strip
+      updated_at = parse_spec_timestamp(updated_raw, now:, end_of_day: true, allow_future: false)
+      updated = updated_at&.utc&.strftime("%Y-%m-%d")
       status = spec_text[/^-\s+\*\*Status\*\*:\s*`?([^`\n]+)`?/i, 1]&.strip
 
       canvas_match = spec_text.match(%r{^-\s+\*\*Canvas(?:\s*/\s*Paper)?\*\*:\s*.*?\[(\d+)\s*,\s*(\d+)\]}i)
@@ -380,11 +435,146 @@ module Studio
         title:,
         category:,
         created:,
+        created_raw:,
+        updated:,
+        updated_at:,
         status:,
         canvas_width:,
         canvas_height:,
         concept:
       }
+    end
+
+    DATE_ONLY_RE = /\A(\d{4}-\d{2}-\d{2})\z/
+    ISO_TIMESTAMP_RE = /\A\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/
+
+    def parse_spec_timestamp(raw, now: Time.now, end_of_day: false, allow_future: false)
+      return nil if raw.nil? || raw.empty?
+
+      if raw.match?(DATE_ONLY_RE)
+        date = Date.iso8601(raw)
+        return nil if !allow_future && date > now.to_date
+
+        if end_of_day
+          eod = Time.utc(date.year, date.month, date.day, 23, 59, 59)
+          return allow_future ? eod : [eod, now.utc].min
+        end
+        return Time.utc(date.year, date.month, date.day, 0, 0, 0)
+      end
+
+      return nil unless raw.match?(ISO_TIMESTAMP_RE)
+
+      parsed = Time.parse(raw).utc
+      return nil if !allow_future && parsed > now.utc
+
+      parsed
+    rescue ArgumentError
+      nil
+    end
+
+    def resolve_modified_at(meta:, piece_dir:, git_times:, now: Time.now)
+      return meta[:updated_at] if meta[:updated_at]
+
+      real_dir = File.exist?(piece_dir) ? File.realpath(piece_dir) : piece_dir
+      return git_times[real_dir] if git_times[real_dir]
+
+      parse_spec_timestamp(meta[:created_raw] || meta[:created], now:, end_of_day: false, allow_future: true)
+    end
+
+    def collect_git_modified_times(sketches_dir:, sequences_dir:, bulk_limit: BULK_COMMIT_PIECE_LIMIT)
+      probe_dir = [sketches_dir, sequences_dir, File.dirname(sketches_dir)].find { |d| d && Dir.exist?(d) }
+      return {} unless probe_dir
+
+      top_out, _err, status = Open3.capture3("git", "-C", probe_dir, "rev-parse", "--show-toplevel")
+      return {} unless status.success?
+
+      repo_root = File.realpath(top_out.strip)
+      rel_roots = [sketches_dir, sequences_dir].filter_map do |dir|
+        next unless dir && Dir.exist?(dir)
+
+        real = File.realpath(dir)
+        prefix = "#{repo_root}/"
+        real.start_with?(prefix) ? real.delete_prefix(prefix) : nil
+      end
+      return {} if rel_roots.empty?
+
+      times = git_log_modified_times(repo_root:, rel_roots:, bulk_limit:)
+      merge_dirty_working_tree_times!(times, repo_root:, rel_roots:)
+      times
+    end
+
+    def git_log_modified_times(repo_root:, rel_roots:, bulk_limit:)
+      log_out, _err, status = Open3.capture3(
+        "git", "-C", repo_root,
+        "log", "--format=COMMIT %ct", "--name-only", "--", *rel_roots
+      )
+      return {} unless status.success?
+
+      filtered = {}
+      unfiltered = {}
+      current_time = nil
+      commit_pieces = {}
+
+      flush_commit = lambda do
+        return if current_time.nil? || commit_pieces.empty?
+
+        pieces = commit_pieces.keys
+        pieces.each { |piece_dir| unfiltered[piece_dir] ||= current_time }
+        pieces.each { |piece_dir| filtered[piece_dir] ||= current_time } if pieces.size <= bulk_limit
+      end
+
+      log_out.each_line do |line|
+        stripped = line.strip
+        next if stripped.empty?
+
+        if stripped.start_with?("COMMIT ")
+          flush_commit.call
+          epoch = Integer(stripped.delete_prefix("COMMIT "), 10)
+          current_time = Time.at(epoch).utc
+          commit_pieces = {}
+        elsif (piece_dir = piece_dir_for_rel_path(stripped, repo_root:, rel_roots:))
+          commit_pieces[piece_dir] = true
+        end
+      end
+      flush_commit.call
+
+      unfiltered.merge(filtered)
+    rescue ArgumentError
+      {}
+    end
+
+    def merge_dirty_working_tree_times!(times, repo_root:, rel_roots:)
+      status_out, _err, status = Open3.capture3(
+        "git", "-C", repo_root,
+        "status", "--porcelain", "-uall", "--", *rel_roots
+      )
+      return unless status.success?
+
+      status_out.each_line do |line|
+        next if line.length < 4
+
+        rel_path = line[3..].strip
+        rel_path = rel_path.split(" -> ").last if rel_path.include?(" -> ")
+        piece_dir = piece_dir_for_rel_path(rel_path, repo_root:, rel_roots:)
+        next unless piece_dir
+
+        abs_path = File.join(repo_root, rel_path)
+        next unless File.file?(abs_path)
+
+        mtime = File.mtime(abs_path).utc
+        times[piece_dir] = mtime if times[piece_dir].nil? || mtime > times[piece_dir]
+      end
+    end
+
+    def piece_dir_for_rel_path(rel_path, repo_root:, rel_roots:)
+      root = rel_roots.find { |r| rel_path.start_with?("#{r}/") }
+      return nil unless root
+
+      rest = rel_path.delete_prefix("#{root}/")
+      slug = rest.split("/", 2).first
+      return nil if slug.nil? || slug.empty?
+
+      File.join(repo_root, root, slug)
     end
 
     PLAYER_MOUNT_PATTERN = 'AsobiPlayer.mount(document.getElementById("stage")).update('
