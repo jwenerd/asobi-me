@@ -16,6 +16,7 @@ module DawnPaperLanterns
     PAPER_GOLD      = Studio::Palettes::SUMI_GOLD[1]
     AMBER_VERMILION = Studio::Palettes::SUMI_GOLD[2]
     LACQUER_DEEP    = Studio::Palettes::SUMI_GOLD[3]
+    TERRACOTTA_GLOW = "#d96846"
 
     def initialize(stage, **)
       super
@@ -238,6 +239,12 @@ module DawnPaperLanterns
         ring(radius: 22.0, thickness: 0.9).colored(CANDLE_CREAM).opacity(0.52)
       )
 
+      terracotta_ring = Studio.compose(
+        ring(radius: 29.0 * pulse, thickness: 5.0).colored(TERRACOTTA_GLOW).opacity(0.09),
+        ring(radius: 29.0 * pulse, thickness: 2.0).colored(TERRACOTTA_GLOW).opacity(0.18),
+        ring(radius: 29.0 * pulse, thickness: 0.8).colored(TERRACOTTA_GLOW).opacity(0.30)
+      )
+
       # Secondary diagonal gold 4-point star (CW 90 deg = exact 4-fold loop)
       gold_cross = Studio.compose(
         Studio::Geometry.star_spike(17.5 * pulse, 2.5).colored(PAPER_GOLD),
@@ -258,7 +265,7 @@ module DawnPaperLanterns
         circle(2.2 * pulse).colored(FLAME_WHITE)
       )
 
-      Studio.compose(halo, gold_cross, cream_cross, medallion)
+      Studio.compose(halo, terracotta_ring, gold_cross, cream_cross, medallion)
     end
   end
 end

@@ -16,6 +16,7 @@ module DawnPaperLanterns
     PAPER_GOLD      = Studio::Palettes::SUMI_GOLD[1]
     AMBER_VERMILION = Studio::Palettes::SUMI_GOLD[2]
     LACQUER_DEEP    = Studio::Palettes::SUMI_GOLD[3]
+    TERRACOTTA_GLOW = "#d96846"
     CAP_DARK        = "#4a221d"
 
     TONE_COLORS = {
@@ -167,19 +168,32 @@ module DawnPaperLanterns
       flicker = 1.0 + 0.055 * Math.sin(TAU * 2.0 * t + lantern[:flicker_phase])
 
       body_color = TONE_COLORS.fetch(lantern[:tone])
-      pic = build_lantern_motif(body_color:, flicker:, tassel_swing:)
+      pic = build_lantern_motif(
+        body_color:,
+        flicker:,
+        tassel_swing:,
+        hero: lantern[:tone] == :hero
+      )
       pic = pic.scale(lantern[:scale]) if (lantern[:scale] - 1.0).abs > 1e-4
       pic = pic.rotate(tilt).move(right: x, down: y)
       lantern[:opacity] < 0.995 ? pic.opacity(lantern[:opacity]) : pic
     end
 
-    def build_lantern_motif(body_color:, flicker:, tassel_swing:)
+    def build_lantern_motif(body_color:, flicker:, tassel_swing:, hero: false)
       # Soft translucent candle halos layered behind the paper body
       halo = Studio.compose(
         circle(44.0 * flicker).colored(PAPER_GOLD).opacity(0.065),
         circle(29.0 * flicker).colored(PAPER_GOLD).opacity(0.11),
         circle(18.5 * flicker).colored(CANDLE_CREAM).opacity(0.16)
       )
+
+      terracotta_ring = if hero
+                          Studio.compose(
+                            ring(radius: 31.5 * flicker, thickness: 5.5).colored(TERRACOTTA_GLOW).opacity(0.08),
+                            ring(radius: 31.5 * flicker, thickness: 2.2).colored(TERRACOTTA_GLOW).opacity(0.16),
+                            ring(radius: 31.5 * flicker, thickness: 0.9).colored(TERRACOTTA_GLOW).opacity(0.28)
+                          )
+                        end
 
       # Handcrafted tapered paper lantern silhouette in local coordinates centered at [0, 0]
       body_pts = [
@@ -232,7 +246,7 @@ module DawnPaperLanterns
           .move(right: tassel_swing, down: 29.8)
       )
 
-      Studio.compose(halo, tassel, outer_shell, paper_glow, ribs, fittings)
+      Studio.compose(halo, terracotta_ring, tassel, outer_shell, paper_glow, ribs, fittings)
     end
   end
 end
