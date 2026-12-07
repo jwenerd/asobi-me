@@ -96,7 +96,7 @@
           <details>
             <summary>Source code — <%= h(file[:rel_path]) %></summary>
             <div class="panel-body">
-              <pre class="code-block"><code><%= h(file[:content]) %></code></pre>
+              <pre class="code-block highlight"><code><%= file[:highlighted_content] %></code></pre>
             </div>
           </details>
           <% end -%>
@@ -105,7 +105,7 @@
           <details>
             <summary>Creative spec — sequences/<%= h(entry.slug) %>/SPEC.md</summary>
             <div class="panel-body">
-              <pre class="spec-block"><%= h(entry.spec_markdown) %></pre>
+              <div class="spec-prose"><%= entry.spec_html %></div>
             </div>
           </details>
           <% end -%>

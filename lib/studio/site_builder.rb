@@ -4,6 +4,9 @@ require "cgi"
 require "erb"
 require "fileutils"
 require "json"
+require "kramdown"
+require "kramdown-parser-gfm"
+require "rouge"
 require "time"
 
 module Studio
@@ -72,6 +75,14 @@ module Studio
 
       def mp4_eligible?
         has_html && category != "interactive"
+      end
+
+      def spec_html
+        SiteBuilder.render_spec_markdown(spec_markdown)
+      end
+
+      def highlighted_source_code
+        SiteBuilder.highlight_ruby(source_code)
       end
     end
 
@@ -144,6 +155,10 @@ module Studio
       def mp4_key = "sequence/#{slug}"
 
       def mp4_eligible? = true
+
+      def spec_html
+        SiteBuilder.render_spec_markdown(spec_markdown)
+      end
     end
 
     BuildResult = Data.define(:out_dir, :entries, :sketches, :sequences)
@@ -308,9 +323,11 @@ module Studio
         rb_paths.concat(Dir.glob(File.join(seq_dir, subdir, "**", "*.rb")))
       end
       source_files = rb_paths.uniq.map do |path|
+        content = File.read(path, encoding: "UTF-8")
         {
-          rel_path: "sequences/#{slug}/#{path.sub("#{seq_dir}/", '')}",
-          content:  File.read(path, encoding: "UTF-8")
+          rel_path:            "sequences/#{slug}/#{path.sub("#{seq_dir}/", '')}",
+          content:,
+          highlighted_content: highlight_ruby(content)
         }
       end
 
@@ -372,6 +389,44 @@ module Studio
 
       patched = html.sub(PLAYER_MOUNT_PATTERN, PLAYER_MOUNT_GALLERY)
       File.write(dest_path, patched, encoding: "UTF-8")
+    end
+
+    RUBY_LEXER = Rouge::Lexers::Ruby.new
+    ROUGE_FORMATTER = Rouge::Formatters::HTML.new
+
+    def highlight_ruby(code)
+      return "" if code.nil? || code.empty?
+
+      ROUGE_FORMATTER.format(RUBY_LEXER.lex(code))
+    end
+
+    def render_spec_markdown(text)
+      return "" if text.nil? || text.empty?
+
+      html = Kramdown::Document.new(
+        text,
+        input:              "GFM",
+        hard_wrap:          false,
+        auto_ids:           false,
+        syntax_highlighter: :rouge
+      ).to_html
+
+      html.gsub(/<a href="([^"]+)">/) do
+        url = rewrite_spec_link(Regexp.last_match(1))
+        attrs = url.start_with?("http://", "https://") ? ' target="_blank" rel="noopener noreferrer"' : ""
+        %(<a href="#{url}"#{attrs}>)
+      end
+    end
+
+    def rewrite_spec_link(url)
+      case url
+      when %r{\A(\.\./[^/\s#?]+)/SPEC\.md\z}
+        "#{Regexp.last_match(1)}/"
+      when %r{\A(?:\.\./)+((?:sketches|sequences)/[^/\s#?]+)/SPEC\.md\z}
+        "../../#{Regexp.last_match(1)}/"
+      else
+        url
+      end
     end
 
     def strip_markdown(text)
