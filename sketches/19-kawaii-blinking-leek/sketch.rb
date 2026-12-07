@@ -46,7 +46,7 @@ module KawaiiBlinkingLeek
   end
 
   def render_shadow(breath)
-    w_scale = 1.0 + 0.02 * breath
+    w_scale = 1.0 + 0.006 * breath
     outer = Asobi.ellipse(104.0 * w_scale, 20.0).colored(SHADOW_OUTER).opacity(0.65)
               .move(down: BASE_Y + 4.5)
     inner = Asobi.ellipse(66.0 * w_scale, 11.0).colored(SHADOW_INNER).opacity(0.55)
@@ -293,8 +293,8 @@ Studio.sketch(preset: :square, on: KawaiiBlinkingLeek::BG_PAPER, grain: false, s
     breath = Math.sin(t * 2.0 * Studio::Ease::TAU)
     blink = KawaiiBlinkingLeek.blink_amount(t)
 
-    breath_scale = 1.0 + 0.015 * breath
-    face_bob = -0.8 * breath
+    breath_scale = 1.0 + 0.005 * breath
+    face_bob = -0.25 * breath
 
     leek = Studio.compose(
       rootlets,

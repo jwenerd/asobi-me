@@ -30,7 +30,7 @@ A plump, charming kawaii leek sitting serenely on warm stationery paper, breathi
   - **Plump Stalk & Creamy Bulb**: Rounded chubby leek silhouette transitioning smoothly from creamy-white bulb at the base through pale celadon into fresh botanical green at the collar, finished with subtle front collar leaf folds and a soft left highlight.
   - **Kawaii Face**: Low-set glossy dark ink oval eyes with dual white catchlights, rosy blush cheek ovals, and a tiny curved smile. During blinks, the eyes smoothly squish shut into crisp curved closed-lid arcs.
 - **Motion / Loop duration**: `6.0s` seamless loop (`180` frames at `30` fps):
-  - **Idle Breath**: 2 calm breathing cycles per loop (`3.0s` each) producing a subtle anchored breath pulse (`±1.5%` scale) with a gentle vertical lift on the upper leaves and face.
+  - **Idle Breath**: 2 calm breathing cycles per loop (`3.0s` each) producing a whisper-subtle anchored breath pulse (`±0.5%` scale), faint vertical lift (`±0.25px` face / `±0.3px` leaves), and minimal shadow flex (`±0.6%`).
   - **Leaf Sway**: Slow 1-cycle sinusoidal breeze (`±2.1°` to `±2.8°`) with gentle phase offsets across the three upper leaves.
   - **Blink Schedule**: Seam-safe `Ease.periodic_pulse` beats — one calm single blink at `t = 0.28` (`1.68s`) and a cute double-blink at `t = 0.72` (`4.32s`) and `t = 0.785` (`4.71s`).
 - **Interactivity / Audio**: None — pure passive seamless looping sketch.
@@ -57,3 +57,4 @@ A plump, charming kawaii leek sitting serenely on warm stationery paper, breathi
 
 ## Notes & Iterations
 - v1: Built `19-kawaii-blinking-leek` from locked thread spec (1A `[360, 360]` Square, 2A soft flat-pastel kawaii on `:paper`, 3A pure passive `generative` idle loop) with plump creamy-white bulb, wispy rootlets, gently swaying botanical leaves, subtle anchored idle breathing, and crisp single + double blink beats across a seamless 6-second loop.
+- v2: Dialed back the idle breathing effect to be much more subtle (`±0.5%` body scale, `±0.25px` vertical bob, and `±0.6%` shadow flex) while preserving the leaf sway and single + double blink rhythm.
