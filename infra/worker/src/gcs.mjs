@@ -67,3 +67,23 @@ export async function uploadDirectory({ bucketName, localDir, prefix, storage = 
     indexUrl: publicGcsUrl(bucketName, `${cleanPrefix}/index.html`)
   };
 }
+
+export async function downloadDirectory({ bucketName, prefix, localDir, storage = new Storage() }) {
+  const cleanPrefix = prefix.replace(/^\/+|\/+$/g, "");
+  const listPrefix = cleanPrefix ? `${cleanPrefix}/` : "";
+  const bucket = storage.bucket(bucketName);
+  const [files] = await bucket.getFiles({ prefix: listPrefix });
+  const downloaded = [];
+
+  for (const file of files) {
+    if (file.name.endsWith("/")) continue;
+    const rel = listPrefix ? file.name.slice(listPrefix.length) : file.name;
+    if (!rel || rel.includes("..")) continue;
+    const localPath = path.join(localDir, ...rel.split("/"));
+    fs.mkdirSync(path.dirname(localPath), { recursive: true });
+    await file.download({ destination: localPath });
+    downloaded.push({ rel, objectPath: file.name, localPath });
+  }
+
+  return { downloaded };
+}

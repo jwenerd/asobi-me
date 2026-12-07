@@ -41,6 +41,12 @@ resource "google_storage_bucket_iam_member" "worker_preview_upload" {
   member = "serviceAccount:${google_service_account.worker.email}"
 }
 
+resource "google_storage_bucket_iam_member" "worker_sessions_access" {
+  bucket = google_storage_bucket.sessions.name
+  role   = "roles/storage.objectAdmin"
+  member = "serviceAccount:${google_service_account.worker.email}"
+}
+
 resource "google_cloud_run_v2_job_iam_member" "webhook_invoke_concept" {
   project  = var.project_id
   location = var.region

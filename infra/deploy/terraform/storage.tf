@@ -66,6 +66,25 @@ resource "google_storage_bucket" "fn_source" {
   depends_on = [google_project_service.enabled]
 }
 
+resource "google_storage_bucket" "sessions" {
+  name                        = "${var.project_id}-sessions"
+  location                    = var.region
+  uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
+  force_destroy               = true
+
+  lifecycle_rule {
+    condition {
+      age = 30
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
+  depends_on = [google_project_service.enabled]
+}
+
 locals {
   secret_names = [
     "github-app-id",

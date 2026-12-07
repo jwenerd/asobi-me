@@ -36,6 +36,10 @@ resource "google_cloud_run_v2_job" "concept" {
           value = google_storage_bucket.previews.name
         }
         env {
+          name  = "SESSIONS_BUCKET"
+          value = google_storage_bucket.sessions.name
+        }
+        env {
           name  = "CONCEPT_MODEL"
           value = var.concept_model
         }
@@ -113,6 +117,10 @@ resource "google_cloud_run_v2_job" "build" {
         env {
           name  = "PREVIEW_BUCKET"
           value = google_storage_bucket.previews.name
+        }
+        env {
+          name  = "SESSIONS_BUCKET"
+          value = google_storage_bucket.sessions.name
         }
         env {
           name  = "BUILD_MODEL"
