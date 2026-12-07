@@ -83,6 +83,7 @@ export function buildAgentPrompt({
     "- NEVER launch `bin/live`, `open`, `xdg-open`, or any browser preview server.",
     "- NEVER use interactive CLI UI tools like `ask_question` or wait for stdin.",
     "- NEVER run `git push`, `gh`, or post comments directly to GitHub — the outer Node worker handles git commits/pushes, PRs, GCS uploads, and posting comments.",
+    "- NEVER run `bundle exec rake test` in Cloud Run — only lint the new/modified `.rb` files with `bin/rubocop <file(s)>` and verify the piece with `bundle exec bin/export <slug>`.",
     "- Always read `AGENTS.md` and the listed `.agents/skills/*/SKILL.md` file(s) before acting."
   ].join("\n");
 
@@ -116,7 +117,7 @@ export function buildAgentPrompt({
       "- Read `.agents/skills/sketch-build/SKILL.md` and `.agents/skills/asobi/SKILL.md`.",
       "- Determine the next sequential NN slug under `sketches/` (e.g. `sketches/<NN>-<slug>/`).",
       "- Write `sketches/<NN>-<slug>/SPEC.md` (with `# Title`, `- **Category**:`, `- **Created**:`, `- **Status**:`, `- **Canvas / Paper**:`, `## Concept`) and `sketches/<NN>-<slug>/sketch.rb`.",
-      "- Run `bin/rubocop`, `bundle exec rake test`, and `bundle exec bin/export <slug>` and fix any issues until all pass.",
+      "- Run `bin/rubocop <changed .rb files>` (only on files you created/modified) and `bundle exec bin/export <slug>` and fix any issues until both pass (skip `rake test`).",
       "- Output a concise summary of the sketch created and verified."
     ].join("\n");
   } else if (mode === "build_sequence") {
@@ -125,7 +126,7 @@ export function buildAgentPrompt({
       "- Read `.agents/skills/sequence-build/SKILL.md` and `.agents/skills/studio-sequences/SKILL.md`.",
       "- Determine the next sequential NN slug under `sequences/` (e.g. `sequences/<NN>-<slug>/`).",
       "- Write `sequences/<NN>-<slug>/SPEC.md`, `sequence.rb`, and its `scenes/` / `transitions/`.",
-      "- Run `bin/rubocop`, `bundle exec rake test`, and `bundle exec bin/export <slug>` and fix any issues until all pass.",
+      "- Run `bin/rubocop <changed .rb files>` (only on files you created/modified) and `bundle exec bin/export <slug>` and fix any issues until both pass (skip `rake test`).",
       "- Output a concise summary of the sequence created and verified."
     ].join("\n");
   } else {
@@ -136,7 +137,7 @@ export function buildAgentPrompt({
       "## Task: Iterate on Existing Sketch or Sequence PR",
       changedHint,
       "- Apply the user's latest feedback to the sketch/sequence and update its `SPEC.md` if needed.",
-      "- Run `bin/rubocop`, `bundle exec rake test`, and `bundle exec bin/export <slug>` and fix any issues until all pass.",
+      "- Run `bin/rubocop <changed .rb files>` (only on files you created/modified) and `bundle exec bin/export <slug>` and fix any issues until both pass (skip `rake test`).",
       "- Output a concise summary of the edits and verification results."
     ].filter(Boolean).join("\n");
   }
