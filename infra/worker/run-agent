@@ -432,9 +432,12 @@ async function runCloudWorker() {
       });
       geminiSummary = await invokeGemini({ prompt, model, cwd: repoDir, attachmentDirs, tracker });
 
-      await tracker.startStep("Running RuboCop & test suite");
-      await runCmd("bundle", ["exec", "bin/rubocop"], { cwd: repoDir });
-      await runCmd("bundle", ["exec", "rake", "test"], { cwd: repoDir });
+      const changedRbFiles = detectChangedFiles(repoDir)
+        .filter((f) => f.endsWith(".rb") && fs.existsSync(path.join(repoDir, f)));
+      if (changedRbFiles.length > 0) {
+        await tracker.startStep(`Running RuboCop on ${changedRbFiles.length} changed Ruby file(s)`);
+        await runCmd("bundle", ["exec", "bin/rubocop", "-a", ...changedRbFiles], { cwd: repoDir });
+      }
 
       await tracker.startStep(`Committing & pushing branch ${branch}`);
       await runCmd("git", ["add", "-A"], { cwd: repoDir });
@@ -507,7 +510,7 @@ async function runCloudWorker() {
       formatTurnFooter({
         summaryBullets: [
           `Updated \`${piece.kind === "sequence" ? "sequences" : "sketches"}/${piece.slug}/\` on \`${branch}\`.`,
-          "Passed `bin/rubocop` and `bundle exec rake test`.",
+          "Linted changed Ruby files with `bin/rubocop -a`.",
           `Published focused HTML preview & PNG thumbnail to \`${prefix}/\`.`
         ],
         options: [

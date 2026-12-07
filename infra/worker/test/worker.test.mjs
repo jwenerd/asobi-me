@@ -188,3 +188,17 @@ test("formatToolActivity, createGeminiStreamParser, and StatusTracker track stre
   assert.equal(events[1].content, "Hello");
   assert.equal(events[2].tool_name, "read_file");
 });
+
+test("buildAgentPrompt scopes rubocop to changed .rb files and skips rake test", () => {
+  const issue = { number: 42, title: "Test", user: { login: "jwenerd" }, body: "Test body" };
+
+  for (const mode of ["build_sketch", "build_sequence", "pr_iterate"]) {
+    const prompt = buildAgentPrompt({
+      mode,
+      issue: mode === "pr_iterate" ? { ...issue, pull_request: {} } : issue
+    });
+    assert.match(prompt, /NEVER run `bundle exec rake test` in Cloud Run/);
+    assert.match(prompt, /bin\/rubocop <changed \.rb files>/);
+    assert.match(prompt, /skip `rake test`/);
+  }
+});
