@@ -155,6 +155,8 @@ async function runCloudWorker() {
     const urls = extractAttachmentUrls(triggerSource);
     const attachmentPaths = await downloadAttachments({ urls, destDir: attachDir, token });
     const attachmentDirs = attachmentPaths.length > 0 ? [attachDir] : [];
+    const parsedTrigger = parseSlashCommands(triggerSource);
+    const triggerBody = parsedTrigger.promptText;
 
     await cloneRepo({ token, repoSlug, repoDir });
 
@@ -163,6 +165,8 @@ async function runCloudWorker() {
       token,
       issueNumber,
       prNumberEnv,
+      commentId,
+      statusCommentId,
       command,
       buildTarget,
       bankKind,
@@ -173,6 +177,7 @@ async function runCloudWorker() {
       issue,
       loadComments,
       triggerSource,
+      triggerBody,
       attachmentPaths,
       attachmentDirs,
       repoDir,
