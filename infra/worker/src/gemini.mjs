@@ -28,6 +28,32 @@ export function parseGeminiOutput(rawStdout) {
   return trimmed;
 }
 
+export function extractGeminiStats(stats) {
+  if (!stats || typeof stats !== "object") return null;
+
+  const pickNum = (...candidates) => {
+    for (const val of candidates) {
+      if (typeof val === "number" && Number.isFinite(val)) return val;
+    }
+    return null;
+  };
+
+  const out = {};
+  const inputTokens = pickNum(stats.input_tokens, stats.inputTokens, stats.input);
+  const cachedTokens = pickNum(stats.cached, stats.cached_tokens, stats.cachedTokens);
+  const outputTokens = pickNum(stats.output_tokens, stats.outputTokens, stats.output);
+  const totalTokens = pickNum(stats.total_tokens, stats.totalTokens);
+  const durationMs = pickNum(stats.duration_ms, stats.durationMs);
+
+  if (inputTokens != null) out.inputTokens = inputTokens;
+  if (cachedTokens != null) out.cachedTokens = cachedTokens;
+  if (outputTokens != null) out.outputTokens = outputTokens;
+  if (totalTokens != null) out.totalTokens = totalTokens;
+  if (durationMs != null) out.durationMs = durationMs;
+
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 export async function invokeGemini({
   prompt,
   model,
@@ -35,6 +61,7 @@ export async function invokeGemini({
   attachmentDirs = [],
   tracker = null,
   resume = false,
+  onStats = null,
   spawnImpl = spawn
 }) {
   const args = [
@@ -84,8 +111,14 @@ export async function invokeGemini({
             assistantParts.length = 0;
           }
           assistantParts.push(ev.content);
-        } else if (ev.type === "result" && ev.status === "error" && ev.error?.message) {
-          resultError = ev.error.message;
+        } else if (ev.type === "result") {
+          if (ev.status === "error" && ev.error?.message) {
+            resultError = ev.error.message;
+          }
+          if (ev.stats) {
+            const parsedStats = extractGeminiStats(ev.stats);
+            if (parsedStats) onStats?.(parsedStats);
+          }
         }
       }
     });
@@ -123,6 +156,8 @@ export async function runGeminiWithSession({
   loadComments = null,
   attachmentPaths = [],
   triggerBody = "",
+  triggerCommentId = null,
+  statusCommentId = null,
   existingBranchFiles = [],
   repoDir,
   model,
@@ -156,12 +191,15 @@ export async function runGeminiWithSession({
     clearSessionsFn();
   }
 
-  const requiredSkills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles });
   let usedResume = false;
   let output = "";
+  let promptChars = 0;
+  let turnStats = null;
+  let executedSkills = [];
 
   if (resumedAvailable) {
     await tracker?.startStep(`Running Gemini (${model} · resumed)`);
+    const loadedSkills = Array.isArray(meta?.loadedSkills) ? meta.loadedSkills : [];
     const { prompt: deltaPrompt } = buildResumePrompt({
       mode,
       skillName,
@@ -172,18 +210,33 @@ export async function runGeminiWithSession({
       triggerBody,
       existingBranchFiles,
       repoDir,
-      loadedSkills: meta?.loadedSkills ?? []
+      loadedSkills,
+      lastMode: meta?.lastMode ?? ""
     });
     try {
+      promptChars = deltaPrompt.length;
+      turnStats = null;
       output = await invokeGeminiFn({
         prompt: deltaPrompt,
         model,
         cwd: repoDir,
         attachmentDirs,
         tracker,
-        resume: true
+        resume: true,
+        onStats: (s) => {
+          turnStats = s;
+        }
       });
       usedResume = true;
+      executedSkills = resolveSkillPaths({
+        mode,
+        skillName,
+        buildTarget,
+        triggerBody,
+        existingBranchFiles,
+        loadedSkills,
+        issue
+      });
     } catch (err) {
       console.warn(`Gemini --resume failed for "${sessionKey}", falling back to fresh session:`, err.message);
       clearSessionsFn();
@@ -205,21 +258,49 @@ export async function runGeminiWithSession({
       attachmentPaths,
       triggerBody,
       existingBranchFiles,
-      repoDir
+      repoDir,
+      triggerCommentId,
+      statusCommentId
     });
+    promptChars = fullPrompt.length;
+    turnStats = null;
     output = await invokeGeminiFn({
       prompt: fullPrompt,
       model,
       cwd: repoDir,
       attachmentDirs,
       tracker,
-      resume: false
+      resume: false,
+      onStats: (s) => {
+        turnStats = s;
+      }
+    });
+    executedSkills = resolveSkillPaths({
+      mode,
+      skillName,
+      buildTarget,
+      triggerBody,
+      existingBranchFiles,
+      issue
     });
   }
 
+  const statsParts = [
+    `session="${sessionKey || "none"}"`,
+    `mode="${mode}"`,
+    `resumed=${usedResume}`,
+    `model="${model}"`,
+    `promptChars=${promptChars}`
+  ];
+  if (turnStats?.inputTokens != null) statsParts.push(`inputTokens=${turnStats.inputTokens}`);
+  if (turnStats?.cachedTokens != null) statsParts.push(`cachedTokens=${turnStats.cachedTokens}`);
+  if (turnStats?.outputTokens != null) statsParts.push(`outputTokens=${turnStats.outputTokens}`);
+  if (turnStats?.durationMs != null) statsParts.push(`durationMs=${turnStats.durationMs}`);
+  console.log(`Gemini turn stats: ${statsParts.join(" ")}`);
+
   if (sessionsBucket && sessionKey) {
     const priorSkills = usedResume && Array.isArray(meta?.loadedSkills) ? meta.loadedSkills : [];
-    const loadedSkills = [...new Set([...priorSkills, ...requiredSkills])].sort();
+    const loadedSkills = [...new Set([...priorSkills, ...executedSkills])].sort();
     const turnCount = (usedResume ? Number(meta?.turnCount || 0) : 0) + 1;
     try {
       const uploaded = await uploadSessionFn({

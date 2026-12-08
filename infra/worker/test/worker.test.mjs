@@ -6,14 +6,16 @@ import test from "node:test";
 
 import { parseSlashCommands, resolveModel } from "../src/commands.mjs";
 import { contentTypeFor, downloadDirectory, publicGcsUrl, uploadDirectory } from "../src/gcs.mjs";
-import { parseGeminiOutput, runGeminiWithSession } from "../src/gemini.mjs";
+import { parseGeminiOutput, extractGeminiStats, runGeminiWithSession } from "../src/gemini.mjs";
 import { detectPieceFromPaths, parsePorcelainFiles } from "../src/git.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
 import {
   buildAgentPrompt,
   buildRepoMap,
   buildResumePrompt,
+  cleanHistoricalCommentBody,
   ensureUxFooter,
+  formatThreadTranscript,
   formatTurnFooter,
   resolveSkillPaths,
   stripTrailingUxFooter
@@ -237,39 +239,188 @@ test("buildRepoMap, inlined static prefix, and buildResumePrompt delta skills wo
   assert.match(fullPrompt, /ALREADY INLINED below/);
   assert.match(fullPrompt, /### Inlined Reference: `AGENTS\.md`/);
   assert.match(fullPrompt, /### Inlined Reference: `\.agents\/skills\/sketch-grill\/SKILL\.md`/);
-  assert.match(fullPrompt, /### Inlined Reference: `\.agents\/skills\/studio-ideas\/SKILL\.md`/);
+  assert.doesNotMatch(fullPrompt, /### Inlined Reference: `\.agents\/skills\/studio-ideas\/SKILL\.md`/);
+  assert.doesNotMatch(fullPrompt, /## Latest Trigger Message/);
   assert.ok(fullPrompt.indexOf("Inlined Studio Context") < fullPrompt.indexOf("Skills:"));
   assert.ok(fullPrompt.indexOf("Skills:") < fullPrompt.indexOf("Inlined Lane Skills"));
   assert.ok(fullPrompt.indexOf("Inlined Lane Skills") < fullPrompt.indexOf("GitHub Thread Context"));
 
-  // Resuming concept -> concept should NOT re-inline already-loaded skills or full transcript
+  // Resuming concept -> concept should NOT re-inline already-loaded skills, task instructions, or full transcript
   const samePhase = buildResumePrompt({
     mode: "concept",
     issue: { number: 99, title: "Leek" },
     triggerBody: "Make the eyes bigger",
     repoDir: repoRoot,
-    loadedSkills: [".agents/skills/sketch-grill/SKILL.md", ".agents/skills/studio-ideas/SKILL.md"]
+    loadedSkills: [".agents/skills/sketch-grill/SKILL.md"],
+    lastMode: "concept"
   });
   assert.deepEqual(samePhase.newlyLoadedSkills, []);
   assert.doesNotMatch(samePhase.prompt, /Inlined Reference:/);
+  assert.doesNotMatch(samePhase.prompt, /## Task:/);
+  assert.doesNotMatch(samePhase.prompt, /Repository Map/);
   assert.match(samePhase.prompt, /Make the eyes bigger/);
 
-  // Resuming concept -> build_sketch should inline ONLY the newly required build skills + refreshed repo map
+  // Resuming concept -> build_sketch should inline ONLY the newly required build skills + task instructions + refreshed repo map
   const buildPhase = buildResumePrompt({
     mode: "build_sketch",
     issue: { number: 99, title: "Leek" },
     triggerBody: "/build sketch",
     repoDir: repoRoot,
-    loadedSkills: [".agents/skills/sketch-grill/SKILL.md", ".agents/skills/studio-ideas/SKILL.md"]
+    loadedSkills: [".agents/skills/sketch-grill/SKILL.md"],
+    lastMode: "concept"
   });
   assert.deepEqual(buildPhase.newlyLoadedSkills, [
     ".agents/skills/asobi/SKILL.md",
     ".agents/skills/sketch-build/SKILL.md"
   ]);
+  assert.match(buildPhase.prompt, /## Task: Build Sketch from Thread/);
   assert.match(buildPhase.prompt, /Newly Loaded Skills for This Phase/);
   assert.match(buildPhase.prompt, /### Inlined Reference: `\.agents\/skills\/asobi\/SKILL\.md`/);
   assert.match(buildPhase.prompt, /### Inlined Reference: `\.agents\/skills\/sketch-build\/SKILL\.md`/);
   assert.match(buildPhase.prompt, /Repository Map \(Auto-Generated Snapshot\)/);
+
+  // Resuming pr_iterate -> pr_iterate skips repoMap and repeated task instructions
+  const prSameMode = buildResumePrompt({
+    mode: "pr_iterate",
+    issue: { number: 99, title: "Leek", pull_request: {} },
+    triggerBody: "Slow down the bounce",
+    existingBranchFiles: ["sketches/19-leek/sketch.rb"],
+    repoDir: repoRoot,
+    loadedSkills: [
+      ".agents/skills/sketch-grill/SKILL.md",
+      ".agents/skills/asobi/SKILL.md",
+      ".agents/skills/sketch-build/SKILL.md"
+    ],
+    lastMode: "pr_iterate"
+  });
+  assert.deepEqual(prSameMode.newlyLoadedSkills, []);
+  assert.doesNotMatch(prSameMode.prompt, /Repository Map/);
+  assert.doesNotMatch(prSameMode.prompt, /## Task:/);
+  assert.match(prSameMode.prompt, /Slow down the bounce/);
+
+  // Transitioning build_sketch -> pr_iterate includes task instructions once, still omits repoMap
+  const prTransition = buildResumePrompt({
+    mode: "pr_iterate",
+    issue: { number: 99, title: "Leek", pull_request: {} },
+    triggerBody: "Slow down the bounce",
+    existingBranchFiles: ["sketches/19-leek/sketch.rb"],
+    repoDir: repoRoot,
+    loadedSkills: [".agents/skills/asobi/SKILL.md", ".agents/skills/sketch-build/SKILL.md"],
+    lastMode: "build_sketch"
+  });
+  assert.match(prTransition.prompt, /## Task: Iterate on Existing Sketch or Sequence PR/);
+  assert.doesNotMatch(prTransition.prompt, /Repository Map/);
+});
+
+test("resolveSkillPaths keeps loaded grill skill mid-thread and narrows ideas/ PRs", () => {
+  assert.deepEqual(
+    resolveSkillPaths({ mode: "concept", issue: { title: "Leek" }, triggerBody: "A bouncing leek" }),
+    [".agents/skills/sketch-grill/SKILL.md"]
+  );
+  assert.deepEqual(
+    resolveSkillPaths({
+      mode: "concept",
+      issue: { title: "Leek" },
+      triggerBody: "Keep it a sketch, not a sequence",
+      loadedSkills: [".agents/skills/sketch-grill/SKILL.md"]
+    }),
+    [".agents/skills/sketch-grill/SKILL.md"]
+  );
+  assert.deepEqual(
+    resolveSkillPaths({
+      mode: "concept",
+      issue: { title: "Dawn Lanterns" },
+      triggerBody: "Multi-scene sequence of lanterns"
+    }),
+    [".agents/skills/sequence-grill/SKILL.md"]
+  );
+  assert.deepEqual(
+    resolveSkillPaths({
+      mode: "pr_iterate",
+      existingBranchFiles: ["ideas/concepts/lanterns.md", "ideas/README.md"]
+    }),
+    [".agents/skills/studio-ideas/SKILL.md"]
+  );
+});
+
+test("formatThreadTranscript & buildAgentPrompt filter status/trigger comments and clean bot footers", () => {
+  const issue = { number: 77, title: "Koi", user: { login: "jwenerd" }, body: "Initial koi idea" };
+  const comments = [
+    {
+      id: 101,
+      user: { login: "asobi-agent[bot]", type: "Bot" },
+      created_at: "2026-12-07T01:00:00Z",
+      body: "Here is a crisp direction.\n\n![Preview Thumbnail](https://example.com/thumb.png)\n\n### What I did\n- Brainstormed.\n\n### Next steps / Options\n- Reply.\n\n_Completed in 12s · `gemini-4-neon` · 1 tool call_"
+    },
+    {
+      id: 102,
+      user: { login: "asobi-agent[bot]", type: "Bot" },
+      created_at: "2026-12-07T01:01:00Z",
+      body: "👀 **Working on it** — `concept`"
+    },
+    {
+      id: 103,
+      user: { login: "jwenerd", type: "User" },
+      created_at: "2026-12-07T01:02:00Z",
+      body: "Make the water indigo."
+    }
+  ];
+
+  assert.equal(cleanHistoricalCommentBody(comments[0]), "Here is a crisp direction.");
+
+  const transcript = formatThreadTranscript(issue, comments, { excludeCommentIds: [103] });
+  assert.match(transcript, /Here is a crisp direction\./);
+  assert.doesNotMatch(transcript, /### What I did/);
+  assert.doesNotMatch(transcript, /_Completed in/);
+  assert.doesNotMatch(transcript, /Preview Thumbnail/);
+  assert.doesNotMatch(transcript, /Working on it/);
+  assert.doesNotMatch(transcript, /Make the water indigo/);
+
+  const prompt = buildAgentPrompt({
+    mode: "concept",
+    issue,
+    comments,
+    triggerBody: "Make the water indigo.",
+    triggerCommentId: 103,
+    statusCommentId: 102
+  });
+  assert.match(prompt, /## Latest Trigger Message\nMake the water indigo\./);
+  const threadSection = prompt.slice(prompt.indexOf("## GitHub Thread Context"), prompt.indexOf("## Latest Trigger Message"));
+  assert.doesNotMatch(threadSection, /Make the water indigo\./);
+  assert.doesNotMatch(threadSection, /Working on it/);
+});
+
+test("extractGeminiStats normalizes snake_case and camelCase stats payloads", () => {
+  assert.equal(extractGeminiStats(null), null);
+  assert.equal(extractGeminiStats({}), null);
+  assert.deepEqual(
+    extractGeminiStats({
+      input_tokens: 1200,
+      cached: 900,
+      output_tokens: 150,
+      total_tokens: 1350,
+      duration_ms: 4200
+    }),
+    {
+      inputTokens: 1200,
+      cachedTokens: 900,
+      outputTokens: 150,
+      totalTokens: 1350,
+      durationMs: 4200
+    }
+  );
+  assert.deepEqual(
+    extractGeminiStats({
+      inputTokens: 800,
+      cachedTokens: 600,
+      outputTokens: 80
+    }),
+    {
+      inputTokens: 800,
+      cachedTokens: 600,
+      outputTokens: 80
+    }
+  );
 });
 
 test("resolveSessionKey and hasGeminiChatFiles unify Issue -> PR sessions", () => {
@@ -382,7 +533,7 @@ test("runGeminiWithSession handles fresh turns, resume, fallback, /fresh reset, 
   assert.deepEqual(calls1, [false]);
   assert.equal(uploadedMeta.turnCount, 1);
 
-  // 2. Resumed turn (prior session exists) — should NOT call loadComments()
+  // 2. Resumed turn (prior session exists) — should NOT call loadComments(), and omits repeated task instructions when lastMode matches
   let uploadedMeta2 = null;
   let loadCommentsCalledOnResume = false;
   const calls2 = [];
@@ -396,12 +547,14 @@ test("runGeminiWithSession handles fresh turns, resume, fallback, /fresh reset, 
     deps: {
       downloadSession: async () => ({
         resumedAvailable: true,
-        meta: { loadedSkills: [".agents/skills/sketch-grill/SKILL.md"], turnCount: 2 },
+        meta: { loadedSkills: [".agents/skills/sketch-grill/SKILL.md"], turnCount: 2, lastMode: "concept" },
         downloadedCount: 3
       }),
       clearLocalGeminiSessions: () => {},
       invokeGemini: async (opts) => {
         calls2.push(opts.resume);
+        assert.match(opts.prompt, /## Task: Build Sketch from Thread/);
+        opts.onStats?.({ inputTokens: 1500, cachedTokens: 1100, outputTokens: 200 });
         return "Resumed reply";
       },
       uploadSession: async ({ meta }) => {
@@ -417,21 +570,48 @@ test("runGeminiWithSession handles fresh turns, resume, fallback, /fresh reset, 
   assert.ok(uploadedMeta2.loadedSkills.includes(".agents/skills/asobi/SKILL.md"));
   assert.ok(uploadedMeta2.loadedSkills.includes(".agents/skills/sketch-grill/SKILL.md"));
 
-  // 3. Resume failure falls back to fresh session, loads comments lazily, and resets turnCount to 1
+  // 2b. Resumed same-mode turn omits repeated task instructions
+  await runGeminiWithSession({
+    ...baseArgs,
+    mode: "concept",
+    triggerBody: "Use cobalt blue",
+    deps: {
+      downloadSession: async () => ({
+        resumedAvailable: true,
+        meta: { loadedSkills: [".agents/skills/sketch-grill/SKILL.md"], turnCount: 1, lastMode: "concept" },
+        downloadedCount: 3
+      }),
+      clearLocalGeminiSessions: () => {},
+      invokeGemini: async (opts) => {
+        assert.equal(opts.resume, true);
+        assert.doesNotMatch(opts.prompt, /## Task:/);
+        return "Same mode reply";
+      },
+      uploadSession: async () => ({ uploadedCount: 4 })
+    }
+  });
+
+  // 3. Resume failure falls back to fresh session, loads comments lazily, filters status/trigger comments, and resets turnCount to 1
   let clearedCount = 0;
   let loadCommentsCalledOnFallback = false;
   let uploadedMeta3 = null;
   const calls3 = [];
   const out3 = await runGeminiWithSession({
     ...baseArgs,
+    triggerCommentId: 501,
+    statusCommentId: 502,
     loadComments: async () => {
       loadCommentsCalledOnFallback = true;
-      return [{ id: 1, user: { login: "jwenerd" }, body: "Prior comment" }];
+      return [
+        { id: 1, user: { login: "jwenerd" }, body: "Prior comment" },
+        { id: 501, user: { login: "jwenerd" }, body: "Blinking leek" },
+        { id: 502, user: { login: "asobi-agent[bot]", type: "Bot" }, body: "👀 **Working on it**" }
+      ];
     },
     deps: {
       downloadSession: async () => ({
         resumedAvailable: true,
-        meta: { loadedSkills: [], turnCount: 4 },
+        meta: { loadedSkills: [], turnCount: 4, lastMode: "concept" },
         downloadedCount: 3
       }),
       clearLocalGeminiSessions: () => {
@@ -441,6 +621,7 @@ test("runGeminiWithSession handles fresh turns, resume, fallback, /fresh reset, 
         calls3.push(opts.resume);
         if (opts.resume) throw new Error("corrupt session");
         assert.match(opts.prompt, /Prior comment/);
+        assert.doesNotMatch(opts.prompt, /Working on it/);
         return "Fallback reply";
       },
       uploadSession: async ({ meta }) => {

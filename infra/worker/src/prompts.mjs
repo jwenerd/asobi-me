@@ -1,7 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 
-export function resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles = [] }) {
+export function resolveSkillPaths({
+  mode,
+  skillName,
+  buildTarget,
+  triggerBody,
+  existingBranchFiles = [],
+  loadedSkills = [],
+  issue = null
+}) {
   if (mode === "skill" && skillName) {
     return [`.agents/skills/${skillName}/SKILL.md`];
   }
@@ -17,11 +25,15 @@ export function resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, e
   if (mode === "pr_iterate") {
     const hasSequence = existingBranchFiles.some((f) => String(f).startsWith("sequences/"));
     const hasSketch = existingBranchFiles.some((f) => String(f).startsWith("sketches/"));
+    const hasIdeas = existingBranchFiles.some((f) => String(f).startsWith("ideas/"));
     if (hasSequence && !hasSketch) {
       return [".agents/skills/sequence-build/SKILL.md", ".agents/skills/studio-sequences/SKILL.md"];
     }
     if (hasSketch && !hasSequence) {
       return [".agents/skills/sketch-build/SKILL.md", ".agents/skills/asobi/SKILL.md"];
+    }
+    if (hasIdeas && !hasSketch && !hasSequence) {
+      return [".agents/skills/studio-ideas/SKILL.md"];
     }
     return [
       ".agents/skills/sketch-build/SKILL.md",
@@ -30,12 +42,23 @@ export function resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, e
     ];
   }
 
-  // Concept mode: pick sketch-grill vs sequence-grill if clearly indicated, else studio-ideas + sketch-grill
-  const lower = String(triggerBody ?? "").toLowerCase();
-  if (lower.includes("sequence") || buildTarget === "sequence") {
-    return [".agents/skills/sequence-grill/SKILL.md", ".agents/skills/studio-ideas/SKILL.md"];
+  // Concept mode: pick sketch-grill vs sequence-grill; never re-switch mid-thread on casual mentions
+  if (buildTarget === "sequence") {
+    return [".agents/skills/sequence-grill/SKILL.md"];
   }
-  return [".agents/skills/sketch-grill/SKILL.md", ".agents/skills/studio-ideas/SKILL.md"];
+  const loaded = new Set(loadedSkills);
+  if (loaded.has(".agents/skills/sequence-grill/SKILL.md")) {
+    return [".agents/skills/sequence-grill/SKILL.md"];
+  }
+  if (loaded.has(".agents/skills/sketch-grill/SKILL.md")) {
+    return [".agents/skills/sketch-grill/SKILL.md"];
+  }
+
+  const initialContext = `${issue?.title ?? ""}\n${triggerBody ?? ""}`;
+  if (/\bsequence\b/i.test(initialContext)) {
+    return [".agents/skills/sequence-grill/SKILL.md"];
+  }
+  return [".agents/skills/sketch-grill/SKILL.md"];
 }
 
 function listSubdirs(dirPath) {
@@ -128,18 +151,37 @@ export function inlineMarkdownFiles(repoDir, relPaths = []) {
   };
 }
 
-export function formatThreadTranscript(issue, comments = []) {
+export function cleanHistoricalCommentBody(comment) {
+  let body = String(comment?.body ?? "").trim();
+  const isBot = comment?.user?.type === "Bot" || /\[bot\]$/i.test(String(comment?.user?.login ?? ""));
+  if (!isBot || !body) return body;
+
+  body = body.replace(/\r?\n+_Completed in [^\n]+_\s*$/i, "").trim();
+  body = stripTrailingUxFooter(body);
+  body = body.replace(/\r?\n+!\[Preview Thumbnail\]\([^)]+\)/gi, "").trim();
+  return body;
+}
+
+export function formatThreadTranscript(issue, comments = [], { excludeCommentIds = [] } = {}) {
+  const excluded = new Set(excludeCommentIds.filter((id) => id != null).map((id) => String(id)));
   const parts = [
     `### Issue / PR #${issue.number}: ${issue.title}`,
     `**Author:** @${issue.user?.login ?? "unknown"}`,
     issue.body ? issue.body.trim() : "(no body)"
   ];
 
-  if (comments.length > 0) {
-    parts.push("\n### Thread Comments");
-    for (const c of comments) {
-      parts.push(`\n**@${c.user?.login ?? "unknown"}** (${c.created_at ?? ""}):\n${String(c.body ?? "").trim()}`);
-    }
+  const renderedComments = [];
+  for (const c of comments) {
+    if (c?.id != null && excluded.has(String(c.id))) continue;
+    const rawBody = String(c?.body ?? "").trim();
+    if (rawBody.startsWith("👀 **Working on it**")) continue;
+    const cleaned = cleanHistoricalCommentBody(c);
+    if (!cleaned) continue;
+    renderedComments.push(`\n**@${c.user?.login ?? "unknown"}** (${c.created_at ?? ""}):\n${cleaned}`);
+  }
+
+  if (renderedComments.length > 0) {
+    parts.push("\n### Thread Comments", ...renderedComments);
   }
   return parts.join("\n");
 }
@@ -248,15 +290,19 @@ export function buildAgentPrompt({
   attachmentPaths = [],
   triggerBody = "",
   existingBranchFiles = [],
-  repoDir = null
+  repoDir = null,
+  triggerCommentId = null,
+  statusCommentId = null
 }) {
-  const skills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles });
+  const skills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles, issue });
   const sortedSkills = [...skills].sort();
   const inlinedAgents = inlineMarkdownFiles(repoDir, ["AGENTS.md"]);
   const inlinedSkills = inlineMarkdownFiles(repoDir, sortedSkills);
   const hasInlinedDocs = inlinedAgents.inlinedPaths.length > 0 || inlinedSkills.inlinedPaths.length > 0;
   const repoMap = buildRepoMap(repoDir);
-  const transcript = formatThreadTranscript(issue, comments);
+  const transcript = formatThreadTranscript(issue, comments, {
+    excludeCommentIds: [statusCommentId, triggerCommentId].filter((id) => id != null)
+  });
   const imageSection = buildImageSection(attachmentPaths);
 
   const skillReadRule = hasInlinedDocs
@@ -282,6 +328,11 @@ export function buildAgentPrompt({
   ].join("\n");
 
   const taskInstructions = buildTaskInstructions({ mode, bankKind, issue, existingBranchFiles });
+  const trimmedTrigger = String(triggerBody ?? "").trim();
+  const trimmedIssueBody = String(issue?.body ?? "").trim();
+  const includeLatestTrigger = Boolean(
+    trimmedTrigger && (triggerCommentId != null || trimmedTrigger !== trimmedIssueBody)
+  );
 
   // Static cross-mode prefix first (Overrides + UX + AGENTS.md) so even different modes
   // share Gemini's implicit prompt cache, followed by lane skills and dynamic per-turn context.
@@ -297,7 +348,7 @@ export function buildAgentPrompt({
     imageSection,
     "## GitHub Thread Context",
     transcript,
-    triggerBody ? `\n## Latest Trigger Message\n${triggerBody}` : ""
+    includeLatestTrigger ? `\n## Latest Trigger Message\n${trimmedTrigger}` : ""
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -313,17 +364,27 @@ export function buildResumePrompt({
   triggerBody = "",
   existingBranchFiles = [],
   repoDir = null,
-  loadedSkills = []
+  loadedSkills = [],
+  lastMode = ""
 }) {
-  const requiredSkills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles });
+  const requiredSkills = resolveSkillPaths({
+    mode,
+    skillName,
+    buildTarget,
+    triggerBody,
+    existingBranchFiles,
+    loadedSkills,
+    issue
+  });
   const loadedSet = new Set(loadedSkills);
   const deltaSkills = requiredSkills.filter((s) => !loadedSet.has(s)).sort();
   const inlinedDelta = deltaSkills.length > 0
     ? inlineMarkdownFiles(repoDir, deltaSkills)
     : { text: "", inlinedPaths: [] };
 
-  const repoMap = mode === "concept" ? "" : buildRepoMap(repoDir);
-  const taskInstructions = buildTaskInstructions({ mode, bankKind, issue, existingBranchFiles });
+  const repoMap = (mode === "build_sketch" || mode === "build_sequence") ? buildRepoMap(repoDir) : "";
+  const sameMode = Boolean(lastMode && lastMode === mode);
+  const taskInstructions = sameMode ? "" : buildTaskInstructions({ mode, bankKind, issue, existingBranchFiles });
   const imageSection = buildImageSection(attachmentPaths);
 
   const prompt = [

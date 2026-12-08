@@ -4,6 +4,8 @@ import { resolveSessionKey } from "../sessions.mjs";
 
 export async function runConceptLane({
   issueNumber,
+  commentId,
+  statusCommentId,
   command,
   skillName,
   buildTarget,
@@ -13,6 +15,7 @@ export async function runConceptLane({
   loadComments,
   attachmentPaths,
   triggerSource,
+  triggerBody,
   repoDir,
   model,
   attachmentDirs,
@@ -30,7 +33,9 @@ export async function runConceptLane({
     issue,
     loadComments,
     attachmentPaths,
-    triggerBody: triggerSource,
+    triggerBody: triggerBody ?? triggerSource,
+    triggerCommentId: commentId,
+    statusCommentId,
     repoDir,
     model,
     attachmentDirs,
