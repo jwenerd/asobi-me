@@ -17,6 +17,44 @@ import { formatTurnFooter, stripTrailingUxFooter } from "../prompts.mjs";
 import { rasterizeSvgToPng } from "../rasterize_png.mjs";
 import { resolveSessionKey } from "../sessions.mjs";
 
+export function readMarkdownH1(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) {
+    return "";
+  }
+  const content = fs.readFileSync(filePath, "utf8");
+  const match = content.match(/^\s*#\s+(.+?)\s*$/m);
+  if (!match) return "";
+  return match[1].replace(/\s+#+\s*$/, "").trim();
+}
+
+/**
+ * Formats a readable PR title from the piece's SPEC.md H1 heading, falling back to `piece.slug`.
+ *
+ * @param {{ repoDir: string, piece: { kind: string, slug: string } }} params
+ */
+export function resolveBuildPrTitle({ repoDir, piece }) {
+  const prefix = piece.kind === "sequence" ? "Sequence" : "Sketch";
+  const dir = piece.kind === "sequence" ? "sequences" : "sketches";
+  const specPath = path.join(repoDir, dir, piece.slug, "SPEC.md");
+  const rawH1 = readMarkdownH1(specPath);
+
+  if (!rawH1) {
+    return `${prefix}: ${piece.slug}`;
+  }
+
+  const slugNumMatch = piece.slug.match(/^(\d+)-/);
+  let title = rawH1;
+  if (slugNumMatch && !/^\d+\b/.test(title)) {
+    title = `${slugNumMatch[1]} — ${title}`;
+  }
+
+  if (title.length > 100) {
+    title = `${title.slice(0, 99).trimEnd()}…`;
+  }
+
+  return `${prefix}: ${title}`;
+}
+
 export function extractRubocopSummary(output) {
   const lines = String(output ?? "")
     .split(/\r?\n/)
@@ -128,11 +166,16 @@ export async function runBuildLane({
       rubocopResult = await runRubocopAutoFormat({ files: dirtyRbFiles, cwd: repoDir });
     }
 
+    const preCommitPiece = detectPieceFromPaths(detectChangedFiles(repoDir));
+    const commitMsg = preCommitPiece
+      ? `feat(studio): update ${preCommitPiece.slug} (#${issueNumber})`
+      : `feat(studio): update from #${issueNumber}`;
+
     await tracker.startStep(`Committing & pushing branch ${branch}`);
     await commitAndPush({
       repoDir,
       branch,
-      message: `feat(studio): update from #${issueNumber}`
+      message: commitMsg
     });
   }
 
@@ -146,10 +189,9 @@ export async function runBuildLane({
     activePr = await findOpenPrForBranch({ repoSlug, branch, token });
   }
   if (!activePr) {
-    const cleanTitle = issue.title.replace(/^\[Concept\]\s*/i, "").trim() || piece.slug;
     activePr = await createPullRequest({
       repoSlug,
-      title: `${piece.kind === "sequence" ? "Sequence" : "Sketch"}: ${cleanTitle}`,
+      title: resolveBuildPrTitle({ repoDir, piece }),
       head: branch,
       base: "main",
       body: `Closes #${issueNumber}\n\nGenerated from Issue #${issueNumber}.`,
