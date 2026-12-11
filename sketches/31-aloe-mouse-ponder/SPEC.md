@@ -11,8 +11,8 @@ A quiet, minimalist 2D line-drawing vignette on a solid warm paper canvas: a pot
 ## Visual Direction
 - **Palette**: Warm Paper + Charcoal Ink + Muted Sage Accent (minimalist 2D line drawing, zero shadows, zero floor line, zero background props)
   - Background: solid warm paper (`#faf6ee`)
-  - Linework: crisp uniform charcoal ink (`#242423`) across the pot, aloe contours, and mouse silhouette
-  - Accent fill (aloe blades only): muted sage front blades (`#a3b18a`) and deeper sage back blades (`#829c77`); the pot and mouse remain pure linework (using `#faf6ee` interior occlusion so overlapping lines stay clean)
+  - Linework: crisp charcoal ink (`#242423`) — standard weight (`1.9`) on the mouse silhouette and a finer weight (`1.15`) on the static aloe vera plant and pot
+  - Accent fills: muted sage aloe blades (`#a3b18a` front / `#829c77` back) and solid light terracotta clay pot (`#d89778`); the mouse remains pure linework (using `#faf6ee` interior occlusion so overlapping lines stay clean)
 - **Background**: `#faf6ee` (single solid warm paper color, no floor line or environmental props)
 - **Canvas / Paper**: `[360, 360]` (`:square`, 1:1 — generous negative space above the aloe so the small mouse clearly gazes upward)
 - **Texture / Effects**: Crisp minimalist line drawing (`grain: false`, `clip: true` so the mouse enters and exits cleanly off the right edge).
@@ -51,3 +51,4 @@ A quiet, minimalist 2D line-drawing vignette on a solid warm paper canvas: a pot
 
 ## Notes & Iterations
 - v1: Built `31-aloe-mouse-ponder` as a 16.0s (480-frame) 1:1 minimalist line-drawing sketch on solid warm paper (`#faf6ee`) with charcoal ink (`#242423`), a static muted-sage potted aloe vera, and an articulated mouse that enters from the right in 3 cautious start-stop scurries, sits back to tilt its head up and ponder with a slow tail-tip curl and double tap, turns smoothly around, and walks back off-frame between a 1.5s opening hold and 2.5s closing hold.
+- v2: Reduced stroke weight on the static aloe vera blades and pot (`1.9` -> `1.15`) while keeping the mouse line weight unchanged, and filled the pot with a solid light terracotta clay (`#d89778`).

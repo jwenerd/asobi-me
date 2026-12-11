@@ -10,14 +10,16 @@ require_relative "../../lib/studio"
 # tap, then turns around and walks calmly back off-frame.
 
 module AloeMousePonder
-  PAPER_BG      = "#faf6ee"
-  INK           = "#242423"
-  SAGE_FRONT    = "#a3b18a"
-  SAGE_BACK     = "#829c77"
+  PAPER_BG        = "#faf6ee"
+  INK             = "#242423"
+  SAGE_FRONT      = "#a3b18a"
+  SAGE_BACK       = "#829c77"
+  TERRACOTTA_CLAY = "#d89778"
 
-  STROKE_W      = 1.9
-  THIN_STROKE_W = 1.45
-  WHISKER_W     = 1.05
+  STROKE_W        = 1.9
+  PLANT_STROKE_W  = 1.15
+  THIN_STROKE_W   = 1.45
+  WHISKER_W       = 1.05
 
   LOOP_DURATION = 16.0
   GROUND_Y      = 82.0
@@ -80,21 +82,21 @@ module AloeMousePonder
 
     tip = spine.last
     pts = left_edge[0...-1] + [tip] + right_edge[0...-1].reverse
-    lined_shape(pts, fill:, smooth: false, stroke_width: STROKE_W)
+    lined_shape(pts, fill:, smooth: false, stroke_width: PLANT_STROKE_W)
   end
 
   def build_aloe_pot
     rim_y = GROUND_Y - 62.0
     body_top_y = rim_y + 11.0
 
-    # Tapered ceramic pot body (pure line art with paper-colored occlusion fill)
+    # Tapered ceramic pot body in solid light terracotta clay
     body_pts = [
       [ALOE_X - 36.0, body_top_y],
       [ALOE_X + 36.0, body_top_y],
       [ALOE_X + 27.0, GROUND_Y],
       [ALOE_X - 27.0, GROUND_Y]
     ]
-    pot_body = lined_shape(body_pts, fill: PAPER_BG, smooth: false, stroke_width: STROKE_W)
+    pot_body = lined_shape(body_pts, fill: TERRACOTTA_CLAY, smooth: false, stroke_width: PLANT_STROKE_W)
 
     # Clean minimalist top collar / rim band
     rim_pts = [
@@ -103,7 +105,7 @@ module AloeMousePonder
       [ALOE_X + 40.0, body_top_y],
       [ALOE_X - 40.0, body_top_y]
     ]
-    pot_rim = lined_shape(rim_pts, fill: PAPER_BG, smooth: false, stroke_width: STROKE_W)
+    pot_rim = lined_shape(rim_pts, fill: TERRACOTTA_CLAY, smooth: false, stroke_width: PLANT_STROKE_W)
 
     pot_body + pot_rim
   end
