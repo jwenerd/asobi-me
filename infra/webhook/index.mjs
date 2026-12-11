@@ -1,6 +1,7 @@
 import functions from "@google-cloud/functions-framework";
 import { JobsClient } from "@google-cloud/run";
 import { Storage } from "@google-cloud/storage";
+import { CloudTasksClient } from "@google-cloud/tasks";
 
 import { createLogger, serializeError } from "../shared/logger.mjs";
 import { formatInitialStatusComment } from "../shared/status.mjs";
@@ -14,9 +15,11 @@ import {
   updateComment
 } from "./src/github.mjs";
 import { routeGitHubEvent } from "./src/router.mjs";
+import { buildCloudTaskRequest, buildWorkerTaskPayload } from "./src/tasks.mjs";
 import { DeliveryDeduper, isAllowedActor, verifySignature } from "./src/verify.mjs";
 
 const jobsClient = new JobsClient();
+const tasksClient = new CloudTasksClient();
 const storage = new Storage();
 const deduper = new DeliveryDeduper();
 const baseLogger = createLogger({ component: "asobi-webhook" });
@@ -150,11 +153,14 @@ functions.http("githubWebhook", async (req, res) => {
       return;
     }
 
-    // Validate Cloud Run dispatch configuration before executing GitHub side effects.
+    // Validate Cloud Tasks & Cloud Run Service configuration before executing GitHub side effects.
     const projectId = envRequired("GCP_PROJECT_ID");
     const region = process.env.GCP_REGION || "us-central1";
-    const jobName = decision.jobType === "build" ? envRequired("BUILD_JOB_NAME") : envRequired("CONCEPT_JOB_NAME");
-    const fullJobName = `projects/${projectId}/locations/${region}/jobs/${jobName}`;
+    const queueName = envRequired("CLOUD_TASKS_QUEUE");
+    const webhookSaEmail = envRequired("WEBHOOK_SA_EMAIL");
+    const serviceUrl =
+      decision.jobType === "build" ? envRequired("BUILD_SERVICE_URL") : envRequired("CONCEPT_SERVICE_URL");
+    const queuePath = tasksClient.queuePath(projectId, region, queueName);
 
     log = log.child({
       issueNumber: decision.issueNumber,
@@ -198,40 +204,32 @@ functions.http("githubWebhook", async (req, res) => {
     lockIssueNumber = decision.issueNumber;
     statusCommentId = statusComment?.id ?? null;
 
-    const envOverrides = [
-      { name: "EVENT_NAME", value: String(eventName) },
-      { name: "JOB_TYPE", value: String(decision.jobType) },
-      { name: "COMMAND", value: String(decision.command || "") },
-      { name: "BUILD_TARGET", value: String(decision.buildTarget || "") },
-      { name: "BANK_KIND", value: String(decision.bankKind || "") },
-      { name: "SKILL_NAME", value: String(decision.skillName || "") },
-      { name: "MODEL_OVERRIDE", value: String(decision.modelOverride || "") },
-      { name: "RESET_SESSION", value: decision.resetSession ? "1" : "" },
-      { name: "ISSUE_NUMBER", value: String(decision.issueNumber || "") },
-      { name: "PR_NUMBER", value: String(decision.prNumber || "") },
-      { name: "COMMENT_ID", value: String(decision.commentId || "") },
-      { name: "AGENT_BRANCH", value: String(decision.branch || "") },
-      { name: "INSTALLATION_ID", value: String(installationId || "") },
-      { name: "GITHUB_DELIVERY_ID", value: String(deliveryId || "") },
-      { name: "STATUS_COMMENT_ID", value: String(statusCommentId || "") },
-      { name: "DISPATCHED_AT_MS", value: String(dispatchedAtMs) }
-    ];
-
-    // Initiates the Cloud Run Job execution without waiting for job completion.
-    const [operation] = await jobsClient.runJob({
-      name: fullJobName,
-      overrides: {
-        containerOverrides: [{ env: envOverrides }]
-      }
+    const workerPayload = buildWorkerTaskPayload({
+      eventName,
+      decision,
+      installationId,
+      deliveryId,
+      statusCommentId,
+      dispatchedAtMs
+    });
+    const taskRequest = buildCloudTaskRequest({
+      queuePath,
+      serviceUrl,
+      webhookSaEmail,
+      payload: workerPayload,
+      dispatchDeadlineSec: decision.jobType === "build" ? 900 : 240
     });
 
-    const execution = operation?.metadata?.name || operation?.name || fullJobName;
-    log.info("Dispatched Cloud Run job", { execution });
+    // Enqueue the Cloud Task without waiting for the worker service turn to finish.
+    const [task] = await tasksClient.createTask(taskRequest);
+
+    const taskName = task?.name || queuePath;
+    log.info("Dispatched Cloud Run worker task", { taskName, serviceUrl });
     res.status(200).json({
       status: "dispatched",
       jobType: decision.jobType,
       command: decision.command,
-      execution
+      task: taskName
     });
   } catch (err) {
     const errMsg = err instanceof Error ? err.message : String(err);
@@ -239,7 +237,7 @@ functions.http("githubWebhook", async (req, res) => {
       await updateComment({
         repoSlug: lockRepoSlug,
         commentId: statusCommentId,
-        body: `😕 Failed to dispatch Cloud Run job: \`${errMsg}\``,
+        body: `😕 Failed to dispatch Cloud Run worker: \`${errMsg}\``,
         token: cachedToken
       }).catch(() => {});
     }

@@ -31,7 +31,8 @@ import {
 } from "../src/prompts.mjs";
 import { parseSvgDimensions } from "../src/rasterize_png.mjs";
 import { mp4ObjectPath, parseRenderLoopsArgs, partitionTargets, runRenderLoops } from "../src/render_loops.mjs";
-import { parseCliArgs } from "../src/run_agent.mjs";
+import { paramsFromEnv, parseCliArgs } from "../src/run_agent.mjs";
+import { createWorkerServer } from "../src/server.mjs";
 import { hasGeminiChatFiles, resolveSessionKey } from "../src/sessions.mjs";
 import {
   buildCloudRunLogUrl,
@@ -954,7 +955,18 @@ test("runRenderLoops caches hits, updates manifest incrementally, deletes supers
   }
 });
 
-test("buildCloudRunLogUrl formats execution logs URL and job fallback", () => {
+test("buildCloudRunLogUrl formats service Cloud Logging URLs, execution URLs, and job fallback", () => {
+  const serviceUrl = buildCloudRunLogUrl({
+    projectId: "asobi-me-agent",
+    region: "us-central1",
+    serviceName: "asobi-build-worker",
+    deliveryId: "del-123"
+  });
+  assert.ok(serviceUrl?.startsWith("https://console.cloud.google.com/logs/query;query="));
+  assert.match(decodeURIComponent(serviceUrl || ""), /resource\.type="cloud_run_revision"/);
+  assert.match(decodeURIComponent(serviceUrl || ""), /resource\.labels\.service_name="asobi-build-worker"/);
+  assert.match(decodeURIComponent(serviceUrl || ""), /jsonPayload\.deliveryId="del-123"/);
+
   assert.equal(
     buildCloudRunLogUrl({
       projectId: "asobi-me-agent",
@@ -1231,5 +1243,70 @@ test("downloadAttachments retries transient 503 responses and sends timeout Abor
     assert.equal(saved.length, 1);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("paramsFromEnv and createWorkerServer handle /healthz, validation, and POST /run cleanly", async () => {
+  const envParams = paramsFromEnv({
+    ISSUE_NUMBER: "84",
+    PR_NUMBER: "86",
+    COMMENT_ID: "901",
+    JOB_TYPE: "build",
+    COMMAND: "pr_iterate",
+    RESET_SESSION: "1",
+    STATUS_COMMENT_ID: "555",
+    DISPATCHED_AT_MS: "1700000000000",
+    AGENT_BRANCH: "agent/issue-84",
+    GITHUB_DELIVERY_ID: "del-9"
+  });
+  assert.equal(envParams.issueNumber, 84);
+  assert.equal(envParams.prNumber, 86);
+  assert.equal(envParams.resetSession, true);
+  assert.equal(envParams.branch, "agent/issue-84");
+  assert.equal(envParams.deliveryId, "del-9");
+
+  /** @type {any[]} */
+  const received = [];
+  const server = createWorkerServer({
+    runWorker: async (payload, opts) => {
+      received.push({ payload, opts });
+      return { succeeded: true };
+    }
+  });
+  assert.equal(server.requestTimeout, 0);
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(undefined)));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${typeof addr === "object" && addr ? addr.port : 0}`;
+  try {
+    const health = await fetch(`${baseUrl}/healthz`);
+    assert.equal(health.status, 200);
+    assert.deepEqual(await health.json(), { status: "ok" });
+
+    const notFound = await fetch(`${baseUrl}/unknown`);
+    assert.equal(notFound.status, 404);
+
+    const badJson = await fetch(`${baseUrl}/run`, { method: "POST", body: "not-json" });
+    assert.equal(badJson.status, 400);
+
+    const missingIssue = await fetch(`${baseUrl}/run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ command: "concept" })
+    });
+    assert.equal(missingIssue.status, 400);
+
+    const runRes = await fetch(`${baseUrl}/run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ issueNumber: 84, jobType: "build", command: "build_sketch" })
+    });
+    assert.equal(runRes.status, 200);
+    assert.deepEqual(await runRes.json(), { ok: true, succeeded: true });
+    assert.equal(received.length, 1);
+    assert.equal(received[0].payload.issueNumber, 84);
+    assert.deepEqual(received[0].opts, { exitOnFailure: false });
+  } finally {
+    await new Promise((resolve) => server.close(() => resolve(undefined)));
   }
 });

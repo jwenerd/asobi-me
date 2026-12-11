@@ -1,73 +1,99 @@
-resource "google_cloud_run_v2_job" "concept" {
-  name                = "asobi-concept-job"
+resource "google_cloud_tasks_queue" "agent_tasks" {
+  name     = "asobi-agent-tasks"
+  location = var.region
+
+  rate_limits {
+    max_dispatches_per_second = 5
+    max_concurrent_dispatches = 10
+  }
+
+  retry_config {
+    max_attempts = 1
+  }
+
+  depends_on = [google_project_service.enabled]
+}
+
+resource "google_cloud_run_v2_service" "concept" {
+  name                = "asobi-concept-worker"
   location            = var.region
   deletion_protection = false
+  ingress             = "INGRESS_TRAFFIC_ALL"
 
   template {
-    template {
-      max_retries     = 0
-      timeout         = "240s"
-      service_account = google_service_account.worker.email
+    timeout                          = "240s"
+    service_account                  = google_service_account.worker.email
+    max_instance_request_concurrency = 1
 
-      containers {
-        image = local.resolved_concept_image
+    scaling {
+      min_instance_count = 0
+      max_instance_count = 5
+    }
 
-        resources {
-          limits = {
-            cpu    = "1"
-            memory = "1Gi"
+    containers {
+      image = local.resolved_concept_image
+
+      ports {
+        container_port = 8080
+      }
+
+      resources {
+        limits = {
+          cpu    = "1"
+          memory = "1Gi"
+        }
+        cpu_idle          = true
+        startup_cpu_boost = true
+      }
+
+      env {
+        name  = "GCP_PROJECT_ID"
+        value = var.project_id
+      }
+      env {
+        name  = "GCP_REGION"
+        value = var.region
+      }
+      env {
+        name  = "REPO_SLUG"
+        value = var.repo_slug
+      }
+      env {
+        name  = "SESSIONS_BUCKET"
+        value = google_storage_bucket.sessions.name
+      }
+      env {
+        name  = "CONCEPT_MODEL"
+        value = var.concept_model
+      }
+      env {
+        name  = "FAST_MODEL"
+        value = var.fast_model
+      }
+      env {
+        name = "GITHUB_APP_ID"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.secrets["github-app-id"].secret_id
+            version = "latest"
           }
         }
-
-        env {
-          name  = "GCP_PROJECT_ID"
-          value = var.project_id
-        }
-        env {
-          name  = "GCP_REGION"
-          value = var.region
-        }
-        env {
-          name  = "REPO_SLUG"
-          value = var.repo_slug
-        }
-        env {
-          name  = "SESSIONS_BUCKET"
-          value = google_storage_bucket.sessions.name
-        }
-        env {
-          name  = "CONCEPT_MODEL"
-          value = var.concept_model
-        }
-        env {
-          name  = "FAST_MODEL"
-          value = var.fast_model
-        }
-        env {
-          name = "GITHUB_APP_ID"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.secrets["github-app-id"].secret_id
-              version = "latest"
-            }
+      }
+      env {
+        name = "GITHUB_APP_PRIVATE_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.secrets["github-app-private-key"].secret_id
+            version = "latest"
           }
         }
-        env {
-          name = "GITHUB_APP_PRIVATE_KEY"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.secrets["github-app-private-key"].secret_id
-              version = "latest"
-            }
-          }
-        }
-        env {
-          name = "GEMINI_API_KEY"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.secrets["gemini-api-key"].secret_id
-              version = "latest"
-            }
+      }
+      env {
+        name = "GEMINI_API_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.secrets["gemini-api-key"].secret_id
+            version = "latest"
           }
         }
       }
@@ -77,88 +103,98 @@ resource "google_cloud_run_v2_job" "concept" {
   depends_on = [google_secret_manager_secret_iam_member.worker_secrets]
 }
 
-resource "google_cloud_run_v2_job" "build" {
-  name                = "asobi-build-job"
+resource "google_cloud_run_v2_service" "build" {
+  name                = "asobi-build-worker"
   location            = var.region
   deletion_protection = false
+  ingress             = "INGRESS_TRAFFIC_ALL"
 
   template {
-    template {
-      max_retries     = 0
-      timeout         = "900s"
-      service_account = google_service_account.worker.email
+    timeout                          = "900s"
+    service_account                  = google_service_account.worker.email
+    max_instance_request_concurrency = 1
 
-      containers {
-        image = local.resolved_build_image
+    scaling {
+      min_instance_count = 0
+      max_instance_count = 5
+    }
 
-        resources {
-          limits = {
-            cpu    = "4"
-            memory = "4Gi"
+    containers {
+      image = local.resolved_build_image
+
+      ports {
+        container_port = 8080
+      }
+
+      resources {
+        limits = {
+          cpu    = "4"
+          memory = "4Gi"
+        }
+        cpu_idle          = true
+        startup_cpu_boost = true
+      }
+
+      env {
+        name  = "GCP_PROJECT_ID"
+        value = var.project_id
+      }
+      env {
+        name  = "GCP_REGION"
+        value = var.region
+      }
+      env {
+        name  = "REPO_SLUG"
+        value = var.repo_slug
+      }
+      env {
+        name  = "PREVIEW_BUCKET"
+        value = google_storage_bucket.previews.name
+      }
+      env {
+        name  = "SESSIONS_BUCKET"
+        value = google_storage_bucket.sessions.name
+      }
+      env {
+        name  = "BUILD_MODEL"
+        value = var.build_model
+      }
+      env {
+        name  = "FAST_MODEL"
+        value = var.fast_model
+      }
+      env {
+        name  = "CHROME_BIN"
+        value = "/usr/bin/chromium"
+      }
+      env {
+        name  = "CHROME_NO_SANDBOX"
+        value = "1"
+      }
+      env {
+        name = "GITHUB_APP_ID"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.secrets["github-app-id"].secret_id
+            version = "latest"
           }
         }
-
-        env {
-          name  = "GCP_PROJECT_ID"
-          value = var.project_id
-        }
-        env {
-          name  = "GCP_REGION"
-          value = var.region
-        }
-        env {
-          name  = "REPO_SLUG"
-          value = var.repo_slug
-        }
-        env {
-          name  = "PREVIEW_BUCKET"
-          value = google_storage_bucket.previews.name
-        }
-        env {
-          name  = "SESSIONS_BUCKET"
-          value = google_storage_bucket.sessions.name
-        }
-        env {
-          name  = "BUILD_MODEL"
-          value = var.build_model
-        }
-        env {
-          name  = "FAST_MODEL"
-          value = var.fast_model
-        }
-        env {
-          name  = "CHROME_BIN"
-          value = "/usr/bin/chromium"
-        }
-        env {
-          name  = "CHROME_NO_SANDBOX"
-          value = "1"
-        }
-        env {
-          name = "GITHUB_APP_ID"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.secrets["github-app-id"].secret_id
-              version = "latest"
-            }
+      }
+      env {
+        name = "GITHUB_APP_PRIVATE_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.secrets["github-app-private-key"].secret_id
+            version = "latest"
           }
         }
-        env {
-          name = "GITHUB_APP_PRIVATE_KEY"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.secrets["github-app-private-key"].secret_id
-              version = "latest"
-            }
-          }
-        }
-        env {
-          name = "GEMINI_API_KEY"
-          value_source {
-            secret_key_ref {
-              secret  = google_secret_manager_secret.secrets["gemini-api-key"].secret_id
-              version = "latest"
-            }
+      }
+      env {
+        name = "GEMINI_API_KEY"
+        value_source {
+          secret_key_ref {
+            secret  = google_secret_manager_secret.secrets["gemini-api-key"].secret_id
+            version = "latest"
           }
         }
       }
@@ -323,8 +359,10 @@ resource "google_cloudfunctions2_function" "webhook" {
       REPO_SLUG            = var.repo_slug
       ALLOWED_GITHUB_LOGIN = var.allowed_github_login
       PREVIEW_BUCKET       = google_storage_bucket.previews.name
-      CONCEPT_JOB_NAME     = google_cloud_run_v2_job.concept.name
-      BUILD_JOB_NAME       = google_cloud_run_v2_job.build.name
+      CLOUD_TASKS_QUEUE    = google_cloud_tasks_queue.agent_tasks.name
+      WEBHOOK_SA_EMAIL     = google_service_account.webhook.email
+      CONCEPT_SERVICE_URL  = google_cloud_run_v2_service.concept.uri
+      BUILD_SERVICE_URL    = google_cloud_run_v2_service.build.uri
       RENDER_JOB_NAME      = google_cloud_run_v2_job.render.name
     }
 

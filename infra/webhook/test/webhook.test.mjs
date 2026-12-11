@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import test from "node:test";
 
 import { isRenderAffectingPath, parseSlashCommands, routeGitHubEvent } from "../src/router.mjs";
+import { buildCloudTaskRequest, buildWorkerTaskPayload } from "../src/tasks.mjs";
 import { DeliveryDeduper, isAllowedActor, verifySignature } from "../src/verify.mjs";
 
 test("verifySignature validates valid HMAC-SHA256 signatures and rejects invalid ones", () => {
@@ -169,4 +170,47 @@ test("isRenderAffectingPath and push-to-main routing filter non-render commits c
     }
   });
   assert.equal(deletedMain.action, "ignore");
+});
+
+test("buildWorkerTaskPayload and buildCloudTaskRequest format OIDC Cloud Tasks requests cleanly", () => {
+  const payload = buildWorkerTaskPayload({
+    eventName: "issue_comment",
+    decision: {
+      jobType: "build",
+      command: "build_sketch",
+      buildTarget: "sketch",
+      issueNumber: 84,
+      commentId: 901,
+      branch: "agent/issue-84",
+      resetSession: true
+    },
+    installationId: 42,
+    deliveryId: "del-abc",
+    statusCommentId: 555,
+    dispatchedAtMs: 1_700_000_000_000
+  });
+  assert.equal(payload.issueNumber, 84);
+  assert.equal(payload.prNumber, null);
+  assert.equal(payload.resetSession, true);
+  assert.equal(payload.statusCommentId, 555);
+  assert.equal(payload.branch, "agent/issue-84");
+  assert.equal(payload.deliveryId, "del-abc");
+
+  const req = buildCloudTaskRequest({
+    queuePath: "projects/asobi-me-agent/locations/us-central1/queues/asobi-agent-tasks",
+    serviceUrl: "https://asobi-build-worker-xyz.a.run.app/",
+    webhookSaEmail: "asobi-webhook-sa@asobi-me-agent.iam.gserviceaccount.com",
+    payload,
+    dispatchDeadlineSec: 900
+  });
+  assert.equal(req.parent, "projects/asobi-me-agent/locations/us-central1/queues/asobi-agent-tasks");
+  assert.equal(req.task.httpRequest.httpMethod, "POST");
+  assert.equal(req.task.httpRequest.url, "https://asobi-build-worker-xyz.a.run.app/run");
+  assert.deepEqual(req.task.httpRequest.oidcToken, {
+    serviceAccountEmail: "asobi-webhook-sa@asobi-me-agent.iam.gserviceaccount.com",
+    audience: "https://asobi-build-worker-xyz.a.run.app"
+  });
+  assert.deepEqual(req.task.dispatchDeadline, { seconds: 900 });
+  const decoded = JSON.parse(Buffer.from(req.task.httpRequest.body, "base64").toString("utf8"));
+  assert.deepEqual(decoded, payload);
 });

@@ -23,12 +23,16 @@ output "artifact_registry_repo" {
   value       = local.ar_base
 }
 
-output "concept_job_name" {
-  value = google_cloud_run_v2_job.concept.name
+output "concept_service_url" {
+  value = google_cloud_run_v2_service.concept.uri
 }
 
-output "build_job_name" {
-  value = google_cloud_run_v2_job.build.name
+output "build_service_url" {
+  value = google_cloud_run_v2_service.build.uri
+}
+
+output "tasks_queue_name" {
+  value = google_cloud_tasks_queue.agent_tasks.name
 }
 
 output "media_bucket_name" {

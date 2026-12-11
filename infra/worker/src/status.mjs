@@ -384,10 +384,25 @@ export class StatusTracker {
 export function buildCloudRunLogUrl({
   projectId = undefined,
   region = "us-central1",
+  serviceName = undefined,
+  deliveryId = undefined,
   jobName = undefined,
   executionName = undefined
 } = {}) {
-  if (!projectId || (!executionName && !jobName)) return null;
+  if (!projectId) return null;
+  if (serviceName) {
+    const queryParts = [
+      'resource.type="cloud_run_revision"',
+      `resource.labels.service_name="${serviceName}"`,
+      `resource.labels.location="${region}"`
+    ];
+    if (deliveryId) {
+      queryParts.push(`jsonPayload.deliveryId="${deliveryId}"`);
+    }
+    const query = encodeURIComponent(queryParts.join("\n"));
+    return `https://console.cloud.google.com/logs/query;query=${query}?project=${encodeURIComponent(projectId)}`;
+  }
+  if (!executionName && !jobName) return null;
   if (executionName) {
     return `https://console.cloud.google.com/run/jobs/executions/details/${encodeURIComponent(region)}/${encodeURIComponent(executionName)}/logs?project=${encodeURIComponent(projectId)}`;
   }

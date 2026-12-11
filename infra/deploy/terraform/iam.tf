@@ -53,20 +53,34 @@ resource "google_storage_bucket_iam_member" "worker_media_admin" {
   member = "serviceAccount:${google_service_account.worker.email}"
 }
 
-resource "google_cloud_run_v2_job_iam_member" "webhook_invoke_concept" {
+resource "google_cloud_run_v2_service_iam_member" "webhook_invoke_concept" {
   project  = var.project_id
   location = var.region
-  name     = google_cloud_run_v2_job.concept.name
-  role     = "roles/run.developer"
+  name     = google_cloud_run_v2_service.concept.name
+  role     = "roles/run.invoker"
   member   = "serviceAccount:${google_service_account.webhook.email}"
 }
 
-resource "google_cloud_run_v2_job_iam_member" "webhook_invoke_build" {
+resource "google_cloud_run_v2_service_iam_member" "webhook_invoke_build" {
   project  = var.project_id
   location = var.region
-  name     = google_cloud_run_v2_job.build.name
-  role     = "roles/run.developer"
+  name     = google_cloud_run_v2_service.build.name
+  role     = "roles/run.invoker"
   member   = "serviceAccount:${google_service_account.webhook.email}"
+}
+
+resource "google_cloud_tasks_queue_iam_member" "webhook_enqueuer" {
+  project  = var.project_id
+  location = var.region
+  name     = google_cloud_tasks_queue.agent_tasks.name
+  role     = "roles/cloudtasks.enqueuer"
+  member   = "serviceAccount:${google_service_account.webhook.email}"
+}
+
+resource "google_service_account_iam_member" "webhook_act_as_self" {
+  service_account_id = google_service_account.webhook.name
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.webhook.email}"
 }
 
 resource "google_cloud_run_v2_job_iam_member" "webhook_invoke_render" {

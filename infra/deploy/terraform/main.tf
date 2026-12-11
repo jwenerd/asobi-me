@@ -8,6 +8,7 @@ locals {
     "artifactregistry.googleapis.com",
     "cloudbuild.googleapis.com",
     "cloudfunctions.googleapis.com",
+    "cloudtasks.googleapis.com",
     "eventarc.googleapis.com",
     "iam.googleapis.com",
     "run.googleapis.com",

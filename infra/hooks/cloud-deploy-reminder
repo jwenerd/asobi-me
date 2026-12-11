@@ -39,12 +39,12 @@ echo ""
 echo "[cloud-deploy-reminder] Cloud-baked files changed. After merging to main, run:"
 if [ "$need_build" -eq 1 ]; then
   echo "  gcloud builds submit --project=asobi-me-agent --config infra/docker/cloudbuild.build.yaml --substitutions=\"_IMAGE=us-central1-docker.pkg.dev/asobi-me-agent/asobi-agent/build:latest\" ."
+  echo "  gcloud run deploy asobi-build-worker --project=asobi-me-agent --region=us-central1 --image=us-central1-docker.pkg.dev/asobi-me-agent/asobi-agent/build:latest"
   echo "  gcloud run jobs update asobi-render-job --project=asobi-me-agent --region=us-central1 --image=us-central1-docker.pkg.dev/asobi-me-agent/asobi-agent/build:latest"
-  echo "  gcloud run jobs update asobi-build-job  --project=asobi-me-agent --region=us-central1 --image=us-central1-docker.pkg.dev/asobi-me-agent/asobi-agent/build:latest"
 fi
 if [ "$need_concept" -eq 1 ]; then
   echo "  gcloud builds submit --project=asobi-me-agent --config infra/docker/cloudbuild.concept.yaml --substitutions=\"_IMAGE=us-central1-docker.pkg.dev/asobi-me-agent/asobi-agent/concept:latest\" ."
-  echo "  gcloud run jobs update asobi-concept-job --project=asobi-me-agent --region=us-central1 --image=us-central1-docker.pkg.dev/asobi-me-agent/asobi-agent/concept:latest"
+  echo "  gcloud run deploy asobi-concept-worker --project=asobi-me-agent --region=us-central1 --image=us-central1-docker.pkg.dev/asobi-me-agent/asobi-agent/concept:latest"
 fi
 if [ "$need_tf" -eq 1 ]; then
   echo "  GOOGLE_OAUTH_ACCESS_TOKEN=\"\$(gcloud auth print-access-token)\" terraform -chdir=infra/deploy/terraform apply"
