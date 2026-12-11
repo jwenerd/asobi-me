@@ -9,7 +9,8 @@ import {
   detectChangedFiles,
   detectDirtyFiles,
   detectPieceFromPaths,
-  runCmd
+  runCmd,
+  runCmdResult
 } from "../git.mjs";
 import {
   addLabels,
@@ -21,6 +22,46 @@ import {
 import { formatTurnFooter, stripTrailingUxFooter } from "../prompts.mjs";
 import { rasterizeSvgToPng } from "../rasterize_png.mjs";
 import { resolveSessionKey } from "../sessions.mjs";
+
+export function extractRubocopSummary(output) {
+  const lines = String(output ?? "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (/\d+\s+files?\s+inspected/i.test(lines[i])) {
+      return lines[i];
+    }
+  }
+  return "";
+}
+
+export async function runRubocopAutoFormat({
+  files,
+  cwd,
+  runResultImpl = runCmdResult,
+  warn = console.warn
+}) {
+  if (!Array.isArray(files) || files.length === 0) {
+    return { files: [], exitCode: 0, remainingOffenses: false, summary: "" };
+  }
+
+  const args = ["exec", "rubocop", "-a", "--force-exclusion", ...files];
+  const { code, stdout, stderr } = await runResultImpl("bundle", args, { cwd });
+  const combinedOutput = [stdout, stderr].filter(Boolean).join("\n").trim();
+  const summary = extractRubocopSummary(combinedOutput);
+
+  if (code === 0) {
+    return { files, exitCode: 0, remainingOffenses: false, summary };
+  }
+  if (code === 1) {
+    warn(
+      `RuboCop auto-format finished with remaining non-autocorrectable offenses (${summary || "exit 1"}):\n${combinedOutput}`
+    );
+    return { files, exitCode: 1, remainingOffenses: true, summary };
+  }
+  throw new Error(`bundle ${args.join(" ")} failed (${code}):\n${stderr || stdout}`);
+}
 
 export async function runBuildLane({
   repoSlug,
@@ -53,7 +94,7 @@ export async function runBuildLane({
   await checkoutOrCreateBranch({ repoDir, branch });
 
   let geminiSummary = "";
-  let lintedRbFiles = [];
+  let rubocopResult = { files: [], exitCode: 0, remainingOffenses: false, summary: "" };
   if (command !== "preview") {
     const existingChanged = detectChangedFiles(repoDir);
     const mode = command === "build_sketch" || command === "build_sequence"
@@ -89,9 +130,8 @@ export async function runBuildLane({
     const dirtyRbFiles = detectDirtyFiles(repoDir)
       .filter((f) => f.endsWith(".rb") && fs.existsSync(path.join(repoDir, f)));
     if (dirtyRbFiles.length > 0) {
-      await tracker.startStep(`Running RuboCop on ${dirtyRbFiles.length} modified Ruby file(s)`);
-      await runCmd("bundle", ["exec", "bin/rubocop", "-a", ...dirtyRbFiles], { cwd: repoDir });
-      lintedRbFiles = dirtyRbFiles;
+      await tracker.startStep(`Auto-formatting ${dirtyRbFiles.length} modified Ruby file(s) with RuboCop`);
+      rubocopResult = await runRubocopAutoFormat({ files: dirtyRbFiles, cwd: repoDir });
     }
 
     await tracker.startStep(`Committing & pushing branch ${branch}`);
@@ -162,8 +202,12 @@ export async function runBuildLane({
     formatTurnFooter({
       summaryBullets: [
         `Updated \`${piece.kind === "sequence" ? "sequences" : "sketches"}/${piece.slug}/\` on \`${branch}\`.`,
-        ...(lintedRbFiles.length > 0
-          ? [`Linted ${lintedRbFiles.length} modified Ruby file(s) with \`bin/rubocop -a\`.`]
+        ...(rubocopResult.files.length > 0
+          ? [
+            rubocopResult.remainingOffenses
+              ? `Auto-formatted ${rubocopResult.files.length} modified Ruby file(s) with \`rubocop -a\` (non-autocorrectable lint warnings remain${rubocopResult.summary ? `: ${rubocopResult.summary}` : ""}).`
+              : `Auto-formatted ${rubocopResult.files.length} modified Ruby file(s) with \`rubocop -a\`.`
+          ]
           : []),
         `Published focused HTML preview & PNG thumbnail to \`${prefix}/\`.`
       ],

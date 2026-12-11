@@ -245,7 +245,7 @@ function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranch
       "- Follow the inlined `sketch-build` and `asobi` skills.",
       "- Use the Repository Map above to pick the next sequential `NN` slug under `sketches/` (e.g. `sketches/<NN>-<slug>/`).",
       "- Write `sketches/<NN>-<slug>/SPEC.md` (with `# Title`, `- **Category**:`, `- **Created**:`, `- **Status**:`, `- **Canvas / Paper**:`, `## Concept`) and `sketches/<NN>-<slug>/sketch.rb`.",
-      "- Run `bin/rubocop <changed .rb files>` (only on files you created/modified) and `bundle exec bin/export <slug>` and fix any issues until both pass (skip `rake test`).",
+      "- Verify the sketch renders cleanly with `bundle exec bin/export <slug>` and fix any export/runtime issues (skip `bin/rubocop` and `rake test` — the outer worker runs `rubocop -a` before committing).",
       "- Output a concise summary of the sketch created and verified."
     ].join("\n");
   }
@@ -255,7 +255,7 @@ function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranch
       "- Follow the inlined `sequence-build` and `studio-sequences` skills.",
       "- Use the Repository Map above to pick the next sequential `NN` slug under `sequences/` (e.g. `sequences/<NN>-<slug>/`).",
       "- Write `sequences/<NN>-<slug>/SPEC.md`, `sequence.rb`, and its `scenes/` / `transitions/`.",
-      "- Run `bin/rubocop <changed .rb files>` (only on files you created/modified) and `bundle exec bin/export <slug>` and fix any issues until both pass (skip `rake test`).",
+      "- Verify the sequence renders cleanly with `bundle exec bin/export <slug>` and fix any export/runtime issues (skip `bin/rubocop` and `rake test` — the outer worker runs `rubocop -a` before committing).",
       "- Output a concise summary of the sequence created and verified."
     ].join("\n");
   }
@@ -267,7 +267,7 @@ function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranch
     "## Task: Iterate on Existing Sketch or Sequence PR",
     changedHint,
     "- Apply the user's latest feedback to the sketch/sequence and update its `SPEC.md` if needed.",
-    "- If you modified `.rb` files in this turn, run `bin/rubocop <changed .rb files>` (skip RuboCop if no `.rb` files changed) and `bundle exec bin/export <slug>` until clean (skip `rake test`).",
+    "- If you modified `.rb` files in this turn, verify with `bundle exec bin/export <slug>` until clean (skip `bin/rubocop` and `rake test` — the outer worker runs `rubocop -a` before committing).",
     "- Output a concise summary of the edits and verification results."
   ].filter(Boolean).join("\n");
 }
@@ -316,7 +316,7 @@ export function buildAgentPrompt({
     "- NEVER launch `bin/live`, `open`, `xdg-open`, or any browser preview server.",
     "- NEVER use interactive CLI UI tools like `ask_question` or wait for stdin.",
     "- NEVER run `git push`, `gh`, or post comments directly to GitHub — the outer Node worker handles git commits/pushes, PRs, GCS uploads, and posting comments.",
-    "- NEVER run `bundle exec rake test` in Cloud Run — only lint the new/modified `.rb` files with `bin/rubocop <file(s)>` and verify the piece with `bundle exec bin/export <slug>`.",
+    "- NEVER run `bin/rubocop`, `rubocop`, `rake format`, `rake lint`, or `bundle exec rake test` in Cloud Run (even if mentioned in `AGENTS.md` or inlined skills) — the outer Node worker automatically auto-formats modified `.rb` files with `rubocop -a` right before committing and pushing. Only verify the piece with `bundle exec bin/export <slug>`.",
     skillReadRule
   ].join("\n");
 
@@ -392,9 +392,9 @@ export function buildResumePrompt({
   const prompt = [
     "# Asobi Cloud Creative Agent — Resumed Session Turn",
     "You are resuming our existing conversation for this Issue/PR. Do NOT re-read `AGENTS.md` or skills already loaded earlier in this session.",
-    taskInstructions,
     inlinedDelta.text ? `## Newly Loaded Skills for This Phase\n\n${inlinedDelta.text}` : "",
     repoMap,
+    taskInstructions,
     imageSection,
     "## Latest User Message",
     String(triggerBody || "(continue with requested command)").trim()
