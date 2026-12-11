@@ -17,6 +17,7 @@ import {
 } from "../src/gemini.mjs";
 import { detectPieceFromPaths, parsePorcelainFiles } from "../src/git.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
+import { extractRubocopSummary, runRubocopAutoFormat } from "../src/lanes/build.mjs";
 import {
   buildAgentPrompt,
   buildRepoMap,
@@ -287,6 +288,10 @@ test("buildRepoMap, inlined static prefix, and buildResumePrompt delta skills wo
   assert.match(buildPhase.prompt, /### Inlined Reference: `\.agents\/skills\/asobi\/SKILL\.md`/);
   assert.match(buildPhase.prompt, /### Inlined Reference: `\.agents\/skills\/sketch-build\/SKILL\.md`/);
   assert.match(buildPhase.prompt, /Repository Map \(Auto-Generated Snapshot\)/);
+  assert.ok(
+    buildPhase.prompt.indexOf("Newly Loaded Skills for This Phase") <
+      buildPhase.prompt.indexOf("## Task: Build Sketch from Thread")
+  );
 
   // Resuming pr_iterate -> pr_iterate skips repoMap and repeated task instructions
   const prSameMode = buildResumePrompt({
@@ -452,7 +457,7 @@ test("resolveSessionKey and hasGeminiChatFiles unify Issue -> PR sessions", () =
   }
 });
 
-test("buildAgentPrompt scopes rubocop to changed .rb files and skips rake test", () => {
+test("buildAgentPrompt forbids rubocop and rake test in Cloud Run", () => {
   const issue = { number: 42, title: "Test", user: { login: "jwenerd" }, body: "Test body" };
 
   for (const mode of ["build_sketch", "build_sequence", "pr_iterate"]) {
@@ -460,10 +465,83 @@ test("buildAgentPrompt scopes rubocop to changed .rb files and skips rake test",
       mode,
       issue: mode === "pr_iterate" ? { ...issue, pull_request: {} } : issue
     });
-    assert.match(prompt, /NEVER run `bundle exec rake test` in Cloud Run/);
-    assert.match(prompt, /bin\/rubocop <changed \.rb files>/);
-    assert.match(prompt, /skip `rake test`/);
+    assert.match(prompt, /NEVER run `bin\/rubocop`, `rubocop`, `rake format`, `rake lint`, or `bundle exec rake test` in Cloud Run/);
+    assert.match(prompt, /skip `bin\/rubocop` and `rake test`/);
+    assert.doesNotMatch(prompt, /Run `bin\/rubocop/);
   }
+});
+
+test("runRubocopAutoFormat auto-formats cleanly, tolerates exit 1 warnings, and throws on fatal exit 2", async () => {
+  assert.equal(
+    extractRubocopSummary("Inspecting 1 file\nC\n\n1 file inspected, 2 offenses detected, 1 offense corrected\n"),
+    "1 file inspected, 2 offenses detected, 1 offense corrected"
+  );
+  assert.equal(extractRubocopSummary("no summary here"), "");
+
+  // Empty file list is a no-op
+  const emptyRes = await runRubocopAutoFormat({
+    files: [],
+    cwd: "/tmp",
+    runResultImpl: async () => {
+      throw new Error("should not run");
+    }
+  });
+  assert.deepEqual(emptyRes, { files: [], exitCode: 0, remainingOffenses: false, summary: "" });
+
+  // Exit 0: clean auto-format, calls `bundle exec rubocop -a --force-exclusion`
+  let capturedCmd = null;
+  const cleanRes = await runRubocopAutoFormat({
+    files: ["sketches/27-demo/sketch.rb"],
+    cwd: "/tmp/repo",
+    runResultImpl: async (cmd, args, opts) => {
+      capturedCmd = { cmd, args, opts };
+      return {
+        code: 0,
+        stdout: "Inspecting 1 file\n.\n\n1 file inspected, no offenses detected\n",
+        stderr: ""
+      };
+    }
+  });
+  assert.deepEqual(capturedCmd, {
+    cmd: "bundle",
+    args: ["exec", "rubocop", "-a", "--force-exclusion", "sketches/27-demo/sketch.rb"],
+    opts: { cwd: "/tmp/repo" }
+  });
+  assert.equal(cleanRes.exitCode, 0);
+  assert.equal(cleanRes.remainingOffenses, false);
+  assert.equal(cleanRes.summary, "1 file inspected, no offenses detected");
+
+  // Exit 1: auto-fixes applied, remaining uncorrectable offenses are warned (not fatal)
+  const warnings = [];
+  const warnRes = await runRubocopAutoFormat({
+    files: ["sketches/27-demo/sketch.rb"],
+    cwd: "/tmp/repo",
+    warn: (msg) => warnings.push(msg),
+    runResultImpl: async () => ({
+      code: 1,
+      stdout: "sketches/27-demo/sketch.rb:12:121: C: Layout/LineLength\n1 file inspected, 2 offenses detected, 1 offense corrected\n",
+      stderr: ""
+    })
+  });
+  assert.equal(warnRes.exitCode, 1);
+  assert.equal(warnRes.remainingOffenses, true);
+  assert.equal(warnRes.summary, "1 file inspected, 2 offenses detected, 1 offense corrected");
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /Layout\/LineLength/);
+
+  // Exit 2: fatal RuboCop error still rejects
+  await assert.rejects(
+    () => runRubocopAutoFormat({
+      files: ["sketches/27-demo/sketch.rb"],
+      cwd: "/tmp/repo",
+      runResultImpl: async () => ({
+        code: 2,
+        stdout: "",
+        stderr: "Error: invalid .rubocop.yml"
+      })
+    }),
+    /failed \(2\):[\s\S]*invalid \.rubocop\.yml/
+  );
 });
 
 test("parsePorcelainFiles and detectPieceFromPaths parse git status and sketch/sequence paths", () => {

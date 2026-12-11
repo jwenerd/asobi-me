@@ -1,8 +1,8 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 
-export function runCmd(cmd, args, { cwd, env = process.env } = {}) {
+export function runCmdResult(cmd, args, { cwd, env = process.env, spawnImpl = spawn } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, {
+    const child = spawnImpl(cmd, args, {
       cwd,
       env,
       stdio: ["ignore", "pipe", "pipe"]
@@ -14,15 +14,21 @@ export function runCmd(cmd, args, { cwd, env = process.env } = {}) {
     child.stderr.on("data", (chunk) => stderrChunks.push(chunk));
     child.on("error", reject);
     child.on("close", (code) => {
-      const stdout = Buffer.concat(stdoutChunks).toString("utf8");
-      const stderr = Buffer.concat(stderrChunks).toString("utf8");
-      if (code !== 0) {
-        reject(new Error(`${cmd} ${args.join(" ")} failed (${code}):\n${stderr || stdout}`));
-        return;
-      }
-      resolve(stdout);
+      resolve({
+        code: code ?? 1,
+        stdout: Buffer.concat(stdoutChunks).toString("utf8"),
+        stderr: Buffer.concat(stderrChunks).toString("utf8")
+      });
     });
   });
+}
+
+export async function runCmd(cmd, args, opts = {}) {
+  const { code, stdout, stderr } = await runCmdResult(cmd, args, opts);
+  if (code !== 0) {
+    throw new Error(`${cmd} ${args.join(" ")} failed (${code}):\n${stderr || stdout}`);
+  }
+  return stdout;
 }
 
 export function parsePorcelainFiles(statusOut) {
