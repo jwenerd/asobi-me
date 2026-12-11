@@ -126,7 +126,13 @@ async function runCloudWorker() {
 
   async function publishFinalReply({ targetIssueNumber, body, replaceStatus = true, includeModel = usesGemini }) {
     tracker.stopHeartbeat();
-    const finalBody = `${String(body).trim()}\n\n${tracker.formatFinalTiming(Date.now(), { includeModel })}`;
+    const now = Date.now();
+    const statusTrace = tracker.formatStatusTrace(now);
+    const finalBody = [
+      String(body).trim(),
+      statusTrace,
+      tracker.formatFinalTiming(now, { includeModel })
+    ].filter(Boolean).join("\n\n");
     await createComment({ repoSlug, issueNumber: targetIssueNumber, body: finalBody, token });
     if (replaceStatus && statusCommentId) {
       await deleteComment({ repoSlug, commentId: statusCommentId, token }).catch(() => {});

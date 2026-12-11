@@ -157,6 +157,7 @@ export function cleanHistoricalCommentBody(comment) {
   if (!isBot || !body) return body;
 
   body = body.replace(/\r?\n+_Completed in [^\n]+_\s*$/i, "").trim();
+  body = body.replace(/\r?\n*<details>\s*<summary>💭 Agent status history[\s\S]*?<\/details>\s*$/i, "").trim();
   body = stripTrailingUxFooter(body);
   body = body.replace(/\r?\n+!\[Preview Thumbnail\]\([^)]+\)/gi, "").trim();
   return body;
@@ -322,6 +323,7 @@ export function buildAgentPrompt({
   const uxContract = [
     "## Conversational UX Contract",
     "- Your final response MUST be clean, scannable GitHub-flavored Markdown.",
+    "- Emit short, human-readable progress updates wrapped in `<status>...</status>` on their own line whenever you start a major phase (e.g. `<status>Designing the looping petal sway</status>`). Aim for ~3–8 concise phase updates per run rather than one per tool call; the worker displays them live in GitHub and strips the tags from your final reply.",
     "- Always end your final Markdown response with two sections:",
     "  1. `### What I did` — concise bullets of what you explored, decided, or changed.",
     "  2. `### Next steps / Options` — concrete options and exact slash commands the user can reply with next."

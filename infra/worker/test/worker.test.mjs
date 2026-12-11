@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -6,7 +7,14 @@ import test from "node:test";
 
 import { parseSlashCommands, resolveModel } from "../src/commands.mjs";
 import { contentTypeFor, downloadDirectory, publicGcsUrl, uploadDirectory } from "../src/gcs.mjs";
-import { parseGeminiOutput, extractGeminiStats, runGeminiWithSession } from "../src/gemini.mjs";
+import {
+  extractGeminiStats,
+  extractStatusTags,
+  invokeGemini,
+  parseGeminiOutput,
+  runGeminiWithSession,
+  stripStatusTags
+} from "../src/gemini.mjs";
 import { detectPieceFromPaths, parsePorcelainFiles } from "../src/git.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
 import {
@@ -28,6 +36,7 @@ import {
   createGeminiStreamParser,
   formatDuration,
   formatToolActivity,
+  inferToolHint,
   StatusTracker
 } from "../src/status.mjs";
 
@@ -898,4 +907,132 @@ test("uploadDirectory and downloadDirectory transfer files concurrently with bou
     fs.rmSync(tmpSrc, { recursive: true, force: true });
     fs.rmSync(tmpDst, { recursive: true, force: true });
   }
+});
+
+test("extractStatusTags, stripStatusTags, and invokeGemini stream chunked <status> tags cleanly", async () => {
+  assert.deepEqual(
+    extractStatusTags("<status>Exploring palette</status>\nHello\n<status>Writing sketch code</status>"),
+    ["Exploring palette", "Writing sketch code"]
+  );
+  assert.deepEqual(extractStatusTags("<status>unclosed tag\nnext line"), []);
+
+  assert.equal(
+    stripStatusTags("<status>Exploring palette</status>\n\nHere is the final answer.\n<status>Wrapping up</status>\n"),
+    "Here is the final answer."
+  );
+
+  // Mock Gemini CLI streaming chunk-split <status> tags across multiple message events + tool calls
+  const fakeSpawn = () => {
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+
+    queueMicrotask(() => {
+      const lines = [
+        JSON.stringify({ type: "message", role: "assistant", content: "<status>Design", delta: true }),
+        JSON.stringify({ type: "message", role: "assistant", content: "ing the petal sway</status>\n", delta: true }),
+        JSON.stringify({ type: "tool_use", tool_id: "t1", tool_name: "write_file", parameters: { file_path: "sketches/20-petal/sketch.rb" } }),
+        JSON.stringify({ type: "tool_result", tool_id: "t1", status: "success" }),
+        JSON.stringify({ type: "message", role: "assistant", content: "<status>Verifying export</status>\nBuilt the sketch cleanly!", delta: true }),
+        JSON.stringify({ type: "result", status: "success", stats: { input_tokens: 100, output_tokens: 40 } })
+      ];
+      child.stdout.emit("data", Buffer.from(`${lines.join("\n")}\n`));
+      child.emit("close", 0);
+    });
+    return child;
+  };
+
+  const tracker = new StatusTracker({ command: "build_sketch", model: "gemini-4-neon", startedAtMs: 1000 });
+  const output = await invokeGemini({
+    prompt: "Build petal sketch",
+    model: "gemini-4-neon",
+    cwd: process.cwd(),
+    tracker,
+    spawnImpl: fakeSpawn
+  });
+
+  assert.equal(output, "Built the sketch cleanly!");
+  // Tool hint should be suppressed once explicit <status> tags are emitted
+  assert.deepEqual(
+    tracker.statusHistory.map((e) => e.text),
+    ["Designing the petal sway", "Verifying export"]
+  );
+  assert.deepEqual(
+    tracker.statusHistory.map((e) => e.source),
+    ["agent", "agent"]
+  );
+});
+
+test("inferToolHint and StatusTracker preserve status history, fallback hints, and collapsed trace", async () => {
+  assert.equal(inferToolHint("read_file", { file_path: "AGENTS.md" }), "Reading studio guidelines & skills");
+  assert.equal(inferToolHint("read_file", { file_path: "lib/studio/ease.rb" }), "Exploring existing studio pieces & primitives");
+  assert.equal(inferToolHint("write_file", { file_path: "sketches/20-foo/SPEC.md" }), "Drafting SPEC.md");
+  assert.equal(inferToolHint("replace", { file_path: "sketches/20-foo/sketch.rb" }), "Writing Ruby sketch/sequence code");
+  assert.equal(inferToolHint("run_shell_command", { command: "bundle exec bin/rubocop sketches/20-foo/sketch.rb" }), "Linting Ruby code with RuboCop");
+  assert.equal(inferToolHint("run_shell_command", { command: "bundle exec bin/export 20-foo" }), "Exporting & verifying preview output");
+  assert.equal(inferToolHint("unknown_tool", {}), null);
+
+  const tracker = new StatusTracker({
+    command: "build_sketch",
+    model: "gemini-4-neon",
+    startedAtMs: 1000,
+    maxVisibleStatusLines: 3
+  });
+
+  await tracker.startStep("Running Gemini (gemini-4-neon)", 2000);
+  // Tool hints fire before any explicit <status> tag, deduplicating consecutive identical hints
+  tracker.recordToolUse({ toolId: "c1", toolName: "read_file", parameters: { file_path: "lib/studio/ease.rb" } }, 3000);
+  tracker.recordToolUse({ toolId: "c2", toolName: "read_file", parameters: { file_path: "lib/studio/color.rb" } }, 5000);
+  tracker.recordToolUse({ toolId: "c3", toolName: "write_file", parameters: { file_path: "sketches/20-foo/SPEC.md" } }, 8000);
+
+  // Explicit <status> takes over and suppresses subsequent tool hints
+  tracker.setStatus("Animating swaying petals", { source: "agent" }, 14000);
+  tracker.recordToolUse({ toolId: "c4", toolName: "write_file", parameters: { file_path: "sketches/20-foo/sketch.rb" } }, 16000);
+  tracker.setStatus("Polishing color ramp", { source: "agent" }, 20000);
+
+  const liveRendered = tracker.render(25000);
+  assert.match(liveRendered, /_…and 1 earlier update_/);
+  assert.match(liveRendered, /- ✓ Drafting SPEC\.md \(`6s`\)/);
+  assert.match(liveRendered, /- ✓ Animating swaying petals \(`6s`\)/);
+  assert.match(liveRendered, /- 💭 _Polishing color ramp_/);
+
+  // History persists across startStep and marks active entry complete
+  await tracker.startStep("Committing & pushing branch", 26000);
+  const trace = tracker.formatStatusTrace(28000);
+  assert.match(trace, /<summary>💭 Agent status history \(4 updates\)<\/summary>/);
+  assert.match(trace, /- ✓ Exploring existing studio pieces & primitives \(`5s`\)/);
+  assert.match(trace, /- ✓ Drafting SPEC\.md \(`6s`\)/);
+  assert.match(trace, /- ✓ Animating swaying petals \(`6s`\)/);
+  assert.match(trace, /- ✓ Polishing color ramp \(`6s`\)/);
+});
+
+test("buildAgentPrompt instructs <status> tags and cleanHistoricalCommentBody strips saved status trace", () => {
+  const prompt = buildAgentPrompt({
+    mode: "build_sketch",
+    issue: { number: 12, title: "Petals", user: { login: "jwenerd" }, body: "Swaying petals" },
+    comments: [],
+    triggerBody: "/build sketch"
+  });
+  assert.match(prompt, /<status>\.\.\.<\/status>/);
+
+  const botComment = {
+    user: { login: "asobi-agent[bot]", type: "Bot" },
+    body: [
+      "Built the petal sketch.",
+      "",
+      "### What I did",
+      "- Created sketch.",
+      "",
+      "<details>",
+      "<summary>💭 Agent status history (2 updates)</summary>",
+      "",
+      "- ✓ Exploring studio (`3s`)",
+      "- ✓ Writing code (`12s`)",
+      "",
+      "</details>",
+      "",
+      "_Completed in 18s · `gemini-4-neon` · 4 tool calls_"
+    ].join("\n")
+  };
+  assert.equal(cleanHistoricalCommentBody(botComment), "Built the petal sketch.");
 });

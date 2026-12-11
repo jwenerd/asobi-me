@@ -8,6 +8,27 @@ import {
 } from "./sessions.mjs";
 import { createGeminiStreamParser } from "./status.mjs";
 
+const STATUS_TAG_RE = /<status>([^<\n]{1,120})<\/status>/gi;
+
+export function extractStatusTags(text) {
+  const raw = String(text ?? "");
+  const tags = [];
+  let match;
+  STATUS_TAG_RE.lastIndex = 0;
+  while ((match = STATUS_TAG_RE.exec(raw)) !== null) {
+    const clean = match[1].replace(/\s+/g, " ").trim();
+    if (clean) tags.push(clean);
+  }
+  return tags;
+}
+
+export function stripStatusTags(text) {
+  return String(text ?? "")
+    .replace(/[ \t]*<status>[^<\n]{1,120}<\/status>[ \t]*(?:\r?\n)?/gi, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 export function parseGeminiOutput(rawStdout) {
   const trimmed = String(rawStdout ?? "").trim();
   if (!trimmed) return "";
@@ -90,12 +111,14 @@ export async function invokeGemini({
     const rawStdoutChunks = [];
     const stderrChunks = [];
     const assistantParts = [];
+    let emittedStatusCount = 0;
     let resultError = null;
 
     const parser = createGeminiStreamParser({
       onEvent: (ev) => {
         if (ev.type === "tool_use") {
           assistantParts.length = 0;
+          emittedStatusCount = 0;
           tracker?.recordToolUse({
             toolId: ev.tool_id,
             toolName: ev.tool_name,
@@ -109,8 +132,14 @@ export async function invokeGemini({
         } else if (ev.type === "message" && ev.role === "assistant" && typeof ev.content === "string") {
           if (ev.delta === false) {
             assistantParts.length = 0;
+            emittedStatusCount = 0;
           }
           assistantParts.push(ev.content);
+          const tags = extractStatusTags(assistantParts.join(""));
+          while (emittedStatusCount < tags.length) {
+            tracker?.setStatus?.(tags[emittedStatusCount], { source: "agent" });
+            emittedStatusCount += 1;
+          }
         } else if (ev.type === "result") {
           if (ev.status === "error" && ev.error?.message) {
             resultError = ev.error.message;
@@ -137,8 +166,8 @@ export async function invokeGemini({
         reject(new Error(`gemini failed (${code}):\n${resultError || stderr || rawStdout}`));
         return;
       }
-      const streamedText = assistantParts.join("").trim();
-      resolve(streamedText || parseGeminiOutput(rawStdout));
+      const streamedText = stripStatusTags(assistantParts.join(""));
+      resolve(streamedText || stripStatusTags(parseGeminiOutput(rawStdout)));
     });
   });
 }
