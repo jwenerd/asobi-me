@@ -1,6 +1,6 @@
-# 28 — Xerox Strobe
+# 29 — Xerox Strobe
 
-- **Slug**: `28-xerox-strobe`
+- **Slug**: `29-xerox-strobe`
 - **Category**: `generative`
 - **Created**: 2026-12-11
 - **Status**: Active
@@ -42,11 +42,11 @@ A raw, photocopied black-metal noise assault built from frantic barbed-wire `lin
 
 ## Export Targets
 
-- [x] Standalone HTML (`exports/28-xerox-strobe/28-xerox-strobe.html`)
-- [x] Static SVG at rest (`exports/28-xerox-strobe/28-xerox-strobe.svg`)
-- [x] Hero keyframe SVG (`bin/export 28-xerox-strobe --at 6.24`)
-- [x] Shatter keyframe SVG (`bin/export 28-xerox-strobe --at 7.44`)
-- [ ] Optional MP4 / GIF loop (`bin/render-loop 28-xerox-strobe`)
+- [x] Standalone HTML (`exports/29-xerox-strobe/29-xerox-strobe.html`)
+- [x] Static SVG at rest (`exports/29-xerox-strobe/29-xerox-strobe.svg`)
+- [x] Hero keyframe SVG (`bin/export 29-xerox-strobe --at 6.24`)
+- [x] Shatter keyframe SVG (`bin/export 29-xerox-strobe --at 7.44`)
+- [ ] Optional MP4 / GIF loop (`bin/render-loop 29-xerox-strobe`)
 
 ## Build Plan & Verification
 
@@ -66,8 +66,8 @@ A raw, photocopied black-metal noise assault built from frantic barbed-wire `lin
 
 ### Verification & QA Checkpoints
 
-- **Hero Keyframe(s)**: `bin/export 28-xerox-strobe --at 6.24 --force` (peak inward choke, frame `187`) and `bin/export 28-xerox-strobe --at 7.44 --force` (negative inversion shatter, frame `223`) run BEFORE primary export.
-- **Primary Export**: `bin/export 28-xerox-strobe --force` run LAST so `.export-meta.json` and primary `.svg`/`.html` stay fresh.
+- **Hero Keyframe(s)**: `bin/export 29-xerox-strobe --at 6.24 --force` (peak inward choke, frame `187`) and `bin/export 29-xerox-strobe --at 7.44 --force` (negative inversion shatter, frame `223`) run BEFORE primary export.
+- **Primary Export**: `bin/export 29-xerox-strobe --force` run LAST so `.export-meta.json` and primary `.svg`/`.html` stay fresh.
 - **Visual QA Checks**:
   - High-contrast photocopy sharpness (`#000000` vs `#F2F2F2`) stays razor-crisp with `#D90429` / `#5900FF` acting as abrasive edge-bleed rather than overpowering the monochrome violence.
   - Negative inversion frames cleanly swap ground and foreground polarity without leaving orphaned white/black rectangles.
@@ -75,4 +75,4 @@ A raw, photocopied black-metal noise assault built from frantic barbed-wire `lin
 
 ## Notes & Iterations
 
-- v1: Initial build of `28-xerox-strobe` with 2/3/4/6-frame stepped noise/bleed/shard/slash cadences, prime-frame negative photocopy inversions, central barbed-wire knot, and 2-frame shatter at frames `223..224`.
+- v1: Initial build of `29-xerox-strobe` with 2/3/4/6-frame stepped noise/bleed/shard/slash cadences, prime-frame negative photocopy inversions, central barbed-wire knot, and 2-frame shatter at frames `223..224`.

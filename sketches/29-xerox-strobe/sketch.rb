@@ -2,7 +2,7 @@
 
 require_relative "../../lib/studio"
 
-# 28 — Xerox Strobe
+# 29 — Xerox Strobe
 # Raw photocopied black-metal noise assault with barbed-wire scribbles,
 # inward-stabbing scalene shards, misregistered crimson/violet edge bleed,
 # and prime-frame negative photocopy inversions (360x360 1:1, 8.0s loop).
