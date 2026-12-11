@@ -3,6 +3,7 @@
 GitHub-native creative coding agent for `jwenerd/asobi-me` powered by:
 - **Cloud Run Function (`infra/webhook/`)** — verifies `X-Hub-Signature-256`, enforces `jwenerd` allowlist, reacts with 👀, applies `agent:running`, dispatches Cloud Run Jobs (`concept`, `build`, and `push`-to-`main` MP4 renders), and cleans up GCS PR previews when PRs close.
 - **Cloud Run Jobs (`infra/worker/` + `infra/docker/`)** — runs headless Gemini CLI (`@google/gemini-cli`) against `.agents/skills/` to brainstorm concepts on Issues, `/bank` concepts into `ideas/`, `/build sketch` or `/build sequence` into Draft PRs with focused GCS HTML previews + PNG thumbnails, and `render-loops` (`asobi-render-job`) to pre-render 2× looping MP4s into a permanent public GCS media bucket (`manifest.json`).
+- **Shared Utilities (`infra/shared/`)** — zero-dependency Node 22 ESM modules (`commands.mjs`, `github.mjs`, `status.mjs`, `logger.mjs`) shared by both `infra/webhook/` and `infra/worker/` and staged automatically into both Docker images and the Terraform Cloud Function zip.
 - **Terraform (`infra/deploy/terraform/`)** — provisions Artifact Registry, public 30-day-TTL GCS previews bucket, permanent public GCS media bucket, Secret Manager shells, IAM service accounts, Cloud Run Function, and Cloud Run Jobs.
 
 ---
@@ -10,15 +11,16 @@ GitHub-native creative coding agent for `jwenerd/asobi-me` powered by:
 ## Local Testing (Stage A)
 
 ```sh
-# Ruby tests + lint
+# Ruby + JS lint, typecheck & tests
 source /opt/homebrew/opt/chruby/share/chruby/chruby.sh && chruby 3.4.1
+bundle exec rake lint:all
 bundle exec rake test
-bin/rubocop
+bundle exec rake test:infra
 bundle exec bin/build-site --only 01-solar-greenhouse --out /tmp/test-only-site
 
-# Node unit tests
-node --test infra/webhook/test/*.test.mjs
-node --test infra/worker/test/*.test.mjs
+# JS lint, format, typecheck & unit tests directly
+npm run check:js            # biome check + tsc --noEmit + node --test (shared/webhook/worker)
+npm run format:js           # auto-format & organize imports via Biome
 
 # Local dry-run of worker prompt & model resolution
 node infra/worker/run-agent --local-fixture infra/worker/test/fixtures/concept_issue.json --dry-run

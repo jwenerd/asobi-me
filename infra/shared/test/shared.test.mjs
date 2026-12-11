@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import test from "node:test";
+
+import { parseSlashCommands } from "../commands.mjs";
+import { createAppJwt, createGitHubClient, ghFetch } from "../github.mjs";
+import { createLogger, serializeError } from "../logger.mjs";
+import { formatInitialStatusComment, STATUS_COMMENT_PREFIX } from "../status.mjs";
+
+test("parseSlashCommands extracts modifiers, primary commands, and trailing prose", () => {
+  const res = parseSlashCommands("\n/fast\n/fresh\n/build sequence\nGlow lanterns at dusk");
+  assert.deepEqual(res, {
+    command: "build",
+    buildTarget: "sequence",
+    bankKind: null,
+    skillName: null,
+    modelOverride: "fast",
+    resetSession: true,
+    promptText: "Glow lanterns at dusk"
+  });
+
+  const skillRes = parseSlashCommands("/skill studio-ideas\nCapture this concept");
+  assert.equal(skillRes.command, "skill");
+  assert.equal(skillRes.skillName, "studio-ideas");
+  assert.equal(skillRes.promptText, "Capture this concept");
+
+  const invalidSkill = parseSlashCommands("/skill INVALID_NAME!\nKeep going");
+  assert.equal(invalidSkill.command, null);
+  assert.equal(invalidSkill.promptText, "/skill INVALID_NAME!\nKeep going");
+});
+
+test("formatInitialStatusComment starts with STATUS_COMMENT_PREFIX", () => {
+  const md = formatInitialStatusComment({ label: "build_sketch", jobType: "build" });
+  assert.ok(md.startsWith(STATUS_COMMENT_PREFIX));
+  assert.match(md, /`build_sketch`/);
+  assert.match(md, /Starting Cloud Run job \(`build`\)/);
+});
+
+test("createLogger emits Cloud Logging JSON lines with child context and error serialization", () => {
+  /** @type {string[]} */
+  const outLines = [];
+  /** @type {string[]} */
+  const errLines = [];
+  const log = createLogger(
+    { component: "webhook", ignored: undefined },
+    {
+      writeOut: (line) => outLines.push(line),
+      writeErr: (line) => errLines.push(line)
+    }
+  );
+
+  log.info("Dispatched job", { issueNumber: 12, jobType: "build" });
+  const child = log.child({ deliveryId: "del-1" });
+  child.warn("Status comment skipped", { reason: "rate limit" });
+  child.error("Dispatch failed", serializeError(new Error("boom")));
+
+  assert.equal(outLines.length, 1);
+  assert.equal(errLines.length, 2);
+
+  const infoPayload = JSON.parse(outLines[0]);
+  assert.deepEqual(infoPayload, {
+    severity: "INFO",
+    message: "Dispatched job",
+    component: "webhook",
+    issueNumber: 12,
+    jobType: "build"
+  });
+
+  const warnPayload = JSON.parse(errLines[0]);
+  assert.equal(warnPayload.severity, "WARNING");
+  assert.equal(warnPayload.deliveryId, "del-1");
+  assert.equal(warnPayload.reason, "rate limit");
+
+  const errPayload = JSON.parse(errLines[1]);
+  assert.equal(errPayload.severity, "ERROR");
+  assert.equal(errPayload.error, "boom");
+  assert.equal(errPayload.errorName, "Error");
+  assert.equal(typeof errPayload.stack, "string");
+});
+
+test("createAppJwt signs a valid RS256 JWT with expected claims", () => {
+  const { privateKey, publicKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const privatePem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+
+  const jwt = createAppJwt("12345", privatePem, 1_700_000_000);
+  const [headerB64, payloadB64, sigB64] = jwt.split(".");
+
+  const header = JSON.parse(Buffer.from(headerB64, "base64url").toString("utf8"));
+  const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
+  assert.deepEqual(header, { alg: "RS256", typ: "JWT" });
+  assert.deepEqual(payload, { iat: 1_699_999_940, exp: 1_700_000_540, iss: "12345" });
+
+  const verified = crypto.verify(
+    "RSA-SHA256",
+    Buffer.from(`${headerB64}.${payloadB64}`),
+    publicKey,
+    Buffer.from(sigB64, "base64url")
+  );
+  assert.equal(verified, true);
+});
+
+test("ghFetch retries 429/5xx and timeout errors, respects Retry-After, and does not retry 404", async () => {
+  /** @type {number[]} */
+  const sleeps = [];
+  const sleepImpl = async (/** @type {number} */ ms) => {
+    sleeps.push(ms);
+  };
+
+  // 1. Retries 503 then 429 (with Retry-After: 2), succeeds on attempt 3
+  let attempts = 0;
+  const result = await ghFetch("/repos/o/r/issues/1", {
+    token: "tok",
+    userAgent: "test-agent",
+    sleepImpl,
+    fetchImpl: async (_url, init) => {
+      attempts += 1;
+      assert.ok(init?.signal instanceof AbortSignal);
+      if (attempts === 1) {
+        return new Response("upstream down", { status: 503 });
+      }
+      if (attempts === 2) {
+        return new Response("rate limited", { status: 429, headers: { "retry-after": "2" } });
+      }
+      return new Response(JSON.stringify({ id: 1 }), { status: 200 });
+    }
+  });
+  assert.deepEqual(result, { id: 1 });
+  assert.equal(attempts, 3);
+  assert.deepEqual(sleeps, [300, 2000]);
+
+  // 2. Retries transient TimeoutError
+  sleeps.length = 0;
+  let timeoutAttempts = 0;
+  const recovered = await ghFetch("/repos/o/r/issues/2", {
+    token: "tok",
+    sleepImpl,
+    fetchImpl: async () => {
+      timeoutAttempts += 1;
+      if (timeoutAttempts === 1) {
+        const err = new Error("timed out");
+        err.name = "TimeoutError";
+        throw err;
+      }
+      return new Response(null, { status: 204 });
+    }
+  });
+  assert.equal(recovered, null);
+  assert.equal(timeoutAttempts, 2);
+  assert.deepEqual(sleeps, [300]);
+
+  // 3. Does NOT retry 404, and client removeLabel/deleteComment ignore 404 cleanly
+  let notFoundAttempts = 0;
+  const client = createGitHubClient({
+    userAgent: "asobi-test",
+    sleepImpl,
+    fetchImpl: async () => {
+      notFoundAttempts += 1;
+      return new Response("Not Found", { status: 404 });
+    }
+  });
+  await client.removeLabel({ repoSlug: "o/r", issueNumber: 1, label: "agent:running", token: "tok" });
+  await client.deleteComment({ repoSlug: "o/r", commentId: 99, token: "tok" });
+  assert.equal(notFoundAttempts, 2);
+
+  // 4. Non-JSON 200 body produces a clear error instead of raw JSON.parse failure
+  await assert.rejects(
+    () =>
+      ghFetch("/repos/o/r/issues/3", {
+        token: "tok",
+        sleepImpl,
+        fetchImpl: async () => new Response("<html>proxy error</html>", { status: 200 })
+      }),
+    /returned non-JSON body \(200\)/
+  );
+});

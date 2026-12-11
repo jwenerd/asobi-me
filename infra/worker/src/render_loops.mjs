@@ -40,12 +40,7 @@ export function matchesTargetFilter(target, filterSet) {
   return filterSet.has(target.key) || filterSet.has(target.slug);
 }
 
-export async function partitionTargets({
-  targets,
-  manifest,
-  forceRender = false,
-  checkObjectExists
-}) {
+export async function partitionTargets({ targets, manifest, forceRender = false, checkObjectExists }) {
   const cached = [];
   const toRender = [];
   const items = manifest?.items ?? {};
@@ -95,6 +90,25 @@ async function cloneMainRepo({ repoSlug, repoDir, appId, privateKeyPem, run }) {
   await run("git", ["clone", "--depth", "1", "--branch", "main", cloneUrl, repoDir]);
 }
 
+/**
+ * @param {{
+ *   env?: NodeJS.ProcessEnv | Record<string, string | undefined>,
+ *   localRepoDir?: string,
+ *   dryRun?: boolean,
+ *   forceOverride?: boolean,
+ *   targetFilterOverride?: string,
+ *   run?: typeof runCmd,
+ *   storageFactory?: () => any,
+ *   gcs?: {
+ *     downloadJsonIfExists: (...args: any[]) => Promise<any>,
+ *     uploadJson: (...args: any[]) => Promise<any>,
+ *     uploadFile: (...args: any[]) => Promise<any>,
+ *     objectExists: (...args: any[]) => Promise<boolean>,
+ *     deleteObjectIfExists: (...args: any[]) => Promise<boolean>
+ *   },
+ *   log?: (msg: string) => void
+ * }} [options]
+ */
 export async function runRenderLoops({
   env = process.env,
   localRepoDir = "",
@@ -153,13 +167,14 @@ export async function runRenderLoops({
           storage
         });
     const manifestHadRemote = loadedManifest !== null;
-    const manifest = loadedManifest && typeof loadedManifest === "object"
-      ? {
-          version: loadedManifest.version ?? 1,
-          updated_at: loadedManifest.updated_at ?? null,
-          items: { ...(loadedManifest.items ?? {}) }
-        }
-      : emptyManifest();
+    const manifest =
+      loadedManifest && typeof loadedManifest === "object"
+        ? {
+            version: loadedManifest.version ?? 1,
+            updated_at: loadedManifest.updated_at ?? null,
+            items: { ...(loadedManifest.items ?? {}) }
+          }
+        : emptyManifest();
 
     const listJson = await run(
       "bundle",
@@ -357,6 +372,7 @@ export async function runRenderLoops({
     log(JSON.stringify(summary, null, 2));
 
     if (errors.length > 0) {
+      /** @type {Error & { summary?: typeof summary }} */
       const err = new Error(`Render loops finished with ${errors.length} error(s)`);
       err.summary = summary;
       throw err;
@@ -366,4 +382,49 @@ export async function runRenderLoops({
   } finally {
     fs.rmSync(workRoot, { recursive: true, force: true });
   }
+}
+
+/**
+ * Parses CLI arguments for the `render-loops` executable.
+ *
+ * @param {string[]} argv
+ */
+export function parseRenderLoopsArgs(argv) {
+  const opts = {
+    localRepoDir: "",
+    dryRun: false,
+    forceOverride: false,
+    targetFilterOverride: "",
+    help: false
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--local-repo" && argv[i + 1]) {
+      opts.localRepoDir = argv[i + 1];
+      i += 1;
+    } else if (arg === "--dry-run") {
+      opts.dryRun = true;
+    } else if (arg === "--force") {
+      opts.forceOverride = true;
+    } else if (arg === "--targets" && argv[i + 1]) {
+      opts.targetFilterOverride = argv[i + 1];
+      i += 1;
+    } else if (arg === "--help" || arg === "-h") {
+      opts.help = true;
+    }
+  }
+  return opts;
+}
+
+/**
+ * @param {string[]} [argv]
+ */
+export async function main(argv = process.argv.slice(2)) {
+  const opts = parseRenderLoopsArgs(argv);
+  if (opts.help) {
+    console.log("Usage: render-loops [--local-repo <dir>] [--dry-run] [--force] [--targets <slug1,slug2>]");
+    return;
+  }
+  await runRenderLoops(opts);
 }

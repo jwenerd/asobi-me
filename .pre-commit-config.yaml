@@ -24,6 +24,23 @@ repos:
         entry: bin/rubocop -a --force-exclusion
         language: system
         types: [ruby]
+      - id: biome-js
+        name: biome (format & lint JS)
+        entry: npx --no-install biome check --write --no-errors-on-unmatched
+        language: system
+        files: '^(infra/(shared|webhook|worker)/|lib/studio/).*\.mjs$'
+      - id: js-typecheck
+        name: tsc (typecheck JS via checkJs)
+        entry: npx --no-install tsc --noEmit
+        language: system
+        files: '^(infra/(shared|webhook|worker)/|lib/studio/).*\.mjs$'
+        pass_filenames: false
+      - id: infra-tests
+        name: node --test (infra unit tests)
+        entry: npm run test:infra
+        language: system
+        files: '^infra/(shared|webhook|worker)/.*\.mjs$'
+        pass_filenames: false
       - id: terraform-check
         name: terraform (fmt & validate)
         entry: infra/hooks/check-terraform
@@ -34,5 +51,5 @@ repos:
         name: cloud deploy reminder (non-blocking)
         entry: infra/hooks/cloud-deploy-reminder
         language: system
-        files: '^(Gemfile\.lock|package-lock\.json|infra/docker/|infra/worker/|infra/webhook/|infra/deploy/terraform/)'
+        files: '^(Gemfile\.lock|package-lock\.json|infra/docker/|infra/shared/|infra/worker/|infra/webhook/|infra/deploy/terraform/)'
         verbose: true

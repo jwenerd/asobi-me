@@ -243,15 +243,49 @@ resource "google_cloud_run_v2_job" "render" {
   depends_on = [google_secret_manager_secret_iam_member.worker_secrets]
 }
 
+locals {
+  webhook_src_files = fileset("${path.module}/../../webhook", "src/**/*.mjs")
+  shared_files      = fileset("${path.module}/../../shared", "*.mjs")
+}
+
 data "archive_file" "webhook_zip" {
   type        = "zip"
-  source_dir  = "${path.module}/../../webhook"
   output_path = "${path.module}/.terraform/webhook-source.zip"
-  excludes = [
-    "node_modules",
-    "test",
-    ".git"
-  ]
+
+  source {
+    filename = "package.json"
+    content = replace(
+      file("${path.module}/../../webhook/package.json"),
+      "\"main\": \"index.mjs\"",
+      "\"main\": \"webhook/index.mjs\""
+    )
+  }
+
+  source {
+    filename = "package-lock.json"
+    content  = file("${path.module}/../../webhook/package-lock.json")
+  }
+
+  source {
+    filename = "webhook/index.mjs"
+    content  = file("${path.module}/../../webhook/index.mjs")
+  }
+
+  dynamic "source" {
+    for_each = local.webhook_src_files
+    content {
+      filename = "webhook/${source.value}"
+      content  = file("${path.module}/../../webhook/${source.value}")
+    }
+  }
+
+  dynamic "source" {
+    for_each = local.shared_files
+    content {
+      filename = "shared/${source.value}"
+      content  = file("${path.module}/../../shared/${source.value}")
+    }
+  }
 }
 
 resource "google_storage_bucket_object" "webhook_zip" {

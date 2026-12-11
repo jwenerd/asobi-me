@@ -1,6 +1,6 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 
-export function runCmdResult(cmd, args, { cwd, env = process.env, spawnImpl = spawn } = {}) {
+export function runCmdResult(cmd, args, { cwd = undefined, env = process.env, spawnImpl = spawn } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawnImpl(cmd, args, {
       cwd,

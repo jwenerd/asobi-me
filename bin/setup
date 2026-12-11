@@ -22,6 +22,9 @@ echo "asobi:   $(bundle exec asobi --version)"
 if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
   echo "Node:    $(node -v)"
   npm install --no-audit --no-fund
+  if [[ -f infra/webhook/package-lock.json && -f infra/worker/package-lock.json ]]; then
+    npm run setup:infra
+  fi
 else
   echo "Node:    not found (optional — needed for Studio::Typography & sequence MP4 render)"
 fi
