@@ -19,6 +19,28 @@ test("parseSlashCommands extracts modifiers, primary commands, and trailing pros
     promptText: "Glow lanterns at dusk"
   });
 
+  const bareBuild = parseSlashCommands("/fast\n/build\nMake it 16s");
+  assert.deepEqual(bareBuild, {
+    command: "build",
+    buildTarget: null,
+    bankKind: null,
+    skillName: null,
+    modelOverride: "fast",
+    resetSession: false,
+    promptText: "Make it 16s"
+  });
+
+  const inlineBuild = parseSlashCommands("/build use square preset");
+  assert.deepEqual(inlineBuild, {
+    command: "build",
+    buildTarget: null,
+    bankKind: null,
+    skillName: null,
+    modelOverride: null,
+    resetSession: false,
+    promptText: "use square preset"
+  });
+
   const skillRes = parseSlashCommands("/skill studio-ideas\nCapture this concept");
   assert.equal(skillRes.command, "skill");
   assert.equal(skillRes.skillName, "studio-ideas");

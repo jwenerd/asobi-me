@@ -56,7 +56,7 @@ export async function runLocalFixture(cli) {
   const jobType = fixture.jobType || "concept";
   const parsed = parseSlashCommands(fixture.triggerBody || fixture.issue?.body || "");
   const model = resolveModel({ jobType, modelOverride: parsed.modelOverride });
-  const mode = fixture.mode || (parsed.command === "bank" ? "bank" : jobType);
+  const mode = fixture.mode || (parsed.command === "bank" || parsed.command === "build" ? parsed.command : jobType);
 
   const prompt = buildAgentPrompt({
     mode,

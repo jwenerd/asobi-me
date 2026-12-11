@@ -76,7 +76,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
       return {
         action: "dispatch",
         jobType: "build",
-        command: parsed.command ?? "pr_iterate",
+        command: parsed.command === "preview" || parsed.command === "skill" ? parsed.command : "pr_iterate",
         buildTarget: parsed.buildTarget ?? "",
         skillName: parsed.skillName ?? "",
         modelOverride: parsed.modelOverride ?? "",
@@ -96,8 +96,8 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
       return {
         action: "dispatch",
         jobType: "build",
-        command: `build_${parsed.buildTarget}`,
-        buildTarget: parsed.buildTarget,
+        command: parsed.buildTarget ? `build_${parsed.buildTarget}` : "build",
+        buildTarget: parsed.buildTarget ?? "",
         skillName: parsed.skillName ?? "",
         modelOverride: parsed.modelOverride ?? "",
         resetSession: parsed.resetSession,
