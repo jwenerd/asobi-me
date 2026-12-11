@@ -182,15 +182,22 @@ export async function runCloudWorker(params = null, { exitOnFailure = true } = {
   });
 
   /**
-   * @param {{ targetIssueNumber: number, body: string, replaceStatus?: boolean, includeModel?: boolean }} params
+   * @param {{ body: string, includeModel?: boolean }} params
    */
-  async function publishFinalReply({ targetIssueNumber, body, replaceStatus = true, includeModel = usesGemini }) {
+  function formatFinalReply({ body, includeModel = usesGemini }) {
     tracker.stopHeartbeat();
     const now = Date.now();
     const statusTrace = tracker.formatStatusTrace(now);
-    const finalBody = [String(body).trim(), statusTrace, tracker.formatFinalTiming(now, { includeModel })]
+    return [String(body).trim(), statusTrace, tracker.formatFinalTiming(now, { includeModel })]
       .filter(Boolean)
       .join("\n\n");
+  }
+
+  /**
+   * @param {{ targetIssueNumber: number, body: string, replaceStatus?: boolean, includeModel?: boolean }} params
+   */
+  async function publishFinalReply({ targetIssueNumber, body, replaceStatus = true, includeModel = usesGemini }) {
+    const finalBody = formatFinalReply({ body, includeModel });
     await createComment({ repoSlug, issueNumber: targetIssueNumber, body: finalBody, token });
     if (replaceStatus && statusCommentId) {
       await deleteComment({ repoSlug, commentId: statusCommentId, token }).catch(() => {});
@@ -250,6 +257,7 @@ export async function runCloudWorker(params = null, { exitOnFailure = true } = {
       siteOutDir,
       model,
       tracker,
+      formatFinalReply,
       publishFinalReply
     };
 

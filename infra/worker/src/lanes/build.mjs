@@ -12,7 +12,14 @@ import {
   runCmd,
   runCmdResult
 } from "../git.mjs";
-import { addLabels, createPullRequest, findOpenPrForBranch, getPullRequest, removeLabel } from "../github.mjs";
+import {
+  addLabels,
+  createPullRequest,
+  findOpenPrForBranch,
+  getPullRequest,
+  removeLabel,
+  updatePullRequest
+} from "../github.mjs";
 import { formatTurnFooter, stripTrailingUxFooter } from "../prompts.mjs";
 import { rasterizeSvgToPng } from "../rasterize_png.mjs";
 import { resolveSessionKey } from "../sessions.mjs";
@@ -90,6 +97,72 @@ export async function runRubocopAutoFormat({ files, cwd, runResultImpl = runCmdR
   throw new Error(`bundle ${args.join(" ")} failed (${code}):\n${stderr || stdout}`);
 }
 
+export function buildInitialPrBody({ issueNumber, body }) {
+  const header = `Closes #${issueNumber}\n\nGenerated from Issue #${issueNumber}.`;
+  const cleanBody = String(body ?? "").trim();
+  if (!cleanBody) return header;
+  return `${header}\n\n---\n\n${cleanBody}`;
+}
+
+export async function publishBuildOutcome({
+  createdPr,
+  prNumberEnv,
+  repoSlug,
+  issueNumber,
+  prNum,
+  prUrl,
+  branch,
+  pieceSlug,
+  previewUrl,
+  prComment,
+  token,
+  formatFinalReply = ({ body }) => body,
+  publishFinalReply,
+  updatePullRequestImpl = updatePullRequest,
+  removeLabelImpl = removeLabel,
+  addLabelsImpl = addLabels
+}) {
+  if (createdPr) {
+    const prBody = buildInitialPrBody({
+      issueNumber,
+      body: formatFinalReply({ body: prComment })
+    });
+    await updatePullRequestImpl({ repoSlug, prNumber: prNum, body: prBody, token });
+  } else {
+    await publishFinalReply({
+      targetIssueNumber: prNum,
+      body: prComment,
+      replaceStatus: Boolean(prNumberEnv)
+    });
+  }
+
+  if (!prNumberEnv) {
+    await removeLabelImpl({ repoSlug, issueNumber, label: "agent:concept", token });
+    await addLabelsImpl({ repoSlug, issueNumber, labels: ["agent:built"], token });
+    const issueLinkComment = [
+      `Draft PR opened for \`${pieceSlug}\`: ${prUrl}`,
+      "",
+      `**Interactive Preview:** ${previewUrl}`,
+      "",
+      formatTurnFooter({
+        summaryBullets: [
+          `Created branch \`${branch}\` and Draft PR #${prNum}.`,
+          "Swapped label `agent:concept` → `agent:built`."
+        ],
+        options: [
+          `Continue iterating directly in PR #${prNum}.`,
+          "Merge the Draft PR when ready to close this Issue and deploy to GitHub Pages."
+        ]
+      })
+    ].join("\n");
+    await publishFinalReply({
+      targetIssueNumber: issueNumber,
+      body: issueLinkComment,
+      replaceStatus: true
+    });
+  }
+}
+
 export async function runBuildLane({
   repoSlug,
   token,
@@ -114,6 +187,7 @@ export async function runBuildLane({
   model,
   attachmentDirs,
   tracker,
+  formatFinalReply = null,
   publishFinalReply
 }) {
   let activePr = prNumberEnv ? await getPullRequest({ repoSlug, prNumber: prNumberEnv, token }) : null;
@@ -187,6 +261,7 @@ export async function runBuildLane({
     throw new Error("Could not detect modified sketch or sequence directory on branch.");
   }
 
+  let createdPr = false;
   if (!activePr) {
     activePr = await findOpenPrForBranch({ repoSlug, branch, token });
   }
@@ -196,10 +271,11 @@ export async function runBuildLane({
       title: resolveBuildPrTitle({ repoDir, piece }),
       head: branch,
       base: "main",
-      body: `Closes #${issueNumber}\n\nGenerated from Issue #${issueNumber}.`,
+      body: buildInitialPrBody({ issueNumber, body: "" }),
       draft: true,
       token
     });
+    createdPr = true;
   }
 
   const prNum = activePr.number;
@@ -262,35 +338,19 @@ export async function runBuildLane({
     .filter(Boolean)
     .join("\n");
 
-  await publishFinalReply({
-    targetIssueNumber: prNum,
-    body: prComment,
-    replaceStatus: Boolean(prNumberEnv)
+  await publishBuildOutcome({
+    createdPr,
+    prNumberEnv,
+    repoSlug,
+    issueNumber,
+    prNum,
+    prUrl: activePr.html_url,
+    branch,
+    pieceSlug: piece.slug,
+    previewUrl,
+    prComment,
+    token,
+    formatFinalReply: formatFinalReply || (({ body }) => body),
+    publishFinalReply
   });
-
-  if (!prNumberEnv) {
-    await removeLabel({ repoSlug, issueNumber, label: "agent:concept", token });
-    await addLabels({ repoSlug, issueNumber, labels: ["agent:built"], token });
-    const issueLinkComment = [
-      `Draft PR opened for \`${piece.slug}\`: ${activePr.html_url}`,
-      "",
-      `**Interactive Preview:** ${previewUrl}`,
-      "",
-      formatTurnFooter({
-        summaryBullets: [
-          `Created branch \`${branch}\` and Draft PR #${prNum}.`,
-          "Swapped label `agent:concept` → `agent:built`."
-        ],
-        options: [
-          `Continue iterating directly in PR #${prNum}.`,
-          "Merge the Draft PR when ready to close this Issue and deploy to GitHub Pages."
-        ]
-      })
-    ].join("\n");
-    await publishFinalReply({
-      targetIssueNumber: issueNumber,
-      body: issueLinkComment,
-      replaceStatus: true
-    });
-  }
 }

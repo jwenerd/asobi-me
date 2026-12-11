@@ -194,4 +194,26 @@ test("ghFetch retries 429/5xx and timeout errors, respects Retry-After, and does
       }),
     /returned non-JSON body \(200\)/
   );
+
+  // 5. updatePullRequest PATCHes /repos/.../pulls/<n> with provided fields
+  /** @type {Array<{ url: string, method?: string, body?: string }>} */
+  const patchCalls = [];
+  const patchClient = createGitHubClient({
+    userAgent: "asobi-test",
+    sleepImpl,
+    fetchImpl: async (url, init) => {
+      patchCalls.push({ url: String(url), method: init?.method, body: String(init?.body ?? "") });
+      return new Response(JSON.stringify({ number: 96, body: "updated" }), { status: 200 });
+    }
+  });
+  await patchClient.updatePullRequest({
+    repoSlug: "o/r",
+    prNumber: 96,
+    body: "Closes #95\n\n---\n\nDetails",
+    token: "tok"
+  });
+  assert.equal(patchCalls.length, 1);
+  assert.equal(patchCalls[0].url, "https://api.github.com/repos/o/r/pulls/96");
+  assert.equal(patchCalls[0].method, "PATCH");
+  assert.deepEqual(JSON.parse(patchCalls[0].body), { body: "Closes #95\n\n---\n\nDetails" });
 });
