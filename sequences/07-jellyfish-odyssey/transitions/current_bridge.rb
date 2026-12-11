@@ -49,9 +49,9 @@ module JellyfishOdyssey
 
       from_dx, from_dy, from_scale, to_dx, to_dy, to_scale = motion_transforms(motion, e)
 
-      from_back = transform_layer(from_scene.render_backdrop(t_from, boil_idx:, fade: from_fade),
+      from_back = transform_layer(from_scene.render_backdrop(t_from, boil_idx:, fade: from_fade, in_bridge: true),
                                   dx: from_dx, dy: from_dy, scale: from_scale)
-      to_back = transform_layer(to_scene.render_backdrop(t_to, boil_idx:, fade: to_fade),
+      to_back = transform_layer(to_scene.render_backdrop(t_to, boil_idx:, fade: to_fade, in_bridge: true),
                                 dx: to_dx, dy: to_dy, scale: to_scale)
 
       hero = OceanWorld.render_hero_jellyfish(

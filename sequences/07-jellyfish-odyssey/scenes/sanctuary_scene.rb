@@ -38,7 +38,8 @@ module JellyfishOdyssey
       OceanWorld::Ease.periodic_pulse(t, 0.65, 0.18, 0.20)
     end
 
-    def render_backdrop(t, boil_idx:, fade: 1.0)
+    def render_backdrop(t, boil_idx:, fade: 1.0, in_bridge: false)
+      _ = in_bridge
       return Asobi.nothing if fade <= 0.01
 
       ambient = Asobi.ellipse(230.0, 290.0)

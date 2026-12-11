@@ -66,7 +66,7 @@ module JellyfishOdyssey
       0.38 + 0.25 * OceanWorld::Ease.periodic_pulse(t, 0.45, 0.28, 0.28)
     end
 
-    def render_backdrop(t, boil_idx:, fade: 1.0)
+    def render_backdrop(t, boil_idx:, fade: 1.0, in_bridge: false)
       _ = boil_idx
       return Asobi.nothing if fade <= 0.01
 
@@ -81,14 +81,20 @@ module JellyfishOdyssey
                       .blurred(16.0)
                       .move(down: 185.0)
 
-      # Colossal humpback whale glides smoothly left-to-right, crossing behind hero near [-10, +24] at t = 0.45.
-      whale_x = OceanWorld::Ease.lerp(-185.0, 195.0, t)
-      whale_y = 24.0 + 12.0 * Math.sin(OceanWorld::TAU * t)
-      whale = OceanWorld.render_humpback_whale(
-        x: whale_x, y: whale_y, scale: 1.02,
-        swim_phase: OceanWorld::TAU * t,
-        color: OceanWorld::SLATE, opacity: 0.38 * fade, blur: 2.8
-      )
+      # Single-pass humpback whale gliding right-to-left from fully off-frame right (+265)
+      # to fully off-frame left (-265), omitted during bridge pre-roll/post-roll so it never jumps.
+      whale =
+        if in_bridge
+          Asobi.nothing
+        else
+          whale_x = OceanWorld::Ease.lerp(265.0, -265.0, t)
+          whale_y = 24.0 + 10.0 * Math.sin(OceanWorld::TAU * t)
+          OceanWorld.render_humpback_whale(
+            x: whale_x, y: whale_y, scale: 0.92,
+            swim_phase: OceanWorld::TAU * t,
+            color: OceanWorld::SLATE, opacity: 0.38 * fade, blur: 2.8, facing: :left
+          )
+        end
 
       far_school = FAR_FISH.map do |f|
         u = (f[:u0] + t) % 1.0

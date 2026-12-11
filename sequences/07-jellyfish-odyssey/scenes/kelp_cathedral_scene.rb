@@ -80,8 +80,8 @@ module JellyfishOdyssey
       0.18 + 0.30 * OceanWorld::Ease.periodic_pulse(t, 0.5, 0.25, 0.25)
     end
 
-    def render_backdrop(t, boil_idx:, fade: 1.0)
-      _ = boil_idx
+    def render_backdrop(t, boil_idx:, fade: 1.0, in_bridge: false)
+      _ = [boil_idx, in_bridge]
       return Asobi.nothing if fade <= 0.01
 
       columns = [-85.0, 5.0, 95.0].each_with_index.map do |cx, i|

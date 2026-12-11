@@ -397,12 +397,14 @@ module JellyfishOdyssey
         .move(right: x, down: y)
     end
 
-    # Colossal graceful humpback whale swimming left-to-right (+x) with slow fluke beat.
-    def render_humpback_whale(x:, y:, scale: 1.0, swim_phase: 0.0, color: SLATE, opacity: 0.34, blur: 2.8)
+    # Colossal graceful humpback whale swimming left-to-right (:right) or right-to-left (:left) with slow fluke beat.
+    def render_humpback_whale(x:, y:, scale: 1.0, swim_phase: 0.0, color: SLATE,
+                              opacity: 0.34, blur: 2.8, facing: :right)
       return Asobi.nothing if opacity <= 0.01
 
       fluke_dy = Math.sin(swim_phase) * 11.0
       fin_dy = Math.sin(swim_phase - 0.9) * 4.5
+      dir = facing == :left ? -1.0 : 1.0
 
       body_pts = [
         [116.0, -4.0],
@@ -422,7 +424,7 @@ module JellyfishOdyssey
         [36.0, 22.0],
         [86.0, 15.0],
         [112.0, 5.0]
-      ]
+      ].map { |px, py| [px * dir, py] }
 
       pec_fin_pts = [
         [44.0, 14.0],
@@ -431,7 +433,7 @@ module JellyfishOdyssey
         [-18.0, 48.0 + fin_dy],
         [4.0, 26.0 + fin_dy * 0.4],
         [22.0, 14.0]
-      ]
+      ].map { |px, py| [px * dir, py] }
 
       body = Geom.world_path(body_pts, smooth: true, closed: true).colored(color)
       fin = Geom.world_path(pec_fin_pts, smooth: true, closed: true).colored(color)
@@ -564,8 +566,8 @@ module JellyfishOdyssey
       0.0
     end
 
-    def render_backdrop(_t, boil_idx:, fade: 1.0)
-      _ = [boil_idx, fade]
+    def render_backdrop(_t, boil_idx:, fade: 1.0, in_bridge: false)
+      _ = [boil_idx, fade, in_bridge]
       Asobi.nothing
     end
 
