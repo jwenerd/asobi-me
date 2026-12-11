@@ -53,6 +53,52 @@ export function formatToolActivity(toolName, parameters = {}) {
   return `Tool \`${name}\``;
 }
 
+export function inferToolHint(toolName, parameters = {}) {
+  const p = parameters && typeof parameters === "object" ? parameters : {};
+  const name = String(toolName || "");
+  const rawPath = p.file_path || p.path || (Array.isArray(p.paths) ? p.paths[0] : "") || "";
+  const relPath = cleanRepoPath(rawPath);
+
+  if (name === "read_file" || name === "read_many_files") {
+    if (/(?:SKILL\.md|AGENTS\.md|PROJECT_SPEC\.md)$/i.test(relPath)) {
+      return "Reading studio guidelines & skills";
+    }
+    if (/^(?:lib\/studio|sketches|sequences|ideas)\//.test(relPath)) {
+      return "Exploring existing studio pieces & primitives";
+    }
+    return "Reading repository files";
+  }
+  if (name === "list_directory" || name === "glob" || name === "grep_search" || name === "search_file_content") {
+    return "Exploring the repository";
+  }
+  if (name === "write_file" || name === "replace" || name === "edit_file") {
+    if (/SPEC\.md$/i.test(relPath)) {
+      return "Drafting SPEC.md";
+    }
+    if (/^ideas\//.test(relPath)) {
+      return "Drafting idea documentation";
+    }
+    if (/\.rb$/i.test(relPath)) {
+      return "Writing Ruby sketch/sequence code";
+    }
+    return "Updating repository files";
+  }
+  if (name === "run_shell_command") {
+    const cmd = String(p.command || "");
+    if (/rubocop/i.test(cmd)) {
+      return "Linting Ruby code with RuboCop";
+    }
+    if (/\b(?:export|preview-sequence|build-site)\b/i.test(cmd)) {
+      return "Exporting & verifying preview output";
+    }
+    if (/fetch-font/i.test(cmd)) {
+      return "Fetching font assets";
+    }
+    return "Running verification command";
+  }
+  return null;
+}
+
 export function createGeminiStreamParser({ onEvent }) {
   let buffer = "";
 
@@ -96,7 +142,8 @@ export class StatusTracker {
     startedAtMs = Date.now(),
     logUrl = null,
     onUpdate = null,
-    minUpdateIntervalMs = 8000
+    minUpdateIntervalMs = 8000,
+    maxVisibleStatusLines = 15
   }) {
     this.command = command;
     this.model = model;
@@ -104,9 +151,12 @@ export class StatusTracker {
     this.logUrl = logUrl;
     this.onUpdate = onUpdate;
     this.minUpdateIntervalMs = minUpdateIntervalMs;
+    this.maxVisibleStatusLines = maxVisibleStatusLines;
     this.completedSteps = [];
     this.currentStep = null;
     this.activities = [];
+    this.statusHistory = [];
+    this.hasExplicitStatus = false;
     this.stepToolCalls = 0;
     this.totalToolCalls = 0;
     this.lastFlushAtMs = 0;
@@ -115,9 +165,53 @@ export class StatusTracker {
     this.flushing = Promise.resolve();
   }
 
+  completeActiveStatus(now = Date.now()) {
+    const last = this.statusHistory.at(-1);
+    if (last && last.completedAtMs == null) {
+      last.completedAtMs = now;
+    }
+  }
+
+  setStatus(text, { source = "agent" } = {}, now = Date.now()) {
+    const clean = truncateText(text, 120);
+    if (!clean) return;
+    if (source === "hint" && this.hasExplicitStatus) return;
+    if (source === "agent") {
+      this.hasExplicitStatus = true;
+    }
+    const last = this.statusHistory.at(-1);
+    if (last && last.completedAtMs == null && last.text === clean) return;
+    if (last && last.completedAtMs == null) {
+      last.completedAtMs = now;
+    }
+    this.statusHistory.push({
+      text: clean,
+      source,
+      startedAtMs: now,
+      completedAtMs: null
+    });
+    this.flushThrottled(now);
+  }
+
   render(now = Date.now()) {
     const headerModel = this.model ? ` (\`${this.model}\`)` : "";
     const lines = [`👀 **Working on it** — \`${this.command}\`${headerModel}`, ""];
+
+    if (this.statusHistory.length > 0) {
+      const hiddenCount = Math.max(0, this.statusHistory.length - this.maxVisibleStatusLines);
+      if (hiddenCount > 0) {
+        lines.push(`_…and ${hiddenCount} earlier update${hiddenCount === 1 ? "" : "s"}_`);
+      }
+      for (const entry of this.statusHistory.slice(-this.maxVisibleStatusLines)) {
+        if (entry.completedAtMs != null) {
+          const dur = formatDuration(Math.max(0, entry.completedAtMs - entry.startedAtMs));
+          lines.push(`- ✓ ${entry.text} (\`${dur}\`)`);
+        } else {
+          lines.push(`- 💭 _${entry.text}_`);
+        }
+      }
+      lines.push("");
+    }
 
     for (const step of this.completedSteps) {
       lines.push(`- ✅ ${step.label} (\`${formatDuration(step.durationMs)}\`)`);
@@ -143,6 +237,24 @@ export class StatusTracker {
     }
     lines.push("", `_${footerParts.join(" · ")}_`);
     return lines.join("\n");
+  }
+
+  formatStatusTrace(now = Date.now()) {
+    if (this.statusHistory.length === 0) return "";
+    const count = this.statusHistory.length;
+    const itemLines = this.statusHistory.map((entry) => {
+      const endMs = entry.completedAtMs ?? now;
+      const dur = formatDuration(Math.max(0, endMs - entry.startedAtMs));
+      return `- ✓ ${entry.text} (\`${dur}\`)`;
+    });
+    return [
+      "<details>",
+      `<summary>💭 Agent status history (${count} update${count === 1 ? "" : "s"})</summary>`,
+      "",
+      ...itemLines,
+      "",
+      "</details>"
+    ].join("\n");
   }
 
   formatFinalTiming(now = Date.now(), { includeModel = Boolean(this.model) } = {}) {
@@ -197,6 +309,12 @@ export class StatusTracker {
       label: formatToolActivity(toolName, parameters),
       status: "running"
     });
+    if (!this.hasExplicitStatus) {
+      const hint = inferToolHint(toolName, parameters);
+      if (hint) {
+        this.setStatus(hint, { source: "hint" }, now);
+      }
+    }
     this.flushThrottled(now);
   }
 
@@ -213,6 +331,8 @@ export class StatusTracker {
   }
 
   async startStep(label, now = Date.now()) {
+    this.completeActiveStatus(now);
+    this.hasExplicitStatus = false;
     if (this.currentStep) {
       const toolSuffix = this.stepToolCalls > 0
         ? ` · ${this.stepToolCalls} tool${this.stepToolCalls === 1 ? "" : "s"}`
