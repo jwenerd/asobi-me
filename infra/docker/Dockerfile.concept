@@ -38,6 +38,6 @@ RUN mkdir -p /root/.gemini && printf '%s\n' \
 
 COPY infra/shared/ /app/shared/
 COPY infra/worker/ ./
-RUN chmod +x /app/worker/run-agent
+RUN chmod +x /app/worker/run-agent /app/worker/serve-agent
 
-ENTRYPOINT ["node", "/app/worker/run-agent"]
+ENTRYPOINT ["node", "/app/worker/serve-agent"]

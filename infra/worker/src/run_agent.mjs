@@ -21,6 +21,7 @@ import { runBankLane } from "./lanes/bank.mjs";
 import { runBuildLane } from "./lanes/build.mjs";
 import { runConceptLane } from "./lanes/concept.mjs";
 import { buildAgentPrompt, formatTurnFooter } from "./prompts.mjs";
+import { clearLocalGeminiSessions } from "./sessions.mjs";
 import { buildCloudRunLogUrl, StatusTracker } from "./status.mjs";
 
 const baseLogger = createLogger({ component: "asobi-worker" });
@@ -82,25 +83,60 @@ export async function runLocalFixture(cli) {
   }
 }
 
-export async function runCloudWorker() {
+/**
+ * Extracts per-turn worker parameters from environment variables (CLI / Job mode).
+ *
+ * @param {NodeJS.ProcessEnv} [env]
+ */
+export function paramsFromEnv(env = process.env) {
+  return {
+    issueNumber: Number(env.ISSUE_NUMBER || env.PR_NUMBER) || 0,
+    prNumber: env.PR_NUMBER ? Number(env.PR_NUMBER) : null,
+    commentId: env.COMMENT_ID ? Number(env.COMMENT_ID) : null,
+    jobType: env.JOB_TYPE || "concept",
+    command: env.COMMAND || env.JOB_TYPE || "concept",
+    buildTarget: env.BUILD_TARGET || "",
+    bankKind: env.BANK_KIND || "",
+    skillName: env.SKILL_NAME || "",
+    modelOverride: env.MODEL_OVERRIDE || "",
+    resetSession: env.RESET_SESSION === "1",
+    statusCommentId: env.STATUS_COMMENT_ID ? Number(env.STATUS_COMMENT_ID) : null,
+    dispatchedAtMs: Number(env.DISPATCHED_AT_MS) || 0,
+    branch: env.AGENT_BRANCH || "",
+    installationId: env.INSTALLATION_ID || undefined,
+    deliveryId: env.GITHUB_DELIVERY_ID || undefined
+  };
+}
+
+/**
+ * Executes a single creative agent turn (invoked either from CLI or the Cloud Run Service HTTP handler).
+ *
+ * @param {Record<string, any> | null} [params]
+ * @param {{ exitOnFailure?: boolean }} [options]
+ * @returns {Promise<{ succeeded: boolean, error?: string }>}
+ */
+export async function runCloudWorker(params = null, { exitOnFailure = true } = {}) {
+  const input = params ? { ...paramsFromEnv(process.env), ...params } : paramsFromEnv(process.env);
   const repoSlug = process.env.REPO_SLUG || "jwenerd/asobi-me";
   const appId = process.env.GITHUB_APP_ID;
   const privateKeyPem = (process.env.GITHUB_APP_PRIVATE_KEY || "").replace(/\\n/g, "\n");
-  const installationId = process.env.INSTALLATION_ID || undefined;
-  const issueNumber = Number(process.env.ISSUE_NUMBER || process.env.PR_NUMBER);
-  const prNumberEnv = process.env.PR_NUMBER ? Number(process.env.PR_NUMBER) : null;
-  const commentId = process.env.COMMENT_ID ? Number(process.env.COMMENT_ID) : null;
-  const jobType = process.env.JOB_TYPE || "concept";
-  const command = process.env.COMMAND || jobType;
-  const buildTarget = process.env.BUILD_TARGET || "";
-  const bankKind = process.env.BANK_KIND || "";
-  const skillName = process.env.SKILL_NAME || "";
-  const modelOverride = process.env.MODEL_OVERRIDE || "";
-  const resetSession = process.env.RESET_SESSION === "1";
+  const installationId = input.installationId ? String(input.installationId) : undefined;
+  const issueNumber = Number(input.issueNumber || input.prNumber);
+  const prNumberEnv = input.prNumber ? Number(input.prNumber) : null;
+  const commentId = input.commentId ? Number(input.commentId) : null;
+  const jobType = String(input.jobType || "concept");
+  const command = String(input.command || jobType);
+  const buildTarget = String(input.buildTarget || "");
+  const bankKind = String(input.bankKind || "");
+  const skillName = String(input.skillName || "");
+  const modelOverride = String(input.modelOverride || "");
+  const resetSession = input.resetSession === true || String(input.resetSession) === "1";
   const previewBucket = process.env.PREVIEW_BUCKET;
   const sessionsBucket = process.env.SESSIONS_BUCKET || "";
-  const statusCommentId = process.env.STATUS_COMMENT_ID ? Number(process.env.STATUS_COMMENT_ID) : null;
-  const startedAtMs = Number(process.env.DISPATCHED_AT_MS) || Date.now();
+  const statusCommentId = input.statusCommentId ? Number(input.statusCommentId) : null;
+  const startedAtMs = Number(input.dispatchedAtMs) || Date.now();
+  const agentBranch = String(input.branch || "");
+  const deliveryId = input.deliveryId ? String(input.deliveryId) : undefined;
 
   if (!appId || !privateKeyPem || !issueNumber) {
     throw new Error("Missing required GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, or ISSUE_NUMBER.");
@@ -111,7 +147,7 @@ export async function runCloudWorker() {
     prNumber: prNumberEnv ?? undefined,
     jobType,
     command,
-    deliveryId: process.env.GITHUB_DELIVERY_ID || undefined
+    deliveryId
   });
 
   const token = await getInstallationToken({ appId, privateKeyPem, repoSlug, installationId });
@@ -124,12 +160,16 @@ export async function runCloudWorker() {
   fs.rmSync(attachDir, { recursive: true, force: true });
   fs.rmSync(siteOutDir, { recursive: true, force: true });
   let succeeded = false;
+  /** @type {string | undefined} */
+  let errorSummary;
 
   const model = resolveModel({ jobType, modelOverride, env: process.env });
   const usesGemini = command !== "preview";
   const logUrl = buildCloudRunLogUrl({
     projectId: process.env.GCP_PROJECT_ID,
     region: process.env.GCP_REGION || "us-central1",
+    serviceName: process.env.K_SERVICE || undefined,
+    deliveryId,
     jobName: process.env.CLOUD_RUN_JOB,
     executionName: process.env.CLOUD_RUN_EXECUTION
   });
@@ -199,6 +239,7 @@ export async function runCloudWorker() {
       previewBucket,
       sessionsBucket,
       resetSession,
+      agentBranch,
       issue,
       loadComments,
       triggerSource,
@@ -225,6 +266,7 @@ export async function runCloudWorker() {
   } catch (err) {
     log.error("Worker execution failed", serializeError(err));
     const firstLine = (err instanceof Error ? err.message : String(err)).split("\n")[0];
+    errorSummary = firstLine;
     const errorMsg = [
       `Agent run failed: \`${firstLine}\``,
       logUrl ? `\n[View Cloud Run execution logs](${logUrl})` : "",
@@ -247,7 +289,9 @@ export async function runCloudWorker() {
       replaceStatus: true,
       includeModel: false
     }).catch(() => {});
-    process.exitCode = 1;
+    if (exitOnFailure) {
+      process.exitCode = 1;
+    }
   } finally {
     tracker.stopHeartbeat();
     await swapReaction({
@@ -258,10 +302,13 @@ export async function runCloudWorker() {
       token
     }).catch(() => {});
     await removeLabel({ repoSlug, issueNumber, label: "agent:running", token }).catch(() => {});
+    clearLocalGeminiSessions();
     fs.rmSync(repoDir, { recursive: true, force: true });
     fs.rmSync(attachDir, { recursive: true, force: true });
     fs.rmSync(siteOutDir, { recursive: true, force: true });
   }
+
+  return errorSummary ? { succeeded, error: errorSummary } : { succeeded };
 }
 
 /**

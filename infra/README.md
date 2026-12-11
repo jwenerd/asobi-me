@@ -1,10 +1,10 @@
 # Asobi Cloud Creative Agent (`infra/`)
 
 GitHub-native creative coding agent for `jwenerd/asobi-me` powered by:
-- **Cloud Run Function (`infra/webhook/`)** — verifies `X-Hub-Signature-256`, enforces `jwenerd` allowlist, reacts with 👀, applies `agent:running`, dispatches Cloud Run Jobs (`concept`, `build`, and `push`-to-`main` MP4 renders), and cleans up GCS PR previews when PRs close.
-- **Cloud Run Jobs (`infra/worker/` + `infra/docker/`)** — runs headless Gemini CLI (`@google/gemini-cli`) against `.agents/skills/` to brainstorm concepts on Issues, `/bank` concepts into `ideas/`, `/build sketch` or `/build sequence` into Draft PRs with focused GCS HTML previews + PNG thumbnails, and `render-loops` (`asobi-render-job`) to pre-render 2× looping MP4s into a permanent public GCS media bucket (`manifest.json`).
+- **Cloud Run Function (`infra/webhook/`)** — verifies `X-Hub-Signature-256`, enforces `jwenerd` allowlist, reacts with 👀, applies `agent:running`, enqueues Cloud Tasks to private Cloud Run Services (`asobi-concept-worker`, `asobi-build-worker`), dispatches `asobi-render-job` on `push` to `main`, and cleans up GCS PR previews when PRs close.
+- **Cloud Run Services + Render Job (`infra/worker/` + `infra/docker/`)** — private `min_instance_count = 0`, `concurrency = 1` Cloud Run Services (`serve-agent`) run headless Gemini CLI (`@google/gemini-cli`) against `.agents/skills/` with ~2–5s cold starts (<1s warm reuse) to brainstorm concepts on Issues, `/bank` concepts into `ideas/`, and `/build sketch` or `/build sequence` into Draft PRs with focused GCS HTML previews + PNG thumbnails; `render-loops` (`asobi-render-job`) runs as a Cloud Run Job to pre-render 2× looping MP4s into a permanent public GCS media bucket (`manifest.json`).
 - **Shared Utilities (`infra/shared/`)** — zero-dependency Node 22 ESM modules (`commands.mjs`, `github.mjs`, `status.mjs`, `logger.mjs`) shared by both `infra/webhook/` and `infra/worker/` and staged automatically into both Docker images and the Terraform Cloud Function zip.
-- **Terraform (`infra/deploy/terraform/`)** — provisions Artifact Registry, public 30-day-TTL GCS previews bucket, permanent public GCS media bucket, Secret Manager shells, IAM service accounts, Cloud Run Function, and Cloud Run Jobs.
+- **Terraform (`infra/deploy/terraform/`)** — provisions Artifact Registry, public 30-day-TTL GCS previews bucket, permanent public GCS media bucket, Secret Manager shells, IAM service accounts, Cloud Tasks queue (`asobi-agent-tasks`), Cloud Run Function, private Cloud Run Services, and the MP4 render Cloud Run Job.
 
 ---
 

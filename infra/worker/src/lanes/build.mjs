@@ -65,6 +65,7 @@ export async function runBuildLane({
   previewBucket,
   sessionsBucket,
   resetSession,
+  agentBranch = "",
   issue,
   loadComments,
   attachmentPaths,
@@ -78,7 +79,7 @@ export async function runBuildLane({
   publishFinalReply
 }) {
   let activePr = prNumberEnv ? await getPullRequest({ repoSlug, prNumber: prNumberEnv, token }) : null;
-  const branch = activePr?.head?.ref || process.env.AGENT_BRANCH || `agent/issue-${issueNumber}`;
+  const branch = activePr?.head?.ref || agentBranch || process.env.AGENT_BRANCH || `agent/issue-${issueNumber}`;
 
   await checkoutOrCreateBranch({ repoDir, branch });
 

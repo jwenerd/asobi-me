@@ -1,0 +1,4 @@
+#!/usr/bin/env node
+import { startWorkerServer } from "./src/server.mjs";
+
+startWorkerServer();

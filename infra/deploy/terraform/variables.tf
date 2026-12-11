@@ -22,13 +22,13 @@ variable "allowed_github_login" {
 }
 
 variable "concept_model" {
-  description = "Default Gemini model ID for the Concept Cloud Run Job."
+  description = "Default Gemini model ID for the Concept Cloud Run Service."
   type        = string
   default     = "gemini-4-neon"
 }
 
 variable "build_model" {
-  description = "Default Gemini model ID for the Build Cloud Run Job."
+  description = "Default Gemini model ID for the Build Cloud Run Service."
   type        = string
   default     = "gemini-4-neon"
 }
@@ -40,13 +40,13 @@ variable "fast_model" {
 }
 
 variable "concept_image" {
-  description = "Optional override container image URL for asobi-concept-job."
+  description = "Optional override container image URL for asobi-concept-worker."
   type        = string
   default     = ""
 }
 
 variable "build_image" {
-  description = "Optional override container image URL for asobi-build-job."
+  description = "Optional override container image URL for asobi-build-worker."
   type        = string
   default     = ""
 }

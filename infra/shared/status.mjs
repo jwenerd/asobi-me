@@ -11,8 +11,8 @@ export function formatInitialStatusComment({ label, jobType }) {
   return [
     `${STATUS_COMMENT_PREFIX} — \`${label}\``,
     "",
-    `- 🔄 Starting Cloud Run job (\`${jobType}\`)`,
+    `- 🔄 Queued on Cloud Run (\`${jobType}\`)`,
     "",
-    "_Elapsed: 0s · Status updates automatically while running._"
+    "_Starting worker — live updates begin automatically._"
   ].join("\n");
 }

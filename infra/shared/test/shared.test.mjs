@@ -33,7 +33,7 @@ test("formatInitialStatusComment starts with STATUS_COMMENT_PREFIX", () => {
   const md = formatInitialStatusComment({ label: "build_sketch", jobType: "build" });
   assert.ok(md.startsWith(STATUS_COMMENT_PREFIX));
   assert.match(md, /`build_sketch`/);
-  assert.match(md, /Starting Cloud Run job \(`build`\)/);
+  assert.match(md, /Queued on Cloud Run \(`build`\)/);
 });
 
 test("createLogger emits Cloud Logging JSON lines with child context and error serialization", () => {
