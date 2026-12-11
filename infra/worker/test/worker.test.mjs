@@ -19,7 +19,9 @@ import { detectPieceFromPaths, parsePorcelainFiles } from "../src/git.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
 import { resolveBankPrTitle } from "../src/lanes/bank.mjs";
 import {
+  buildInitialPrBody,
   extractRubocopSummary,
+  publishBuildOutcome,
   readMarkdownH1,
   resolveBuildPrTitle,
   runRubocopAutoFormat
@@ -1494,4 +1496,102 @@ test("resolveBankPrTitle reads banked ideas/ markdown H1 and falls back cleanly"
   } finally {
     fs.rmSync(tmpRepo, { recursive: true, force: true });
   }
+});
+
+test("buildInitialPrBody and publishBuildOutcome put initial summary into PR description and keep follow-ups in comments", async () => {
+  assert.equal(buildInitialPrBody({ issueNumber: 95, body: "" }), "Closes #95\n\nGenerated from Issue #95.");
+  assert.equal(
+    buildInitialPrBody({ issueNumber: 95, body: "Built sketch\n\n### What I did\n- Added sketch." }),
+    "Closes #95\n\nGenerated from Issue #95.\n\n---\n\nBuilt sketch\n\n### What I did\n- Added sketch."
+  );
+
+  // 1. Initial PR creation updates PR description (no duplicate PR comment) and posts link on Issue
+  /** @type {any[]} */
+  const prUpdates = [];
+  /** @type {any[]} */
+  const replies = [];
+  /** @type {any[]} */
+  const labelOps = [];
+  await publishBuildOutcome({
+    createdPr: true,
+    prNumberEnv: null,
+    repoSlug: "jwenerd/asobi-me",
+    issueNumber: 95,
+    prNum: 96,
+    prUrl: "https://github.com/jwenerd/asobi-me/pull/96",
+    branch: "agent/issue-95",
+    pieceSlug: "31-aloe-mouse-ponder",
+    previewUrl: "https://example.com/preview",
+    prComment: "Built and verified `31-aloe-mouse-ponder`.",
+    token: "tok",
+    formatFinalReply: ({ body }) => `${body}\n\n_Completed in 10s_`,
+    publishFinalReply: async (args) => {
+      replies.push(args);
+    },
+    updatePullRequestImpl: async (args) => {
+      prUpdates.push(args);
+    },
+    removeLabelImpl: async (args) => {
+      labelOps.push({ op: "remove", ...args });
+    },
+    addLabelsImpl: async (args) => {
+      labelOps.push({ op: "add", ...args });
+    }
+  });
+
+  assert.equal(prUpdates.length, 1);
+  assert.equal(prUpdates[0].prNumber, 96);
+  assert.match(prUpdates[0].body, /^Closes #95\n\nGenerated from Issue #95\.\n\n---\n\nBuilt and verified/);
+  assert.match(prUpdates[0].body, /_Completed in 10s_$/);
+
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].targetIssueNumber, 95);
+  assert.equal(replies[0].replaceStatus, true);
+  assert.match(replies[0].body, /Draft PR opened for `31-aloe-mouse-ponder`/);
+
+  assert.deepEqual(
+    labelOps.map((l) => [l.op, l.label || l.labels]),
+    [
+      ["remove", "agent:concept"],
+      ["add", ["agent:built"]]
+    ]
+  );
+
+  // 2. Follow-up PR turn posts to PR comment thread without overwriting PR description
+  prUpdates.length = 0;
+  replies.length = 0;
+  labelOps.length = 0;
+  await publishBuildOutcome({
+    createdPr: false,
+    prNumberEnv: 96,
+    repoSlug: "jwenerd/asobi-me",
+    issueNumber: 96,
+    prNum: 96,
+    prUrl: "https://github.com/jwenerd/asobi-me/pull/96",
+    branch: "agent/issue-95",
+    pieceSlug: "31-aloe-mouse-ponder",
+    previewUrl: "https://example.com/preview",
+    prComment: "Updated v2.",
+    token: "tok",
+    formatFinalReply: ({ body }) => `${body}\n\n_Completed in 5s_`,
+    publishFinalReply: async (args) => {
+      replies.push(args);
+    },
+    updatePullRequestImpl: async (args) => {
+      prUpdates.push(args);
+    },
+    removeLabelImpl: async (args) => {
+      labelOps.push({ op: "remove", ...args });
+    },
+    addLabelsImpl: async (args) => {
+      labelOps.push({ op: "add", ...args });
+    }
+  });
+
+  assert.equal(prUpdates.length, 0);
+  assert.equal(labelOps.length, 0);
+  assert.equal(replies.length, 1);
+  assert.equal(replies[0].targetIssueNumber, 96);
+  assert.equal(replies[0].body, "Updated v2.");
+  assert.equal(replies[0].replaceStatus, true);
 });

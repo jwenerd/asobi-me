@@ -19,5 +19,6 @@ export const {
   listIssueComments,
   removeLabel,
   swapReaction,
-  updateComment
+  updateComment,
+  updatePullRequest
 } = client;

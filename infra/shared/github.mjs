@@ -399,6 +399,21 @@ export function createGitHubClient({
     });
   }
 
+  /**
+   * @param {{ repoSlug: string, prNumber: number, body?: string, title?: string, token: string }} params
+   */
+  async function updatePullRequest({ repoSlug, prNumber, body, title, token }) {
+    /** @type {Record<string, unknown>} */
+    const patch = {};
+    if (body !== undefined) patch.body = body;
+    if (title !== undefined) patch.title = title;
+    return request(`/repos/${repoSlug}/pulls/${prNumber}`, {
+      method: "PATCH",
+      token,
+      body: patch
+    });
+  }
+
   return {
     createAppJwt,
     request,
@@ -416,6 +431,7 @@ export function createGitHubClient({
     addReaction,
     swapReaction,
     findOpenPrForBranch,
-    createPullRequest
+    createPullRequest,
+    updatePullRequest
   };
 }
