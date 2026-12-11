@@ -16,6 +16,11 @@ for f in "$@"; do
     infra/docker/*concept*)
       need_concept=1
       ;;
+    infra/shared/*)
+      need_build=1
+      need_concept=1
+      need_tf=1
+      ;;
     infra/worker/*)
       need_build=1
       need_concept=1

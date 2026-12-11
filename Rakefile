@@ -84,9 +84,34 @@ task :lint do
   sh(File.join(Studio::ROOT, "bin", "rubocop"))
 end
 
+namespace :lint do
+  desc "Check JavaScript formatting and lint rules with Biome (infra/ + lib/studio/)"
+  task :js do
+    sh("npm", "run", "lint:js")
+  end
+
+  desc "Check JS types with TypeScript checkJs (tsc --noEmit)"
+  task :types do
+    sh("npm", "run", "typecheck:js")
+  end
+
+  desc "Run all Ruby and JavaScript lint/type checks"
+  task all: ["lint", "lint:js", "lint:types"]
+end
+
 desc "Auto-format Ruby files with RuboCop (safe autocorrect)"
 task :format do
   sh(File.join(Studio::ROOT, "bin", "rubocop"), "-a")
+end
+
+namespace :format do
+  desc "Auto-format and fix JavaScript files with Biome (infra/ + lib/studio/)"
+  task :js do
+    sh("npm", "run", "format:js")
+  end
+
+  desc "Auto-format both Ruby and JavaScript files"
+  task all: ["format", "format:js"]
 end
 
 desc "List all sequences in sequences/"
@@ -137,8 +162,9 @@ task :test do
 end
 
 namespace :test do
-  desc "Run cloud agent Node.js unit tests (infra/webhook + infra/worker)"
+  desc "Run cloud agent Node.js unit tests (infra/shared + infra/webhook + infra/worker)"
   task :infra do
+    sh("node", "--test", *Dir.glob(File.join(Studio::ROOT, "infra", "shared", "test", "*.test.mjs")))
     sh("node", "--test", *Dir.glob(File.join(Studio::ROOT, "infra", "webhook", "test", "*.test.mjs")))
     sh("node", "--test", *Dir.glob(File.join(Studio::ROOT, "infra", "worker", "test", "*.test.mjs")))
   end

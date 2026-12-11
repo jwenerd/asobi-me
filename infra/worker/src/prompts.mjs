@@ -1,11 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { STATUS_COMMENT_PREFIX } from "../../shared/status.mjs";
+
 export function resolveSkillPaths({
   mode,
-  skillName,
-  buildTarget,
-  triggerBody,
+  skillName = "",
+  buildTarget = "",
+  triggerBody = "",
   existingBranchFiles = [],
   loadedSkills = [],
   issue = null
@@ -128,7 +130,9 @@ export function buildRepoMap(repoDir) {
   lines.push(
     `- **\`assets/fonts/\` files:** ${fontFiles.map((f) => `\`${f}\``).join(", ") || "none"} (fetch additional Google Fonts via \`bin/fetch-font "<Family>" --weight <W>\`)`
   );
-  lines.push("- Use this snapshot directly instead of running `ls` on `sketches/`, `sequences/`, `lib/studio/`, or `assets/fonts/`.");
+  lines.push(
+    "- Use this snapshot directly instead of running `ls` on `sketches/`, `sequences/`, `lib/studio/`, or `assets/fonts/`."
+  );
   return lines.join("\n");
 }
 
@@ -175,7 +179,7 @@ export function formatThreadTranscript(issue, comments = [], { excludeCommentIds
   for (const c of comments) {
     if (c?.id != null && excluded.has(String(c.id))) continue;
     const rawBody = String(c?.body ?? "").trim();
-    if (rawBody.startsWith("👀 **Working on it**")) continue;
+    if (rawBody.startsWith(STATUS_COMMENT_PREFIX)) continue;
     const cleaned = cleanHistoricalCommentBody(c);
     if (!cleaned) continue;
     renderedComments.push(`\n**@${c.user?.login ?? "unknown"}** (${c.created_at ?? ""}):\n${cleaned}`);
@@ -221,6 +225,9 @@ export function ensureUxFooter(markdown, { issueNumber }) {
   return `${markdown.trim()}\n\n${footer}`;
 }
 
+/**
+ * @param {{ mode: string, bankKind?: string, issue?: { pull_request?: unknown }, existingBranchFiles?: string[] }} params
+ */
 function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranchFiles = [] }) {
   if (mode === "concept" || (mode === "skill" && !issue.pull_request)) {
     return [
@@ -260,16 +267,19 @@ function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranch
     ].join("\n");
   }
 
-  const changedHint = existingBranchFiles.length > 0
-    ? `Existing branch changes:\n${existingBranchFiles.map((f) => `- \`${f}\``).join("\n")}`
-    : "";
+  const changedHint =
+    existingBranchFiles.length > 0
+      ? `Existing branch changes:\n${existingBranchFiles.map((f) => `- \`${f}\``).join("\n")}`
+      : "";
   return [
     "## Task: Iterate on Existing Sketch or Sequence PR",
     changedHint,
     "- Apply the user's latest feedback to the sketch/sequence and update its `SPEC.md` if needed.",
     "- If you modified `.rb` files in this turn, verify with `bundle exec bin/export <slug>` until clean (skip `bin/rubocop` and `rake test` — the outer worker runs `rubocop -a` before committing).",
     "- Output a concise summary of the edits and verification results."
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function buildImageSection(attachmentPaths = []) {
@@ -380,11 +390,10 @@ export function buildResumePrompt({
   });
   const loadedSet = new Set(loadedSkills);
   const deltaSkills = requiredSkills.filter((s) => !loadedSet.has(s)).sort();
-  const inlinedDelta = deltaSkills.length > 0
-    ? inlineMarkdownFiles(repoDir, deltaSkills)
-    : { text: "", inlinedPaths: [] };
+  const inlinedDelta =
+    deltaSkills.length > 0 ? inlineMarkdownFiles(repoDir, deltaSkills) : { text: "", inlinedPaths: [] };
 
-  const repoMap = (mode === "build_sketch" || mode === "build_sequence") ? buildRepoMap(repoDir) : "";
+  const repoMap = mode === "build_sketch" || mode === "build_sequence" ? buildRepoMap(repoDir) : "";
   const sameMode = Boolean(lastMode && lastMode === mode);
   const taskInstructions = sameMode ? "" : buildTaskInstructions({ mode, bankKind, issue, existingBranchFiles });
   const imageSection = buildImageSection(attachmentPaths);

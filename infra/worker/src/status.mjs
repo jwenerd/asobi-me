@@ -1,3 +1,5 @@
+import { STATUS_COMMENT_PREFIX } from "../../shared/status.mjs";
+
 export function formatDuration(ms) {
   const totalSec = Math.max(0, Math.round(ms / 1000));
   if (totalSec < 60) {
@@ -13,7 +15,9 @@ export function formatDuration(ms) {
 }
 
 function truncateText(value, maxLen) {
-  const clean = String(value ?? "").replace(/\s+/g, " ").trim();
+  const clean = String(value ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (clean.length <= maxLen) return clean;
   return `${clean.slice(0, Math.max(0, maxLen - 1))}…`;
 }
@@ -24,7 +28,12 @@ function cleanRepoPath(filePath) {
     .replace(/^\.\//, "");
 }
 
+/**
+ * @param {string} toolName
+ * @param {Record<string, any>} [parameters]
+ */
 export function formatToolActivity(toolName, parameters = {}) {
+  /** @type {Record<string, any>} */
   const p = parameters && typeof parameters === "object" ? parameters : {};
   const name = String(toolName || "tool");
 
@@ -53,7 +62,12 @@ export function formatToolActivity(toolName, parameters = {}) {
   return `Tool \`${name}\``;
 }
 
+/**
+ * @param {string} toolName
+ * @param {Record<string, any>} [parameters]
+ */
 export function inferToolHint(toolName, parameters = {}) {
+  /** @type {Record<string, any>} */
   const p = parameters && typeof parameters === "object" ? parameters : {};
   const name = String(toolName || "");
   const rawPath = p.file_path || p.path || (Array.isArray(p.paths) ? p.paths[0] : "") || "";
@@ -195,7 +209,7 @@ export class StatusTracker {
 
   render(now = Date.now()) {
     const headerModel = this.model ? ` (\`${this.model}\`)` : "";
-    const lines = [`👀 **Working on it** — \`${this.command}\`${headerModel}`, ""];
+    const lines = [`${STATUS_COMMENT_PREFIX} — \`${this.command}\`${headerModel}`, ""];
 
     if (this.statusHistory.length > 0) {
       const hiddenCount = Math.max(0, this.statusHistory.length - this.maxVisibleStatusLines);
@@ -218,13 +232,12 @@ export class StatusTracker {
     }
     if (this.currentStep) {
       const stepElapsed = formatDuration(now - this.currentStep.startedAtMs);
-      const toolSuffix = this.stepToolCalls > 0
-        ? ` · ${this.stepToolCalls} tool${this.stepToolCalls === 1 ? "" : "s"}`
-        : "";
+      const toolSuffix =
+        this.stepToolCalls > 0 ? ` · ${this.stepToolCalls} tool${this.stepToolCalls === 1 ? "" : "s"}` : "";
       lines.push(`- 🔄 ${this.currentStep.label} (\`${stepElapsed}\` elapsed${toolSuffix})`);
 
       for (const act of this.activities.slice(-6)) {
-        const icon = act.status === "success" ? "✅" : (act.status === "error" ? "⚠️" : "🔄");
+        const icon = act.status === "success" ? "✅" : act.status === "error" ? "⚠️" : "🔄";
         const suffix = act.status === "running" ? "…" : "";
         lines.push(`  - ${icon} ${act.label}${suffix}`);
       }
@@ -276,9 +289,7 @@ export class StatusTracker {
     }
     this.lastFlushAtMs = now;
     const body = this.render(now);
-    this.flushing = this.flushing
-      .then(() => this.onUpdate(body))
-      .catch(() => {});
+    this.flushing = this.flushing.then(() => this.onUpdate(body)).catch(() => {});
     await this.flushing;
   }
 
@@ -334,9 +345,8 @@ export class StatusTracker {
     this.completeActiveStatus(now);
     this.hasExplicitStatus = false;
     if (this.currentStep) {
-      const toolSuffix = this.stepToolCalls > 0
-        ? ` · ${this.stepToolCalls} tool${this.stepToolCalls === 1 ? "" : "s"}`
-        : "";
+      const toolSuffix =
+        this.stepToolCalls > 0 ? ` · ${this.stepToolCalls} tool${this.stepToolCalls === 1 ? "" : "s"}` : "";
       this.completedSteps.push({
         label: `${this.currentStep.label}${toolSuffix}`,
         durationMs: Math.max(0, now - this.currentStep.startedAtMs)
@@ -371,7 +381,12 @@ export class StatusTracker {
   }
 }
 
-export function buildCloudRunLogUrl({ projectId, region = "us-central1", jobName, executionName }) {
+export function buildCloudRunLogUrl({
+  projectId = undefined,
+  region = "us-central1",
+  jobName = undefined,
+  executionName = undefined
+} = {}) {
   if (!projectId || (!executionName && !jobName)) return null;
   if (executionName) {
     return `https://console.cloud.google.com/run/jobs/executions/details/${encodeURIComponent(region)}/${encodeURIComponent(executionName)}/logs?project=${encodeURIComponent(projectId)}`;

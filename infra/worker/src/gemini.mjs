@@ -1,23 +1,23 @@
 import { spawn } from "node:child_process";
 
+import { createLogger, serializeError } from "../../shared/logger.mjs";
 import { buildAgentPrompt, buildResumePrompt, resolveSkillPaths } from "./prompts.mjs";
-import {
-  clearLocalGeminiSessions,
-  downloadSession,
-  uploadSession
-} from "./sessions.mjs";
+import { clearLocalGeminiSessions, downloadSession, uploadSession } from "./sessions.mjs";
 import { createGeminiStreamParser } from "./status.mjs";
+
+const logger = createLogger({ component: "asobi-worker", module: "gemini" });
 
 const STATUS_TAG_RE = /<status>([^<\n]{1,120})<\/status>/gi;
 
 export function extractStatusTags(text) {
   const raw = String(text ?? "");
   const tags = [];
-  let match;
   STATUS_TAG_RE.lastIndex = 0;
-  while ((match = STATUS_TAG_RE.exec(raw)) !== null) {
+  let match = STATUS_TAG_RE.exec(raw);
+  while (match !== null) {
     const clean = match[1].replace(/\s+/g, " ").trim();
     if (clean) tags.push(clean);
+    match = STATUS_TAG_RE.exec(raw);
   }
   return tags;
 }
@@ -75,6 +75,18 @@ export function extractGeminiStats(stats) {
   return Object.keys(out).length > 0 ? out : null;
 }
 
+/**
+ * @param {{
+ *   prompt: string,
+ *   model: string,
+ *   cwd: string,
+ *   attachmentDirs?: string[],
+ *   tracker?: any,
+ *   resume?: boolean,
+ *   onStats?: ((stats: Record<string, number>) => void) | null,
+ *   spawnImpl?: (...args: any[]) => any
+ * }} params
+ */
 export async function invokeGemini({
   prompt,
   model,
@@ -172,6 +184,35 @@ export async function invokeGemini({
   });
 }
 
+/**
+ * @param {{
+ *   sessionsBucket?: string,
+ *   sessionKey?: string,
+ *   resetSession?: boolean,
+ *   mode: string,
+ *   skillName?: string,
+ *   buildTarget?: string,
+ *   bankKind?: string,
+ *   issue: any,
+ *   comments?: any[],
+ *   loadComments?: (() => Promise<any[]>) | null,
+ *   attachmentPaths?: string[],
+ *   triggerBody?: string,
+ *   triggerCommentId?: number | null,
+ *   statusCommentId?: number | null,
+ *   existingBranchFiles?: string[],
+ *   repoDir: string,
+ *   model: string,
+ *   attachmentDirs?: string[],
+ *   tracker?: any,
+ *   deps?: {
+ *     downloadSession?: typeof downloadSession,
+ *     uploadSession?: typeof uploadSession,
+ *     clearLocalGeminiSessions?: typeof clearLocalGeminiSessions,
+ *     invokeGemini?: typeof invokeGemini
+ *   }
+ * }} params
+ */
 export async function runGeminiWithSession({
   sessionsBucket,
   sessionKey,
@@ -210,10 +251,17 @@ export async function runGeminiWithSession({
       resumedAvailable = downloaded.resumedAvailable;
       meta = downloaded.meta;
       if (resumedAvailable) {
-        console.log(`Restored Gemini session "${sessionKey}" (${downloaded.downloadedCount} files, prior turns: ${meta?.turnCount ?? "?"}).`);
+        logger.info("Restored Gemini session", {
+          sessionKey,
+          downloadedCount: downloaded.downloadedCount,
+          priorTurns: meta?.turnCount ?? null
+        });
       }
     } catch (err) {
-      console.warn(`Non-fatal error downloading session "${sessionKey}", starting fresh:`, err.message);
+      logger.warn("Non-fatal error downloading session, starting fresh", {
+        sessionKey,
+        ...serializeError(err)
+      });
       clearSessionsFn();
     }
   } else if (resetSession) {
@@ -267,7 +315,10 @@ export async function runGeminiWithSession({
         issue
       });
     } catch (err) {
-      console.warn(`Gemini --resume failed for "${sessionKey}", falling back to fresh session:`, err.message);
+      logger.warn("Gemini --resume failed, falling back to fresh session", {
+        sessionKey,
+        ...serializeError(err)
+      });
       clearSessionsFn();
       await tracker?.startStep(`Running Gemini (${model} · fresh fallback)`);
     }
@@ -314,18 +365,17 @@ export async function runGeminiWithSession({
     });
   }
 
-  const statsParts = [
-    `session="${sessionKey || "none"}"`,
-    `mode="${mode}"`,
-    `resumed=${usedResume}`,
-    `model="${model}"`,
-    `promptChars=${promptChars}`
-  ];
-  if (turnStats?.inputTokens != null) statsParts.push(`inputTokens=${turnStats.inputTokens}`);
-  if (turnStats?.cachedTokens != null) statsParts.push(`cachedTokens=${turnStats.cachedTokens}`);
-  if (turnStats?.outputTokens != null) statsParts.push(`outputTokens=${turnStats.outputTokens}`);
-  if (turnStats?.durationMs != null) statsParts.push(`durationMs=${turnStats.durationMs}`);
-  console.log(`Gemini turn stats: ${statsParts.join(" ")}`);
+  logger.info("Gemini turn stats", {
+    sessionKey: sessionKey || "none",
+    mode,
+    resumed: usedResume,
+    model,
+    promptChars,
+    inputTokens: turnStats?.inputTokens,
+    cachedTokens: turnStats?.cachedTokens,
+    outputTokens: turnStats?.outputTokens,
+    durationMs: turnStats?.durationMs
+  });
 
   if (sessionsBucket && sessionKey) {
     const priorSkills = usedResume && Array.isArray(meta?.loadedSkills) ? meta.loadedSkills : [];
@@ -342,9 +392,16 @@ export async function runGeminiWithSession({
           turnCount
         }
       });
-      console.log(`Saved Gemini session "${sessionKey}" (${uploaded.uploadedCount} files, turn ${turnCount}).`);
+      logger.info("Saved Gemini session", {
+        sessionKey,
+        uploadedCount: uploaded.uploadedCount,
+        turnCount
+      });
     } catch (err) {
-      console.warn(`Non-fatal error uploading session "${sessionKey}":`, err.message);
+      logger.warn("Non-fatal error uploading session", {
+        sessionKey,
+        ...serializeError(err)
+      });
     }
   }
 

@@ -2,6 +2,8 @@ import functions from "@google-cloud/functions-framework";
 import { JobsClient } from "@google-cloud/run";
 import { Storage } from "@google-cloud/storage";
 
+import { createLogger, serializeError } from "../shared/logger.mjs";
+import { formatInitialStatusComment } from "../shared/status.mjs";
 import {
   addLabel,
   addReaction,
@@ -17,13 +19,22 @@ import { DeliveryDeduper, isAllowedActor, verifySignature } from "./src/verify.m
 const jobsClient = new JobsClient();
 const storage = new Storage();
 const deduper = new DeliveryDeduper();
+const baseLogger = createLogger({ component: "asobi-webhook" });
 
+/**
+ * @param {string} name
+ * @returns {string}
+ */
 function envRequired(name) {
   const value = process.env[name];
   if (!value) throw new Error(`Missing required environment variable: ${name}`);
   return value;
 }
 
+/**
+ * @param {import("@google-cloud/functions-framework").Request} req
+ * @returns {Buffer}
+ */
 function getRawBody(req) {
   if (Buffer.isBuffer(req.rawBody)) return req.rawBody;
   if (typeof req.rawBody === "string") return Buffer.from(req.rawBody, "utf8");
@@ -37,9 +48,14 @@ functions.http("githubWebhook", async (req, res) => {
     return;
   }
 
+  let log = baseLogger;
+  /** @type {number | null} */
   let lockIssueNumber = null;
+  /** @type {string | null} */
   let lockRepoSlug = null;
+  /** @type {number | null} */
   let statusCommentId = null;
+  /** @type {string | null} */
   let cachedToken = null;
 
   try {
@@ -53,15 +69,15 @@ functions.http("githubWebhook", async (req, res) => {
     }
 
     const deliveryId = req.get("x-github-delivery");
+    const eventName = req.get("x-github-event");
+    log = baseLogger.child({ deliveryId, eventName });
+
     if (deduper.seenBefore(deliveryId)) {
       res.status(200).json({ status: "ignored", reason: "duplicate delivery" });
       return;
     }
 
-    const eventName = req.get("x-github-event");
-    const payload = typeof req.body === "object" && req.body !== null
-      ? req.body
-      : JSON.parse(rawBody.toString("utf8"));
+    const payload = typeof req.body === "object" && req.body !== null ? req.body : JSON.parse(rawBody.toString("utf8"));
 
     const allowedLogin = process.env.ALLOWED_GITHUB_LOGIN || "jwenerd";
     if (!isAllowedActor(payload, allowedLogin)) {
@@ -98,6 +114,7 @@ functions.http("githubWebhook", async (req, res) => {
     if (decision.action === "cleanup_gcs") {
       const bucketName = envRequired("PREVIEW_BUCKET");
       await storage.bucket(bucketName).deleteFiles({ prefix: decision.prefix, force: true });
+      log.info("Cleaned PR preview bucket prefix", { prNumber: decision.prNumber, prefix: decision.prefix });
       res.status(200).json({ status: "cleaned", prefix: decision.prefix });
       return;
     }
@@ -122,25 +139,37 @@ functions.http("githubWebhook", async (req, res) => {
         }
       });
 
+      const execution = operation?.metadata?.name || operation?.name || fullJobName;
+      log.info("Dispatched render job", { jobType: "render", sha: decision.sha, execution });
       res.status(200).json({
         status: "dispatched",
         jobType: "render",
         sha: decision.sha,
-        execution: operation?.metadata?.name || operation?.name || fullJobName
+        execution
       });
       return;
     }
 
+    // Validate Cloud Run dispatch configuration before executing GitHub side effects.
+    const projectId = envRequired("GCP_PROJECT_ID");
+    const region = process.env.GCP_REGION || "us-central1";
+    const jobName = decision.jobType === "build" ? envRequired("BUILD_JOB_NAME") : envRequired("CONCEPT_JOB_NAME");
+    const fullJobName = `projects/${projectId}/locations/${region}/jobs/${jobName}`;
+
+    log = log.child({
+      issueNumber: decision.issueNumber,
+      prNumber: decision.prNumber ?? undefined,
+      jobType: decision.jobType,
+      command: decision.command
+    });
+
     const token = await ensureToken();
     const dispatchedAtMs = Date.now();
     const statusLabel = decision.command || decision.jobType;
-    const initialStatusBody = [
-      `👀 **Working on it** — \`${statusLabel}\``,
-      "",
-      `- 🔄 Starting Cloud Run job (\`${decision.jobType}\`)`,
-      "",
-      "_Elapsed: 0s · Status updates automatically while running._"
-    ].join("\n");
+    const initialStatusBody = formatInitialStatusComment({
+      label: statusLabel,
+      jobType: decision.jobType
+    });
 
     const [, , statusComment] = await Promise.all([
       addReaction({
@@ -162,19 +191,12 @@ functions.http("githubWebhook", async (req, res) => {
         body: initialStatusBody,
         token
       }).catch((err) => {
-        console.warn("Non-fatal error creating initial status comment:", err.message);
+        log.warn("Non-fatal error creating initial status comment", serializeError(err));
         return null;
       })
     ]);
     lockIssueNumber = decision.issueNumber;
     statusCommentId = statusComment?.id ?? null;
-
-    const projectId = envRequired("GCP_PROJECT_ID");
-    const region = process.env.GCP_REGION || "us-central1";
-    const jobName = decision.jobType === "build"
-      ? envRequired("BUILD_JOB_NAME")
-      : envRequired("CONCEPT_JOB_NAME");
-    const fullJobName = `projects/${projectId}/locations/${region}/jobs/${jobName}`;
 
     const envOverrides = [
       { name: "EVENT_NAME", value: String(eventName) },
@@ -203,25 +225,33 @@ functions.http("githubWebhook", async (req, res) => {
       }
     });
 
+    const execution = operation?.metadata?.name || operation?.name || fullJobName;
+    log.info("Dispatched Cloud Run job", { execution });
     res.status(200).json({
       status: "dispatched",
       jobType: decision.jobType,
       command: decision.command,
-      execution: operation?.metadata?.name || operation?.name || fullJobName
+      execution
     });
   } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
     if (statusCommentId && lockRepoSlug && cachedToken) {
       await updateComment({
         repoSlug: lockRepoSlug,
         commentId: statusCommentId,
-        body: `😕 Failed to dispatch Cloud Run job: \`${err.message}\``,
+        body: `😕 Failed to dispatch Cloud Run job: \`${errMsg}\``,
         token: cachedToken
       }).catch(() => {});
     }
     if (lockIssueNumber && lockRepoSlug && cachedToken) {
-      await removeLabel({ repoSlug: lockRepoSlug, issueNumber: lockIssueNumber, label: "agent:running", token: cachedToken }).catch(() => {});
+      await removeLabel({
+        repoSlug: lockRepoSlug,
+        issueNumber: lockIssueNumber,
+        label: "agent:running",
+        token: cachedToken
+      }).catch(() => {});
     }
-    console.error("Webhook handler error:", err);
+    log.error("Webhook handler error", serializeError(err));
     res.status(500).json({ error: "Internal Server Error" });
   }
 });

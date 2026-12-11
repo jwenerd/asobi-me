@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "strict": false,
+    "noImplicitThis": true,
+    "strictBindCallApply": true,
+    "strictFunctionTypes": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": [
+    "infra/shared/**/*.mjs",
+    "infra/webhook/**/*.mjs",
+    "infra/worker/**/*.mjs",
+    "lib/studio/**/*.mjs"
+  ],
+  "exclude": [
+    "node_modules",
+    "infra/**/node_modules",
+    "_site",
+    "exports"
+  ]
+}

@@ -12,13 +12,7 @@ import {
   runCmd,
   runCmdResult
 } from "../git.mjs";
-import {
-  addLabels,
-  createPullRequest,
-  findOpenPrForBranch,
-  getPullRequest,
-  removeLabel
-} from "../github.mjs";
+import { addLabels, createPullRequest, findOpenPrForBranch, getPullRequest, removeLabel } from "../github.mjs";
 import { formatTurnFooter, stripTrailingUxFooter } from "../prompts.mjs";
 import { rasterizeSvgToPng } from "../rasterize_png.mjs";
 import { resolveSessionKey } from "../sessions.mjs";
@@ -36,12 +30,7 @@ export function extractRubocopSummary(output) {
   return "";
 }
 
-export async function runRubocopAutoFormat({
-  files,
-  cwd,
-  runResultImpl = runCmdResult,
-  warn = console.warn
-}) {
+export async function runRubocopAutoFormat({ files, cwd, runResultImpl = runCmdResult, warn = console.warn }) {
   if (!Array.isArray(files) || files.length === 0) {
     return { files: [], exitCode: 0, remainingOffenses: false, summary: "" };
   }
@@ -97,9 +86,12 @@ export async function runBuildLane({
   let rubocopResult = { files: [], exitCode: 0, remainingOffenses: false, summary: "" };
   if (command !== "preview") {
     const existingChanged = detectChangedFiles(repoDir);
-    const mode = command === "build_sketch" || command === "build_sequence"
-      ? command
-      : (command === "skill" ? "skill" : "pr_iterate");
+    const mode =
+      command === "build_sketch" || command === "build_sequence"
+        ? command
+        : command === "skill"
+          ? "skill"
+          : "pr_iterate";
     const sessionKey = resolveSessionKey({
       issueNumber,
       prNumber: prNumberEnv,
@@ -127,8 +119,9 @@ export async function runBuildLane({
       tracker
     });
 
-    const dirtyRbFiles = detectDirtyFiles(repoDir)
-      .filter((f) => f.endsWith(".rb") && fs.existsSync(path.join(repoDir, f)));
+    const dirtyRbFiles = detectDirtyFiles(repoDir).filter(
+      (f) => f.endsWith(".rb") && fs.existsSync(path.join(repoDir, f))
+    );
     if (dirtyRbFiles.length > 0) {
       await tracker.startStep(`Auto-formatting ${dirtyRbFiles.length} modified Ruby file(s) with RuboCop`);
       rubocopResult = await runRubocopAutoFormat({ files: dirtyRbFiles, cwd: repoDir });
@@ -170,9 +163,10 @@ export async function runBuildLane({
   await tracker.startStep(`Building focused HTML preview & PNG thumbnail (${piece.slug})`);
   await runCmd("bundle", ["exec", "bin/build-site", "--only", piece.slug, "--out", siteOutDir], { cwd: repoDir });
 
-  const svgRel = piece.kind === "sequence"
-    ? path.join("sequences", piece.slug, "preview.svg")
-    : path.join("sketches", piece.slug, "preview.svg");
+  const svgRel =
+    piece.kind === "sequence"
+      ? path.join("sequences", piece.slug, "preview.svg")
+      : path.join("sketches", piece.slug, "preview.svg");
   const svgPath = path.join(siteOutDir, svgRel);
   let thumbUrl = null;
   if (fs.existsSync(svgPath)) {
@@ -184,9 +178,10 @@ export async function runBuildLane({
   let previewUrl = "(GCS bucket not configured)";
   if (previewBucket) {
     const uploaded = await uploadDirectory({ bucketName: previewBucket, localDir: siteOutDir, prefix });
-    const pieceIndexPath = piece.kind === "sequence"
-      ? `${prefix}/sequences/${piece.slug}/index.html`
-      : `${prefix}/sketches/${piece.slug}/index.html`;
+    const pieceIndexPath =
+      piece.kind === "sequence"
+        ? `${prefix}/sequences/${piece.slug}/index.html`
+        : `${prefix}/sketches/${piece.slug}/index.html`;
     const foundPiece = uploaded.uploaded.find((u) => u.objectPath === pieceIndexPath);
     previewUrl = foundPiece?.url || uploaded.indexUrl;
     const foundThumb = uploaded.uploaded.find((u) => u.objectPath === `${prefix}/preview-thumb.png`);
@@ -204,10 +199,10 @@ export async function runBuildLane({
         `Updated \`${piece.kind === "sequence" ? "sequences" : "sketches"}/${piece.slug}/\` on \`${branch}\`.`,
         ...(rubocopResult.files.length > 0
           ? [
-            rubocopResult.remainingOffenses
-              ? `Auto-formatted ${rubocopResult.files.length} modified Ruby file(s) with \`rubocop -a\` (non-autocorrectable lint warnings remain${rubocopResult.summary ? `: ${rubocopResult.summary}` : ""}).`
-              : `Auto-formatted ${rubocopResult.files.length} modified Ruby file(s) with \`rubocop -a\`.`
-          ]
+              rubocopResult.remainingOffenses
+                ? `Auto-formatted ${rubocopResult.files.length} modified Ruby file(s) with \`rubocop -a\` (non-autocorrectable lint warnings remain${rubocopResult.summary ? `: ${rubocopResult.summary}` : ""}).`
+                : `Auto-formatted ${rubocopResult.files.length} modified Ruby file(s) with \`rubocop -a\`.`
+            ]
           : []),
         `Published focused HTML preview & PNG thumbnail to \`${prefix}/\`.`
       ],
@@ -218,7 +213,9 @@ export async function runBuildLane({
         "Ready to publish? Mark Ready for Review and merge when satisfied."
       ]
     })
-  ].filter(Boolean).join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   await publishFinalReply({
     targetIssueNumber: prNum,

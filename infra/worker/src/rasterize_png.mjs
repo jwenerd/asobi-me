@@ -45,30 +45,53 @@ export function parseSvgDimensions(svgText, maxDim = 960) {
 }
 
 class CDPClient {
+  /**
+   * @param {string} wsUrl
+   */
   constructor(wsUrl) {
     this.ws = new WebSocket(wsUrl);
     this.nextId = 1;
+    /** @type {Map<number, { resolve: (value: any) => void, reject: (reason?: any) => void }>} */
     this.pending = new Map();
   }
 
   async connect() {
     await new Promise((resolve, reject) => {
-      this.ws.addEventListener("open", resolve, { once: true });
-      this.ws.addEventListener("error", reject, { once: true });
+      this.ws.addEventListener("open", () => resolve(undefined), { once: true });
+      this.ws.addEventListener("error", (err) => reject(new Error(`WebSocket error: ${err}`)), { once: true });
     });
+
     this.ws.addEventListener("message", (event) => {
-      const msg = JSON.parse(event.data);
+      const msg = JSON.parse(String(event.data));
       if (msg.id && this.pending.has(msg.id)) {
-        const { resolve, reject } = this.pending.get(msg.id);
+        const entry = this.pending.get(msg.id);
         this.pending.delete(msg.id);
-        if (msg.error) reject(new Error(msg.error.message || "CDP error"));
-        else resolve(msg.result);
+        if (!entry) return;
+        if (msg.error) entry.reject(new Error(msg.error.message || "CDP error"));
+        else entry.resolve(msg.result);
       }
     });
+
+    /** @param {string} reason */
+    const rejectAllPending = (reason) => {
+      for (const { reject } of this.pending.values()) {
+        reject(new Error(reason));
+      }
+      this.pending.clear();
+    };
+    this.ws.addEventListener("close", () => rejectAllPending("CDP WebSocket closed unexpectedly"));
+    this.ws.addEventListener("error", (err) => rejectAllPending(`CDP WebSocket error: ${err}`));
   }
 
+  /**
+   * @param {string} method
+   * @param {Record<string, unknown>} [params]
+   * @param {string} [sessionId]
+   * @returns {Promise<any>}
+   */
   send(method, params = {}, sessionId = undefined) {
     const id = this.nextId++;
+    /** @type {Record<string, unknown>} */
     const payload = { id, method, params };
     if (sessionId) payload.sessionId = sessionId;
     return new Promise((resolve, reject) => {
@@ -78,7 +101,11 @@ class CDPClient {
   }
 
   close() {
-    this.ws.close();
+    try {
+      this.ws.close();
+    } catch {
+      // ignore close errors
+    }
   }
 }
 
@@ -151,11 +178,7 @@ export async function rasterizeSvgToPng({ svgPath, outPngPath, maxDim = 960 }) {
     await cdp.send("Page.setDocumentContent", { frameId: frameTree.frame.id, html }, sessionId);
     await new Promise((r) => setTimeout(r, 120));
 
-    const { data } = await cdp.send(
-      "Page.captureScreenshot",
-      { format: "png", fromSurface: true },
-      sessionId
-    );
+    const { data } = await cdp.send("Page.captureScreenshot", { format: "png", fromSurface: true }, sessionId);
 
     fs.mkdirSync(path.dirname(outPngPath), { recursive: true });
     fs.writeFileSync(outPngPath, Buffer.from(data, "base64"));

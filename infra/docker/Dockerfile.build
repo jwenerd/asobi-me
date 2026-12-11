@@ -60,6 +60,7 @@ RUN mkdir -p /root/.gemini && printf '%s\n' \
   '  }' \
   '}' > /root/.gemini/settings.json
 
+COPY infra/shared/ /app/shared/
 COPY infra/worker/ ./
 RUN chmod +x /app/worker/run-agent /app/worker/render-loops
 

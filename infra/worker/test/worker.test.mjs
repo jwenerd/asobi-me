@@ -30,7 +30,8 @@ import {
   stripTrailingUxFooter
 } from "../src/prompts.mjs";
 import { parseSvgDimensions } from "../src/rasterize_png.mjs";
-import { mp4ObjectPath, partitionTargets, runRenderLoops } from "../src/render_loops.mjs";
+import { mp4ObjectPath, parseRenderLoopsArgs, partitionTargets, runRenderLoops } from "../src/render_loops.mjs";
+import { parseCliArgs } from "../src/run_agent.mjs";
 import { hasGeminiChatFiles, resolveSessionKey } from "../src/sessions.mjs";
 import {
   buildCloudRunLogUrl,
@@ -80,10 +81,11 @@ And a normal link [repo](https://github.com/jwenerd/asobi-me).
 test("downloadAttachments saves fetched bytes with extension from Content-Type", async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-img-test-"));
   try {
-    const fakeFetch = async () => new Response(Buffer.from([137, 80, 78, 71]), {
-      status: 200,
-      headers: { "content-type": "image/png" }
-    });
+    const fakeFetch = async () =>
+      new Response(Buffer.from([137, 80, 78, 71]), {
+        status: 200,
+        headers: { "content-type": "image/png" }
+      });
     const saved = await downloadAttachments({
       urls: ["https://github.com/user-attachments/assets/abc"],
       destDir: tmpDir,
@@ -123,14 +125,14 @@ test("buildAgentPrompt injects Headless Overrides, UX Contract, skills, and atta
     ".agents/skills/sequence-build/SKILL.md",
     ".agents/skills/studio-sequences/SKILL.md"
   ]);
-  assert.deepEqual(
-    resolveSkillPaths({ mode: "pr_iterate", existingBranchFiles: ["sketches/19-leek/sketch.rb"] }),
-    [".agents/skills/sketch-build/SKILL.md", ".agents/skills/asobi/SKILL.md"]
-  );
-  assert.deepEqual(
-    resolveSkillPaths({ mode: "pr_iterate", existingBranchFiles: ["sequences/04-test/sequence.rb"] }),
-    [".agents/skills/sequence-build/SKILL.md", ".agents/skills/studio-sequences/SKILL.md"]
-  );
+  assert.deepEqual(resolveSkillPaths({ mode: "pr_iterate", existingBranchFiles: ["sketches/19-leek/sketch.rb"] }), [
+    ".agents/skills/sketch-build/SKILL.md",
+    ".agents/skills/asobi/SKILL.md"
+  ]);
+  assert.deepEqual(resolveSkillPaths({ mode: "pr_iterate", existingBranchFiles: ["sequences/04-test/sequence.rb"] }), [
+    ".agents/skills/sequence-build/SKILL.md",
+    ".agents/skills/studio-sequences/SKILL.md"
+  ]);
 
   const prompt = buildAgentPrompt({
     mode: "concept",
@@ -186,9 +188,15 @@ test("formatDuration and StatusTracker render elapsed milestones, heartbeat, and
 
 test("formatToolActivity, createGeminiStreamParser, and StatusTracker track streamed tool calls", async () => {
   assert.equal(formatToolActivity("read_file", { file_path: "/workspace/repo/Gemfile" }), "Read `Gemfile`");
-  assert.equal(formatToolActivity("write_file", { file_path: "sketches/18-saguaro/sketch.rb" }), "Write `sketches/18-saguaro/sketch.rb`");
+  assert.equal(
+    formatToolActivity("write_file", { file_path: "sketches/18-saguaro/sketch.rb" }),
+    "Write `sketches/18-saguaro/sketch.rb`"
+  );
   assert.equal(formatToolActivity("replace", { file_path: "SPEC.md" }), "Edit `SPEC.md`");
-  assert.equal(formatToolActivity("run_shell_command", { command: "bundle exec bin/rubocop" }), "Run `bundle exec bin/rubocop`");
+  assert.equal(
+    formatToolActivity("run_shell_command", { command: "bundle exec bin/rubocop" }),
+    "Run `bundle exec bin/rubocop`"
+  );
   assert.equal(formatToolActivity("custom_tool", {}), "Tool `custom_tool`");
 
   const updates = [];
@@ -210,8 +218,8 @@ test("formatToolActivity, createGeminiStreamParser, and StatusTracker track stre
 
   const latest = updates.at(-1);
   assert.match(latest, /- 🔄 Running Gemini \(gemini-4-neon\) \(`10s` elapsed · 2 tools\)/);
-  assert.match(latest, /  - ✅ Read `AGENTS\.md`/);
-  assert.match(latest, /  - 🔄 Run `bin\/rubocop`…/);
+  assert.match(latest, / {2}- ✅ Read `AGENTS\.md`/);
+  assert.match(latest, / {2}- 🔄 Run `bin\/rubocop`…/);
 
   await tracker.startStep("Running RuboCop & test suite", 15000);
   const afterStep = updates.at(-1);
@@ -327,10 +335,9 @@ test("buildRepoMap, inlined static prefix, and buildResumePrompt delta skills wo
 });
 
 test("resolveSkillPaths keeps loaded grill skill mid-thread and narrows ideas/ PRs", () => {
-  assert.deepEqual(
-    resolveSkillPaths({ mode: "concept", issue: { title: "Leek" }, triggerBody: "A bouncing leek" }),
-    [".agents/skills/sketch-grill/SKILL.md"]
-  );
+  assert.deepEqual(resolveSkillPaths({ mode: "concept", issue: { title: "Leek" }, triggerBody: "A bouncing leek" }), [
+    ".agents/skills/sketch-grill/SKILL.md"
+  ]);
   assert.deepEqual(
     resolveSkillPaths({
       mode: "concept",
@@ -399,7 +406,10 @@ test("formatThreadTranscript & buildAgentPrompt filter status/trigger comments a
     statusCommentId: 102
   });
   assert.match(prompt, /## Latest Trigger Message\nMake the water indigo\./);
-  const threadSection = prompt.slice(prompt.indexOf("## GitHub Thread Context"), prompt.indexOf("## Latest Trigger Message"));
+  const threadSection = prompt.slice(
+    prompt.indexOf("## GitHub Thread Context"),
+    prompt.indexOf("## Latest Trigger Message")
+  );
   assert.doesNotMatch(threadSection, /Make the water indigo\./);
   assert.doesNotMatch(threadSection, /Working on it/);
 });
@@ -441,7 +451,10 @@ test("resolveSessionKey and hasGeminiChatFiles unify Issue -> PR sessions", () =
   assert.equal(resolveSessionKey({ issueNumber: 42 }), "issue-42");
   assert.equal(resolveSessionKey({ issueNumber: 55, prNumber: 55, prHeadRef: "agent/issue-42" }), "issue-42");
   assert.equal(resolveSessionKey({ issueNumber: 55, prNumber: 55, prHeadRef: "agent/bank-issue-42" }), "issue-42");
-  assert.equal(resolveSessionKey({ issueNumber: 55, prNumber: 55, prHeadRef: "custom", prBody: "Closes #42\nDone" }), "issue-42");
+  assert.equal(
+    resolveSessionKey({ issueNumber: 55, prNumber: 55, prHeadRef: "custom", prBody: "Closes #42\nDone" }),
+    "issue-42"
+  );
   assert.equal(resolveSessionKey({ issueNumber: 55, prNumber: 55, prHeadRef: "custom", prBody: "No ref" }), "pr-55");
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-sess-test-"));
@@ -465,7 +478,10 @@ test("buildAgentPrompt forbids rubocop and rake test in Cloud Run", () => {
       mode,
       issue: mode === "pr_iterate" ? { ...issue, pull_request: {} } : issue
     });
-    assert.match(prompt, /NEVER run `bin\/rubocop`, `rubocop`, `rake format`, `rake lint`, or `bundle exec rake test` in Cloud Run/);
+    assert.match(
+      prompt,
+      /NEVER run `bin\/rubocop`, `rubocop`, `rake format`, `rake lint`, or `bundle exec rake test` in Cloud Run/
+    );
     assert.match(prompt, /skip `bin\/rubocop` and `rake test`/);
     assert.doesNotMatch(prompt, /Run `bin\/rubocop/);
   }
@@ -519,7 +535,8 @@ test("runRubocopAutoFormat auto-formats cleanly, tolerates exit 1 warnings, and 
     warn: (msg) => warnings.push(msg),
     runResultImpl: async () => ({
       code: 1,
-      stdout: "sketches/27-demo/sketch.rb:12:121: C: Layout/LineLength\n1 file inspected, 2 offenses detected, 1 offense corrected\n",
+      stdout:
+        "sketches/27-demo/sketch.rb:12:121: C: Layout/LineLength\n1 file inspected, 2 offenses detected, 1 offense corrected\n",
       stderr: ""
     })
   });
@@ -531,15 +548,16 @@ test("runRubocopAutoFormat auto-formats cleanly, tolerates exit 1 warnings, and 
 
   // Exit 2: fatal RuboCop error still rejects
   await assert.rejects(
-    () => runRubocopAutoFormat({
-      files: ["sketches/27-demo/sketch.rb"],
-      cwd: "/tmp/repo",
-      runResultImpl: async () => ({
-        code: 2,
-        stdout: "",
-        stderr: "Error: invalid .rubocop.yml"
-      })
-    }),
+    () =>
+      runRubocopAutoFormat({
+        files: ["sketches/27-demo/sketch.rb"],
+        cwd: "/tmp/repo",
+        runResultImpl: async () => ({
+          code: 2,
+          stdout: "",
+          stderr: "Error: invalid .rubocop.yml"
+        })
+      }),
     /failed \(2\):[\s\S]*invalid \.rubocop\.yml/
   );
 });
@@ -747,20 +765,21 @@ test("runGeminiWithSession handles fresh turns, resume, fallback, /fresh reset, 
   // 5. Gemini failure does NOT upload session to GCS
   let uploadCalledOnErr = false;
   await assert.rejects(
-    () => runGeminiWithSession({
-      ...baseArgs,
-      deps: {
-        downloadSession: async () => ({ resumedAvailable: false, meta: null, downloadedCount: 0 }),
-        clearLocalGeminiSessions: () => {},
-        invokeGemini: async () => {
-          throw new Error("boom");
-        },
-        uploadSession: async () => {
-          uploadCalledOnErr = true;
-          return { uploadedCount: 0 };
+    () =>
+      runGeminiWithSession({
+        ...baseArgs,
+        deps: {
+          downloadSession: async () => ({ resumedAvailable: false, meta: null, downloadedCount: 0 }),
+          clearLocalGeminiSessions: () => {},
+          invokeGemini: async () => {
+            throw new Error("boom");
+          },
+          uploadSession: async () => {
+            uploadCalledOnErr = true;
+            return { uploadedCount: 0 };
+          }
         }
-      }
-    }),
+      }),
     /boom/
   );
   assert.equal(uploadCalledOnErr, false);
@@ -794,8 +813,14 @@ test("partitionTargets respects content-addressed cache hits and missing GCS obj
     checkObjectExists: async (objPath) => objPath === "mp4/sketch/01-cached/aaaa1111.mp4"
   });
 
-  assert.deepEqual(cached.map((t) => t.key), ["sketch/01-cached", "sketch/02-skipped"]);
-  assert.deepEqual(toRender.map((t) => t.key), ["sketch/03-changed", "sequence/01-missing-obj"]);
+  assert.deepEqual(
+    cached.map((t) => t.key),
+    ["sketch/01-cached", "sketch/02-skipped"]
+  );
+  assert.deepEqual(
+    toRender.map((t) => t.key),
+    ["sketch/03-changed", "sequence/01-missing-obj"]
+  );
 });
 
 test("runRenderLoops caches hits, updates manifest incrementally, deletes superseded MP4s, and prunes deleted slugs", async () => {
@@ -817,9 +842,27 @@ test("runRenderLoops caches hits, updates manifest incrementally, deletes supers
       version: 1,
       updated_at: "2026-12-01T00:00:00Z",
       items: {
-        "sketch/01-cached": { status: "ready", kind: "sketch", slug: "01-cached", digest: "dig1", object_path: cachedObj },
-        "sketch/02-updated": { status: "ready", kind: "sketch", slug: "02-updated", digest: "old2", object_path: oldChangedObj },
-        "sketch/99-deleted": { status: "ready", kind: "sketch", slug: "99-deleted", digest: "old99", object_path: staleObj }
+        "sketch/01-cached": {
+          status: "ready",
+          kind: "sketch",
+          slug: "01-cached",
+          digest: "dig1",
+          object_path: cachedObj
+        },
+        "sketch/02-updated": {
+          status: "ready",
+          kind: "sketch",
+          slug: "02-updated",
+          digest: "old2",
+          object_path: oldChangedObj
+        },
+        "sketch/99-deleted": {
+          status: "ready",
+          kind: "sketch",
+          slug: "99-deleted",
+          digest: "old99",
+          object_path: staleObj
+        }
       }
     };
 
@@ -1001,6 +1044,7 @@ test("extractStatusTags, stripStatusTags, and invokeGemini stream chunked <statu
 
   // Mock Gemini CLI streaming chunk-split <status> tags across multiple message events + tool calls
   const fakeSpawn = () => {
+    /** @type {any} */
     const child = new EventEmitter();
     child.stdout = new EventEmitter();
     child.stderr = new EventEmitter();
@@ -1009,9 +1053,19 @@ test("extractStatusTags, stripStatusTags, and invokeGemini stream chunked <statu
       const lines = [
         JSON.stringify({ type: "message", role: "assistant", content: "<status>Design", delta: true }),
         JSON.stringify({ type: "message", role: "assistant", content: "ing the petal sway</status>\n", delta: true }),
-        JSON.stringify({ type: "tool_use", tool_id: "t1", tool_name: "write_file", parameters: { file_path: "sketches/20-petal/sketch.rb" } }),
+        JSON.stringify({
+          type: "tool_use",
+          tool_id: "t1",
+          tool_name: "write_file",
+          parameters: { file_path: "sketches/20-petal/sketch.rb" }
+        }),
         JSON.stringify({ type: "tool_result", tool_id: "t1", status: "success" }),
-        JSON.stringify({ type: "message", role: "assistant", content: "<status>Verifying export</status>\nBuilt the sketch cleanly!", delta: true }),
+        JSON.stringify({
+          type: "message",
+          role: "assistant",
+          content: "<status>Verifying export</status>\nBuilt the sketch cleanly!",
+          delta: true
+        }),
         JSON.stringify({ type: "result", status: "success", stats: { input_tokens: 100, output_tokens: 40 } })
       ];
       child.stdout.emit("data", Buffer.from(`${lines.join("\n")}\n`));
@@ -1043,11 +1097,23 @@ test("extractStatusTags, stripStatusTags, and invokeGemini stream chunked <statu
 
 test("inferToolHint and StatusTracker preserve status history, fallback hints, and collapsed trace", async () => {
   assert.equal(inferToolHint("read_file", { file_path: "AGENTS.md" }), "Reading studio guidelines & skills");
-  assert.equal(inferToolHint("read_file", { file_path: "lib/studio/ease.rb" }), "Exploring existing studio pieces & primitives");
+  assert.equal(
+    inferToolHint("read_file", { file_path: "lib/studio/ease.rb" }),
+    "Exploring existing studio pieces & primitives"
+  );
   assert.equal(inferToolHint("write_file", { file_path: "sketches/20-foo/SPEC.md" }), "Drafting SPEC.md");
-  assert.equal(inferToolHint("replace", { file_path: "sketches/20-foo/sketch.rb" }), "Writing Ruby sketch/sequence code");
-  assert.equal(inferToolHint("run_shell_command", { command: "bundle exec bin/rubocop sketches/20-foo/sketch.rb" }), "Linting Ruby code with RuboCop");
-  assert.equal(inferToolHint("run_shell_command", { command: "bundle exec bin/export 20-foo" }), "Exporting & verifying preview output");
+  assert.equal(
+    inferToolHint("replace", { file_path: "sketches/20-foo/sketch.rb" }),
+    "Writing Ruby sketch/sequence code"
+  );
+  assert.equal(
+    inferToolHint("run_shell_command", { command: "bundle exec bin/rubocop sketches/20-foo/sketch.rb" }),
+    "Linting Ruby code with RuboCop"
+  );
+  assert.equal(
+    inferToolHint("run_shell_command", { command: "bundle exec bin/export 20-foo" }),
+    "Exporting & verifying preview output"
+  );
   assert.equal(inferToolHint("unknown_tool", {}), null);
 
   const tracker = new StatusTracker({
@@ -1060,12 +1126,21 @@ test("inferToolHint and StatusTracker preserve status history, fallback hints, a
   await tracker.startStep("Running Gemini (gemini-4-neon)", 2000);
   // Tool hints fire before any explicit <status> tag, deduplicating consecutive identical hints
   tracker.recordToolUse({ toolId: "c1", toolName: "read_file", parameters: { file_path: "lib/studio/ease.rb" } }, 3000);
-  tracker.recordToolUse({ toolId: "c2", toolName: "read_file", parameters: { file_path: "lib/studio/color.rb" } }, 5000);
-  tracker.recordToolUse({ toolId: "c3", toolName: "write_file", parameters: { file_path: "sketches/20-foo/SPEC.md" } }, 8000);
+  tracker.recordToolUse(
+    { toolId: "c2", toolName: "read_file", parameters: { file_path: "lib/studio/color.rb" } },
+    5000
+  );
+  tracker.recordToolUse(
+    { toolId: "c3", toolName: "write_file", parameters: { file_path: "sketches/20-foo/SPEC.md" } },
+    8000
+  );
 
   // Explicit <status> takes over and suppresses subsequent tool hints
   tracker.setStatus("Animating swaying petals", { source: "agent" }, 14000);
-  tracker.recordToolUse({ toolId: "c4", toolName: "write_file", parameters: { file_path: "sketches/20-foo/sketch.rb" } }, 16000);
+  tracker.recordToolUse(
+    { toolId: "c4", toolName: "write_file", parameters: { file_path: "sketches/20-foo/sketch.rb" } },
+    16000
+  );
   tracker.setStatus("Polishing color ramp", { source: "agent" }, 20000);
 
   const liveRendered = tracker.render(25000);
@@ -1113,4 +1188,48 @@ test("buildAgentPrompt instructs <status> tags and cleanHistoricalCommentBody st
     ].join("\n")
   };
   assert.equal(cleanHistoricalCommentBody(botComment), "Built the petal sketch.");
+});
+
+test("parseCliArgs and parseRenderLoopsArgs parse worker CLI flags cleanly", () => {
+  assert.deepEqual(parseCliArgs(["--local-fixture", "fix.json", "--dry-run", "--invoke-gemini"]), {
+    localFixture: "fix.json",
+    dryRun: true,
+    invokeGemini: true
+  });
+  assert.deepEqual(parseRenderLoopsArgs(["--local-repo", "/tmp/repo", "--dry-run", "--force", "--targets", "a,b"]), {
+    localRepoDir: "/tmp/repo",
+    dryRun: true,
+    forceOverride: true,
+    targetFilterOverride: "a,b",
+    help: false
+  });
+  assert.equal(parseRenderLoopsArgs(["--help"]).help, true);
+});
+
+test("downloadAttachments retries transient 503 responses and sends timeout AbortSignal", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-img-retry-test-"));
+  try {
+    let attempts = 0;
+    const saved = await downloadAttachments({
+      urls: ["https://github.com/user-attachments/assets/retry-me"],
+      destDir: tmpDir,
+      token: "ghs_test",
+      sleepImpl: async () => {},
+      fetchImpl: async (_url, init) => {
+        attempts += 1;
+        assert.ok(init?.signal instanceof AbortSignal);
+        if (attempts === 1) {
+          return new Response("busy", { status: 503 });
+        }
+        return new Response(Buffer.from([137, 80, 78, 71]), {
+          status: 200,
+          headers: { "content-type": "image/png" }
+        });
+      }
+    });
+    assert.equal(attempts, 2);
+    assert.equal(saved.length, 1);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
