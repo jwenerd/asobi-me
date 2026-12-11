@@ -3,11 +3,11 @@
 require_relative "../../lib/studio"
 
 # 24 — Yogurt in a Cup
-# Hand-drawn 4-beat looping animation (360x360, 5.0s seamless loop):
+# Hand-drawn 4-beat looping animation (360x360, 6.0s seamless loop):
 # a blank 3/4 top-down tapered yogurt cup pops onto a warm apricot canvas,
 # its electric sky-blue foil lid wiggles and peels off on its own, toasted
-# granola and bright berries tumble into the creamy yogurt swirl with a splash
-# and ripple, and after a hero beat the cup winds up and zips off-screen.
+# granola and bright berries tumble gently into the creamy yogurt swirl,
+# and after an extended calm hero hold the cup winds up and zips off-screen.
 
 module YogurtInACup
   BG_CREAM        = "#FFF3E0"
@@ -33,12 +33,12 @@ module YogurtInACup
 
   INK             = "#261C1A"
 
-  LOOP_DURATION   = 5.0
+  LOOP_DURATION   = 6.0
   FPS             = 30.0
   BOIL_FRAMES     = 3.0
   # Phase-shift t=0 into the Beat 4 hero hold so the default gallery poster SVG
   # shows the finished topped yogurt cup while looping seamlessly through all 4 beats.
-  HERO_PHASE_OFFSET = 0.77
+  HERO_PHASE_OFFSET = 0.72
 
   # Cup geometry in local coordinates (origin at [0, 0], invisible floor at FLOOR_Y).
   FLOOR_Y         = 90.0
@@ -50,7 +50,7 @@ module YogurtInACup
   BASE_HALF_W     = 50.0
   BASE_Y          = 76.0
 
-  # Beat timestamps (seconds within 5.0s loop)
+  # Beat timestamps (seconds within 6.0s loop)
   T_ENTER_START   = 0.15
   T_ENTER_END     = 0.65
   T_WIGGLE_START  = 0.68
@@ -59,10 +59,10 @@ module YogurtInACup
   T_LIFT_END      = 1.25
   T_PEEL_END      = 1.76
   T_FLICK_END     = 2.12
-  T_IMPACT        = 3.08
-  T_EXIT_WINDUP   = 4.30
-  T_EXIT_GO       = 4.52
-  T_EXIT_DONE     = 4.86
+  T_BERRY_LAND    = 3.08
+  T_EXIT_WINDUP   = 5.30
+  T_EXIT_GO       = 5.52
+  T_EXIT_DONE     = 5.86
 
   Ease = Studio::Ease
   Geom = Studio::Geometry
@@ -79,7 +79,7 @@ module YogurtInACup
     { kind: :strawberry, tx: 18.0,  ty: -16.0, rot: 28.0,  size: 1.00, start: 2.64, land: 2.98, seed: 88 },
     { kind: :blueberry,  tx: -38.0, ty: -17.0, rot: -15.0, size: 0.96, start: 2.70, land: 3.02, seed: 99 },
     { kind: :blueberry,  tx: -5.0,  ty: -30.0, rot: 8.0,   size: 0.94, start: 2.74, land: 3.05, seed: 110 },
-    { kind: :raspberry,  tx: -2.0,  ty: -20.0, rot: -6.0,  size: 1.08, start: 2.72, land: T_IMPACT, seed: 121 }
+    { kind: :raspberry,  tx: -2.0,  ty: -20.0, rot: -6.0,  size: 1.08, start: 2.72, land: T_BERRY_LAND, seed: 121 }
   ].freeze
 
   module_function
@@ -92,7 +92,7 @@ module YogurtInACup
 
   # Quantized boil step (changes every 3 frames at 30 fps -> 10 fps hand-drawn boil).
   def boil_step_for(t)
-    ((Float(t) * LOOP_DURATION * FPS) / BOIL_FRAMES).floor % 50
+    ((Float(t) * LOOP_DURATION * FPS) / BOIL_FRAMES).floor % 60
   end
 
   def boil_points(points, boil, seed, amp: 1.05, closed: false)
@@ -181,7 +181,7 @@ module YogurtInACup
     Studio.compose(body, upper_ridge, lower_ridge, side_tick, flange_band, rim_outer)
   end
 
-  def build_yogurt_surface(boil, sec)
+  def build_yogurt_surface(boil)
     yogurt_pts = ellipse_points(0.0, RIM_Y, INNER_RX, INNER_RY, steps: 26)[0...-1]
     yogurt_fill = inked_polygon(yogurt_pts, fill: YOGURT_WHITE, boil:, seed: 201, stroke_w: 2.6, amp: 0.8)
 
@@ -202,36 +202,10 @@ module YogurtInACup
     end
     swirl = inked_stroke(swirl_pts, color: INK, width: 2.3, boil:, seed: 211, amp: 0.75)
 
-    ripple = build_impact_ripple(boil, sec)
-
-    Studio.compose(yogurt_fill, crescent, swirl, ripple)
+    Studio.compose(yogurt_fill, crescent, swirl)
   end
 
-  def build_impact_ripple(boil, sec)
-    return Asobi.nothing if sec < T_IMPACT || sec > T_IMPACT + 0.48
-
-    u = Ease.remap(sec, T_IMPACT, T_IMPACT + 0.48)
-    e = Ease.out_cubic(u)
-    rx = Ease.lerp(8.0, 44.0, e)
-    ry = Ease.lerp(3.5, 15.5, e)
-    alpha = (1.0 - Ease.smoothstep(u)) * 0.85
-
-    pts = ellipse_points(-2.0, RIM_Y + 2.0, rx, ry, steps: 20)
-    ring_a = inked_stroke(pts, color: INK, width: Ease.lerp(2.3, 1.1, e), boil:, seed: 233, amp: 0.6).opacity(alpha)
-
-    if u > 0.14
-      u2 = Ease.remap(u, 0.14, 1.0)
-      e2 = Ease.out_cubic(u2)
-      pts2 = ellipse_points(-2.0, RIM_Y + 2.0, Ease.lerp(6.0, 29.0, e2), Ease.lerp(2.5, 10.0, e2), steps: 18)
-      ring_b = inked_stroke(pts2, color: INK, width: 1.5, boil:, seed: 239, amp: 0.5)
-                 .opacity((1.0 - Ease.smoothstep(u2)) * 0.65)
-      ring_a + ring_b
-    else
-      ring_a
-    end
-  end
-
-  # --- Toppings & Splash Droplets --------------------------------------------
+  # --- Toppings --------------------------------------------------------------
 
   def build_granola(boil, seed, size)
     base = [
@@ -336,39 +310,6 @@ module YogurtInACup
 
   def render_toppings(boil, sec)
     TOPPINGS.map { |spec| render_topping_item(spec, boil, sec) }.sum(Asobi.nothing)
-  end
-
-  def render_splash_droplets(boil, sec)
-    return Asobi.nothing if sec < T_IMPACT || sec > T_IMPACT + 0.44
-
-    u = Ease.remap(sec, T_IMPACT, T_IMPACT + 0.44)
-    drops = [
-      { vx: -34.0, peak: 42.0, r: 4.4, seed: 301, delay: 0.0 },
-      { vx: 8.0,   peak: 54.0, r: 5.0, seed: 307, delay: 0.03 },
-      { vx: 38.0,  peak: 36.0, r: 3.9, seed: 313, delay: 0.05 }
-    ]
-
-    drops.map do |d|
-      du = Ease.remap(u, d[:delay], 1.0)
-      next Asobi.nothing if du <= 0.0 || du >= 1.0
-
-      px = -2.0 + d[:vx] * du
-      py = (RIM_Y + 2.0) - 4.0 * d[:peak] * du * (1.0 - du)
-      scale = Math.sin(du * Math::PI)**0.45
-      r = d[:r] * scale
-      pts = [
-        [0.0, -r * 1.45],
-        [r * 0.95, 0.0],
-        [r * 0.65, r * 0.95],
-        [0.0, r * 1.15],
-        [-r * 0.65, r * 0.95],
-        [-r * 0.95, 0.0]
-      ]
-      tilt = (d[:vx] * 0.7) * (1.0 - 2.0 * du)
-      inked_polygon(pts, fill: YOGURT_WHITE, boil:, seed: d[:seed], stroke_w: 2.0, amp: 0.45, smooth: true)
-        .rotate(tilt)
-        .move(right: px, down: py)
-    end.sum(Asobi.nothing)
   end
 
   # --- Self-Peeling Foil Lid -------------------------------------------------
@@ -526,12 +467,6 @@ module YogurtInACup
         sx = 1.0 - 0.04 * rb
         sy = 1.0 + 0.045 * rb
       end
-    elsif sec >= T_IMPACT && sec < T_IMPACT + 0.26
-      # Beat 3: Subtle impact micro-squish when the heaviest berry lands.
-      iu = Ease.remap(sec, T_IMPACT, T_IMPACT + 0.26)
-      sq = Math.sin(iu * Math::PI) * (1.0 - iu * 0.5)
-      sx = 1.0 + 0.045 * sq
-      sy = 1.0 - 0.045 * sq
     elsif sec >= T_EXIT_WINDUP && sec < T_EXIT_GO
       # Beat 4: Backward anticipation tilt before zipping off.
       wu = Ease.in_out_cubic(Ease.remap(sec, T_EXIT_WINDUP, T_EXIT_GO))
@@ -595,9 +530,8 @@ module YogurtInACup
     cup_assembly = if xf[:visible]
                      raw_cup = Studio.compose(
                        build_cup_body(boil),
-                       build_yogurt_surface(boil, sec),
+                       build_yogurt_surface(boil),
                        render_toppings(boil, sec),
-                       render_splash_droplets(boil, sec),
                        render_foil_on_cup(boil, sec)
                      )
                      # Pivot squash-and-stretch and tilt around the invisible floor [0, FLOOR_Y].
