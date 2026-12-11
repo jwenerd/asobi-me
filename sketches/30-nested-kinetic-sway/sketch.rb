@@ -35,21 +35,24 @@ module NestedKineticSway
   def static_frames
     plate_fill   = Asobi.square(OUTER_SIZE).colored(PLATE_FILL)
     plate_border = Asobi.square(OUTER_SIZE).outlined(OUTER_INK, width: OUTER_STROKE)
-    anchor_frame = Asobi.square(ANCHOR_SIZE).outlined(ANCHOR_INK, width: INNER_STROKE)
 
-    Studio.compose(plate_fill, plate_border, anchor_frame)
+    Studio.compose(plate_fill, plate_border)
   end
 
   def kinetic_frames(u)
-    blue_angle  = 14.0 * Math.sin(TAU * u)
-    black_angle = -18.0 * Math.sin(2.0 * TAU * u)
-    red_angle   = (180.0 * u) + (4.0 * Math.sin(TAU * u))
+    wave         = Math.sin(TAU * u)
+    second_angle = -6.5 * wave
+    second_size  = ANCHOR_SIZE * (1.0 + (0.025 * (wave**2)))
+    blue_angle   = 14.0 * wave
+    black_angle  = -18.0 * Math.sin(2.0 * TAU * u)
+    red_angle    = (180.0 * u) + (4.0 * wave)
 
-    blue_frame  = Asobi.square(BLUE_SIZE).outlined(COBALT, width: INNER_STROKE).rotate(blue_angle)
-    black_frame = Asobi.square(BLACK_SIZE).outlined(ANCHOR_INK, width: INNER_STROKE).rotate(black_angle)
-    red_frame   = Asobi.square(RED_SIZE).outlined(VERMILION, width: INNER_STROKE).rotate(red_angle)
+    second_frame = Asobi.square(second_size).outlined(ANCHOR_INK, width: INNER_STROKE).rotate(second_angle)
+    blue_frame   = Asobi.square(BLUE_SIZE).outlined(COBALT, width: INNER_STROKE).rotate(blue_angle)
+    black_frame  = Asobi.square(BLACK_SIZE).outlined(ANCHOR_INK, width: INNER_STROKE).rotate(black_angle)
+    red_frame    = Asobi.square(RED_SIZE).outlined(VERMILION, width: INNER_STROKE).rotate(red_angle)
 
-    Studio.compose(blue_frame, black_frame, red_frame)
+    Studio.compose(second_frame, blue_frame, black_frame, red_frame)
   end
 
   def center_pivot
