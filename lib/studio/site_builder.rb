@@ -17,6 +17,7 @@ module Studio
   # and exported assets in `exports/`.
   module SiteBuilder
     DEFAULT_MEDIA_MANIFEST_URL = "https://storage.googleapis.com/asobi-me-agent-media/manifest.json"
+    DEFAULT_REPO_URL = "https://github.com/jwenerd/asobi-me"
     BULK_COMMIT_PIECE_LIMIT = 3
 
     SketchEntry = Data.define(
@@ -224,6 +225,7 @@ module Studio
       templates_dir: File.join(Studio::TEMPLATES_DIR, "site"),
       only_slug: nil,
       media_manifest_url: ENV.fetch("ASOBI_MEDIA_MANIFEST_URL", DEFAULT_MEDIA_MANIFEST_URL),
+      repo_url: default_repo_url,
       now: Time.now
     )
       sketch_paths = Dir.glob(File.join(sketches_dir, "*", "sketch.rb"))
@@ -268,7 +270,8 @@ module Studio
         categories:,
         has_sequences: !sequences.empty?,
         built_at:,
-        media_manifest_url:
+        media_manifest_url:,
+        repo_url:
       )
       File.write(File.join(out_dir, "index.html"), index_html, encoding: "UTF-8")
 
@@ -306,12 +309,50 @@ module Studio
           prev_entry:,
           next_entry:,
           built_at:,
-          media_manifest_url:
+          media_manifest_url:,
+          repo_url:
         )
         File.write(File.join(dest_dir, "index.html"), page_html, encoding: "UTF-8")
       end
 
       BuildResult.new(out_dir:, entries:, sketches:, sequences:)
+    end
+
+    def default_repo_url(env: ENV, repo_dir: Studio::ROOT)
+      override = env["ASOBI_REPO_URL"].to_s.strip
+      return normalize_repo_url(override) || override unless override.empty?
+
+      gh_repo = env["GITHUB_REPOSITORY"].to_s.strip
+      unless gh_repo.empty?
+        server = env["GITHUB_SERVER_URL"].to_s.strip
+        server = "https://github.com" if server.empty?
+        return "#{server.chomp('/')}/#{gh_repo}"
+      end
+
+      if repo_dir && Dir.exist?(repo_dir)
+        out, _err, status = Open3.capture3("git", "-C", repo_dir, "remote", "get-url", "origin")
+        normalized = status.success? ? normalize_repo_url(out) : nil
+        return normalized if normalized
+      end
+
+      DEFAULT_REPO_URL
+    end
+
+    def normalize_repo_url(raw)
+      text = raw.to_s.strip
+      return nil if text.empty?
+
+      url =
+        case text
+        when %r{\Agit@([^:/\s]+):(.+?)\z}, %r{\Assh://(?:[^@\s]+@)?([^/\s]+)(?::\d+)?/(.+?)\z}
+          "https://#{Regexp.last_match(1)}/#{Regexp.last_match(2)}"
+        when %r{\A(https?://)(?:[^/\s@]+@)?(.+)\z}
+          "#{Regexp.last_match(1)}#{Regexp.last_match(2)}"
+        else
+          return nil
+        end
+
+      url.chomp("/").delete_suffix(".git")
     end
 
     def load_entry(sketch_path, exports_dir:, git_times: {}, now: Time.now)

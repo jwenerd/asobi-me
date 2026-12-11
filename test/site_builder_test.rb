@@ -139,6 +139,11 @@ class SiteBuilderTest < Minitest::Test
       assert_equal %w[02-demo-sequence 01-demo-sketch], build.entries.map(&:slug)
 
       index_html = File.read(File.join(site_dir, "index.html"), encoding: "UTF-8")
+      assert_includes index_html, 'class="lab-bar-repo"'
+      assert_includes index_html, 'href="https://github.com/jwenerd/asobi-me"'
+      assert_includes index_html, 'target="_blank"'
+      assert_includes index_html, 'rel="noopener noreferrer"'
+      assert_includes index_html, 'class="lab-bar-repo-icon"'
       assert_includes index_html, 'data-filter="sequence"'
       assert_includes index_html, "SEQ. 02"
       assert_includes index_html, "FIG. 01"
@@ -149,6 +154,8 @@ class SiteBuilderTest < Minitest::Test
       assert_operator index_html.index("02-demo-sequence"), :<, index_html.index("01-demo-sketch")
 
       sketch_html = File.read(File.join(site_dir, "sketches", "01-demo-sketch", "index.html"), encoding: "UTF-8")
+      assert_includes sketch_html, 'class="lab-bar-repo"'
+      assert_includes sketch_html, 'href="https://github.com/jwenerd/asobi-me"'
       assert_includes sketch_html, "../../sequences/02-demo-sequence/"
       assert_includes sketch_html, 'id="mp4-download-btn"'
       assert_includes sketch_html, 'data-mp4-key="sketch/01-demo-sketch"'
@@ -171,6 +178,8 @@ class SiteBuilderTest < Minitest::Test
       assert File.file?(File.join(seq_dir, "preview.svg"))
 
       seq_html = File.read(File.join(seq_dir, "index.html"), encoding: "UTF-8")
+      assert_includes seq_html, 'class="lab-bar-repo"'
+      assert_includes seq_html, 'href="https://github.com/jwenerd/asobi-me"'
       assert_includes seq_html, "SEQUENCE 02"
       assert_includes seq_html, "../../sketches/01-demo-sketch/"
       assert_includes seq_html, "sequences/02-demo-sequence/sequence.rb"
@@ -253,6 +262,67 @@ class SiteBuilderTest < Minitest::Test
           only_slug:     "nonexistent-slug"
         )
       end
+    end
+  end
+
+  def test_repo_url_normalization_env_resolution_and_blank_omission
+    assert_equal(
+      "https://github.com/octocat/asobi-me",
+      Studio::SiteBuilder.normalize_repo_url("git@github.com:octocat/asobi-me.git")
+    )
+    assert_equal(
+      "https://github.com/octocat/asobi-me",
+      Studio::SiteBuilder.normalize_repo_url("ssh://git@github.com/octocat/asobi-me.git")
+    )
+    assert_equal(
+      "https://github.com/octocat/asobi-me",
+      Studio::SiteBuilder.normalize_repo_url("https://x-access-token:secret@github.com/octocat/asobi-me.git/")
+    )
+    assert_nil Studio::SiteBuilder.normalize_repo_url("not-a-url")
+
+    assert_equal(
+      "https://github.com/custom/repo",
+      Studio::SiteBuilder.default_repo_url(env: { "ASOBI_REPO_URL" => "https://github.com/custom/repo.git" }, repo_dir: nil)
+    )
+    assert_equal(
+      "https://ghe.example.com/fork/asobi-me",
+      Studio::SiteBuilder.default_repo_url(
+        env:      { "GITHUB_SERVER_URL" => "https://ghe.example.com/", "GITHUB_REPOSITORY" => "fork/asobi-me" },
+        repo_dir: nil
+      )
+    )
+    assert_equal(
+      Studio::SiteBuilder::DEFAULT_REPO_URL,
+      Studio::SiteBuilder.default_repo_url(env: {}, repo_dir: nil)
+    )
+
+    Dir.mktmpdir do |root|
+      sketches_dir = File.join(root, "sketches")
+      sequences_dir = File.join(root, "sequences")
+      exports_dir = File.join(root, "exports")
+      site_dir = File.join(root, "_site")
+
+      write_stub_sketch(sketches_dir, exports_dir, slug: "01-demo", created: "2026-12-01")
+
+      Studio::SiteBuilder.build(
+        out_dir:       site_dir,
+        sketches_dir:,
+        sequences_dir:,
+        exports_dir:,
+        repo_url:      "https://github.com/example/forked-asobi"
+      )
+      index_html = File.read(File.join(site_dir, "index.html"), encoding: "UTF-8")
+      assert_includes index_html, 'href="https://github.com/example/forked-asobi"'
+
+      Studio::SiteBuilder.build(
+        out_dir:       site_dir,
+        sketches_dir:,
+        sequences_dir:,
+        exports_dir:,
+        repo_url:      nil
+      )
+      omitted_html = File.read(File.join(site_dir, "index.html"), encoding: "UTF-8")
+      refute_includes omitted_html, 'class="lab-bar-repo"'
     end
   end
 
