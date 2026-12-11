@@ -86,7 +86,7 @@ module JellyfishOdyssey
       whale_y = 24.0 + 12.0 * Math.sin(OceanWorld::TAU * t)
       whale = OceanWorld.render_humpback_whale(
         x: whale_x, y: whale_y, scale: 1.02,
-        swim_phase: OceanWorld::TAU * 2.0 * t,
+        swim_phase: OceanWorld::TAU * t,
         color: OceanWorld::SLATE, opacity: 0.38 * fade, blur: 2.8
       )
 
@@ -98,7 +98,7 @@ module JellyfishOdyssey
                     (1.0 - OceanWorld::Ease.smoothstep(OceanWorld::Ease.remap(u, 0.92, 1.0, 0.0, 1.0)))
         OceanWorld.render_fish_silhouette(
           x: fx, y: fy, length: f[:length], heading_deg: 190.0 + 12.0 * Math.cos(OceanWorld::TAU * u + f[:phase]),
-          tail_phase: OceanWorld::TAU * 6.0 * t + f[:phase],
+          tail_phase: OceanWorld::TAU * 3.0 * t + f[:phase],
           color: OceanWorld::SLATE, opacity: f[:opacity] * edge_fade * fade
         )
       end
@@ -136,7 +136,7 @@ module JellyfishOdyssey
         OceanWorld.render_fish_silhouette(
           x: fx, y: fy, length: f[:length],
           heading_deg: 180.0 + (f[:stream] == :upper ? -8.0 : 8.0) * Math.cos(Math::PI * u),
-          tail_phase: OceanWorld::TAU * 7.0 * t + f[:phase],
+          tail_phase: OceanWorld::TAU * 4.0 * t + f[:phase],
           color: OceanWorld::SEAFOAM_LIGHT, opacity: f[:opacity] * edge_fade * fade
         )
       end

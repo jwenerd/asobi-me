@@ -4,14 +4,14 @@
 - **Preset**: `:reel` (`[270, 480]` -> `1080×1920`, `30` fps)
 - **Canvas / Paper**: `[270, 480]`
 - **FPS**: `30`
-- **Duration**: `42.0s` (`1260` frames, `loop: true`)
+- **Duration**: `21.0s` (`630` frames, `loop: true`)
 - **Poster**: `{ scene: :ribbon_school, t: 0.45 }`
 - **Created**: 2026-12-11
 - **Status**: Active
 
 ## Concept
 
-Expanding the solitary hand-drawn jellyfish of `26-jellyfish-drift` into a 42-second circular ocean odyssey, a single unbroken glowing protagonist drifts out of its quiet plum-indigo sanctuary and rides shifting currents across five floorless underwater biomes. As the virtual camera pulls smoothly back from an intimate close-up to vast oceanic scale, the jellyfish weaves through a dense swaying kelp cathedral, parts a streaming ribbon of schooling fish while a colossal humpback whale glides through the deep distance, climbs vertically into sunlit surface caustics and slanted pale-lime beams, and rides a cool descending eddy past a pulsing bloom of fellow bioluminescent jellies before zooming seamlessly home to the opening frame.
+Expanding the solitary hand-drawn jellyfish of `26-jellyfish-drift` into a crisp 21-second circular ocean odyssey, a single unbroken glowing protagonist drifts out of its quiet plum-indigo sanctuary and rides shifting currents across five floorless underwater biomes. As the virtual camera pulls smoothly back from an intimate close-up to vast oceanic scale, the jellyfish weaves through a dense swaying kelp cathedral, parts a streaming ribbon of schooling fish while a colossal humpback whale glides through the deep distance, climbs vertically into sunlit surface caustics and slanted pale-lime beams, and rides a cool descending eddy past a pulsing bloom of fellow bioluminescent jellies before zooming seamlessly home to the opening frame.
 
 ## Stage & Visual Direction
 
@@ -20,7 +20,7 @@ Expanding the solitary hand-drawn jellyfish of `26-jellyfish-drift` into a 42-se
 - **2D Dimensionality & Silhouettes**:
   - **Hero Signature (Line-and-Fill Dry Marker)**: Preserves the tactile hand-drawn look of `26-jellyfish-drift` — translucent seafoam bell wash, underside shadow crescent, `#348AA7` inner depth crescent, 4-lobe moon-jelly clover motif, 3 radial ribs, 2 back + 4 hero foreground tentacles, 3 ruffled oral arms, soft `glowing` rim aura, and double-pass boiling dry-marker outlines (compensated so rendered stroke width stays `>= 1.25` px at `0.42×` wide ocean scale).
   - **World & Secondary Creatures (Lineless Silhouettes)**: Boiling dry-marker outlines are reserved exclusively as the hero jellyfish's signature (with subtle secondary `#348AA7` edge strokes on close sanctuary kelp). Schooling fish, deep-layer kelp canopies, surface caustic ribbons, sunbeams, companion twilight jellies, and the giant blurred `#525174` humpback whale are pure flat 2D lineless silhouettes layered by opacity and `blurred` depth separation.
-  - **3-Frame "Boil" Continuity (10 fps)**: A deterministic 12-state jitter table (`BOIL_STATES = 12`) steps every 3 frames. Both `180`-frame scenes (`60` boil steps = `5 × 12`) and `72`-frame bridges (`24` boil steps = `2 × 12`) complete exact integer boil cycles, guaranteeing zero boil jumps across any seam or the 42-second loop wrap.
+  - **3-Frame "Boil" Continuity (10 fps)**: A deterministic 6-state jitter table (`BOIL_STATES = 6`) steps every 3 frames. Both `90`-frame scenes (`30` boil steps = `5 × 6`) and `36`-frame bridges (`12` boil steps = `2 × 6`) complete exact integer boil cycles, guaranteeing zero boil jumps across any seam or the 21-second loop wrap.
 - **Color Script & Palettes**: Core 5-hex palette across deep-water acts (`:sanctuary`, `:kelp_cathedral`, `:twilight_bloom`), loosened with subtle lighter tints via `Studio::Color.tint` in `:ribbon_school` and `:sunbreak` so the hero's bell, linework, and sunlit caustics pop crisply against bright `#348AA7` open water:
   - `#513B56` — Deep plum-indigo (`:sanctuary` ground, deepest kelp silhouettes, hero underside shadow, twilight depth veil).
   - `#525174` — Muted slate-indigo (`:kelp_cathedral` and `:twilight_bloom` grounds, far kelp, giant blurred humpback whale, deep-layer fish).
@@ -35,16 +35,16 @@ Expanding the solitary hand-drawn jellyfish of `26-jellyfish-drift` into a 42-se
 
 | # | Segment | Class / Bridge | Duration | Loops | Frames (30 fps) | Background Hex |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 1 | Scene `:sanctuary` | `JellyfishOdyssey::SanctuaryScene` | `6.0s` | `1` | `180` | `#513B56` |
-| 2 | Transition | `JellyfishOdyssey::CurrentBridge` (`:pan_right`, `1.0× -> 0.65×`) | `2.4s` | `-` | `72` | `#513B56 -> #525174` (OKLab) |
-| 3 | Scene `:kelp_cathedral` | `JellyfishOdyssey::KelpCathedralScene` | `6.0s` | `1` | `180` | `#525174` |
-| 4 | Transition | `JellyfishOdyssey::CurrentBridge` (`:pan_right`, `0.65× -> 0.42×`) | `2.4s` | `-` | `72` | `#525174 -> #348AA7` (OKLab) |
-| 5 | Scene `:ribbon_school` | `JellyfishOdyssey::RibbonSchoolScene` | `6.0s` | `1` | `180` | `#348AA7` |
-| 6 | Transition | `JellyfishOdyssey::CurrentBridge` (`:climb_up`, `0.42× -> 0.50×`) | `2.4s` | `-` | `72` | `#348AA7` |
-| 7 | Scene `:sunbreak` | `JellyfishOdyssey::SunbreakScene` | `6.0s` | `1` | `180` | `#348AA7` |
-| 8 | Transition | `JellyfishOdyssey::CurrentBridge` (`:descend_down`, `0.50× -> 0.58×`) | `2.4s` | `-` | `72` | `#348AA7 -> #525174` (OKLab) |
-| 9 | Scene `:twilight_bloom` | `JellyfishOdyssey::TwilightBloomScene` | `6.0s` | `1` | `180` | `#525174` |
-| 10 | Closing Transition | `JellyfishOdyssey::CurrentBridge` (`:zoom_home`, `0.58× -> 1.0×`) | `2.4s` | `-` | `72` | `#525174 -> #513B56` (OKLab) |
+| 1 | Scene `:sanctuary` | `JellyfishOdyssey::SanctuaryScene` | `3.0s` | `1` | `90` | `#513B56` |
+| 2 | Transition | `JellyfishOdyssey::CurrentBridge` (`:pan_right`, `1.0× -> 0.65×`) | `1.2s` | `-` | `36` | `#513B56 -> #525174` (OKLab) |
+| 3 | Scene `:kelp_cathedral` | `JellyfishOdyssey::KelpCathedralScene` | `3.0s` | `1` | `90` | `#525174` |
+| 4 | Transition | `JellyfishOdyssey::CurrentBridge` (`:pan_right`, `0.65× -> 0.42×`) | `1.2s` | `-` | `36` | `#525174 -> #348AA7` (OKLab) |
+| 5 | Scene `:ribbon_school` | `JellyfishOdyssey::RibbonSchoolScene` | `3.0s` | `1` | `90` | `#348AA7` |
+| 6 | Transition | `JellyfishOdyssey::CurrentBridge` (`:climb_up`, `0.42× -> 0.50×`) | `1.2s` | `-` | `36` | `#348AA7` |
+| 7 | Scene `:sunbreak` | `JellyfishOdyssey::SunbreakScene` | `3.0s` | `1` | `90` | `#348AA7` |
+| 8 | Transition | `JellyfishOdyssey::CurrentBridge` (`:descend_down`, `0.50× -> 0.58×`) | `1.2s` | `-` | `36` | `#348AA7 -> #525174` (OKLab) |
+| 9 | Scene `:twilight_bloom` | `JellyfishOdyssey::TwilightBloomScene` | `3.0s` | `1` | `90` | `#525174` |
+| 10 | Closing Transition | `JellyfishOdyssey::CurrentBridge` (`:zoom_home`, `0.58× -> 1.0×`) | `1.2s` | `-` | `36` | `#525174 -> #513B56` (OKLab) |
 
 ## Export Targets
 
@@ -55,3 +55,4 @@ Expanding the solitary hand-drawn jellyfish of `26-jellyfish-drift` into a 42-se
 ## Notes & Iterations
 
 - v1: Built `07-jellyfish-odyssey` expanding `26-jellyfish-drift` into a 42.0s / 1260-frame shared-world `Studio::Sequence` with two-layer `CurrentBridge` transitions (`render_backdrop` + `render_foreground`), exact 10 fps boil alignment across 180-frame scenes and 72-frame bridges, and lighter `Studio::Color.tint` accents + zoom-compensated dry-marker outlines in `:ribbon_school` and `:sunbreak`.
+- v2: Halved total runtime to `21.0s` (`630` frames: `3.0s` / `90`-frame scenes and `1.2s` / `36`-frame bridges) while keeping all 5 scenes, re-aligned `BOIL_STATES = 6` for exact 10 fps seam-free boil cycles, and adjusted internal pulse/swim/bubble cycle counts to preserve natural real-world motion speed.

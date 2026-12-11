@@ -90,7 +90,7 @@ module JellyfishOdyssey
 
       glints = GLINTS.map do |g|
         gx = g[:x] + 10.0 * Math.sin(OceanWorld::TAU * t + g[:phase])
-        op = (0.16 + 0.12 * Math.sin(OceanWorld::TAU * 2.0 * t + g[:phase])) * fade
+        op = (0.16 + 0.12 * Math.sin(OceanWorld::TAU * t + g[:phase])) * fade
         Asobi.ellipse(g[:rx], g[:ry])
           .colored(OceanWorld::SEAFOAM_LIGHT)
           .opacity(op)
@@ -106,9 +106,9 @@ module JellyfishOdyssey
       return Asobi.nothing if fade <= 0.01
 
       bubbles = BUBBLES.map do |b|
-        wrapped_u = (b[:y0] - t * 2.0) % 1.0
+        wrapped_u = (b[:y0] - t) % 1.0
         y = wrapped_u * 500.0 - 250.0
-        x = b[:x] + b[:wobble] * Math.sin(OceanWorld::TAU * 2.0 * t + b[:phase])
+        x = b[:x] + b[:wobble] * Math.sin(OceanWorld::TAU * t + b[:phase])
         op = b[:opacity] * fade
         shape =
           if b[:hollow]

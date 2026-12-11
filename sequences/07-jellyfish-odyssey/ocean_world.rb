@@ -21,10 +21,10 @@ module JellyfishOdyssey
     LIME_PALE     = Studio::Color.tint(LIME, 0.52)
     TEAL_LIGHT    = Studio::Color.tint(TEAL, 0.22)
 
-    SCENE_FRAMES  = 180
-    BRIDGE_FRAMES = 72
+    SCENE_FRAMES  = 90
+    BRIDGE_FRAMES = 36
     BOIL_HOLD     = 3
-    BOIL_STATES   = 12
+    BOIL_STATES   = 6
     SEED          = 4207
 
     Ease  = Studio::Ease
@@ -578,7 +578,7 @@ module JellyfishOdyssey
       boil_idx = OceanWorld.boil_index_for_scene(t)
       backdrop = render_backdrop(t, boil_idx:, fade: 1.0)
       hero = OceanWorld.render_hero_jellyfish(
-        pulse_phase:  2.0 * t,
+        pulse_phase:  t,
         drift_phase:  t,
         boil_idx:,
         zoom:         hero_zoom,
