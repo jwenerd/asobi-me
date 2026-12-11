@@ -17,7 +17,13 @@ import {
 } from "../src/gemini.mjs";
 import { detectPieceFromPaths, parsePorcelainFiles } from "../src/git.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
-import { extractRubocopSummary, runRubocopAutoFormat } from "../src/lanes/build.mjs";
+import { resolveBankPrTitle } from "../src/lanes/bank.mjs";
+import {
+  extractRubocopSummary,
+  readMarkdownH1,
+  resolveBuildPrTitle,
+  runRubocopAutoFormat
+} from "../src/lanes/build.mjs";
 import {
   buildAgentPrompt,
   buildRepoMap,
@@ -1308,5 +1314,91 @@ test("paramsFromEnv and createWorkerServer handle /healthz, validation, and POST
     assert.deepEqual(received[0].opts, { exitOnFailure: false });
   } finally {
     await new Promise((resolve) => server.close(() => resolve(undefined)));
+  }
+});
+
+test("resolveBuildPrTitle reads SPEC.md H1, ensures slug number prefix, and falls back to piece.slug", () => {
+  const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-build-pr-title-"));
+  try {
+    // 1. Standard `# NN — Title` SPEC.md
+    const sketchDir = path.join(tmpRepo, "sketches", "28-retinal-buzz");
+    fs.mkdirSync(sketchDir, { recursive: true });
+    fs.writeFileSync(path.join(sketchDir, "SPEC.md"), "# 28 — Retinal Buzz\n\n- **Slug**: `28-retinal-buzz`\n");
+    assert.equal(
+      resolveBuildPrTitle({ repoDir: tmpRepo, piece: { kind: "sketch", slug: "28-retinal-buzz" } }),
+      "Sketch: 28 — Retinal Buzz"
+    );
+
+    // 2. Sequence SPEC.md with H1 omitting the leading number -> prepends NN from slug
+    const seqDir = path.join(tmpRepo, "sequences", "09-cloud-forms-rolls");
+    fs.mkdirSync(seqDir, { recursive: true });
+    fs.writeFileSync(path.join(seqDir, "SPEC.md"), "# Cloud Forms & Rolls #\n\n## Concept\n");
+    assert.equal(
+      resolveBuildPrTitle({ repoDir: tmpRepo, piece: { kind: "sequence", slug: "09-cloud-forms-rolls" } }),
+      "Sequence: 09 — Cloud Forms & Rolls"
+    );
+
+    // 3. Missing SPEC.md or missing H1 -> falls back cleanly to piece.slug
+    const noSpecDir = path.join(tmpRepo, "sketches", "30-cloud-forms-rolls");
+    fs.mkdirSync(noSpecDir, { recursive: true });
+    assert.equal(
+      resolveBuildPrTitle({ repoDir: tmpRepo, piece: { kind: "sketch", slug: "30-cloud-forms-rolls" } }),
+      "Sketch: 30-cloud-forms-rolls"
+    );
+    fs.writeFileSync(path.join(noSpecDir, "SPEC.md"), "- **Category**: generative\n");
+    assert.equal(readMarkdownH1(path.join(noSpecDir, "SPEC.md")), "");
+    assert.equal(
+      resolveBuildPrTitle({ repoDir: tmpRepo, piece: { kind: "sketch", slug: "30-cloud-forms-rolls" } }),
+      "Sketch: 30-cloud-forms-rolls"
+    );
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
+  }
+});
+
+test("resolveBankPrTitle reads banked ideas/ markdown H1 and falls back cleanly", () => {
+  const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-bank-pr-title-"));
+  try {
+    const ideaPath = path.join(tmpRepo, "ideas", "sketches", "tidal-night-pond.md");
+    fs.mkdirSync(path.dirname(ideaPath), { recursive: true });
+    fs.writeFileSync(ideaPath, "# Tidal Night Pond\n\n- **Kind**: Sketch\n");
+    fs.writeFileSync(path.join(tmpRepo, "ideas", "README.md"), "# Ideas Index\n");
+
+    assert.equal(
+      resolveBankPrTitle({
+        repoDir: tmpRepo,
+        changedFiles: ["ideas/README.md", "ideas/sketches/tidal-night-pond.md"],
+        issue: { title: "[Concept] pond" },
+        issueNumber: 92
+      }),
+      "docs(ideas): Tidal Night Pond"
+    );
+
+    // Falls back to filename slug if no H1
+    const noH1Path = path.join(tmpRepo, "ideas", "concepts", "cloud-rolls.md");
+    fs.mkdirSync(path.dirname(noH1Path), { recursive: true });
+    fs.writeFileSync(noH1Path, "No heading yet\n");
+    assert.equal(
+      resolveBankPrTitle({
+        repoDir: tmpRepo,
+        changedFiles: ["ideas/concepts/cloud-rolls.md"],
+        issue: { title: "[Concept] clouds" },
+        issueNumber: 93
+      }),
+      "docs(ideas): cloud-rolls"
+    );
+
+    // Falls back to cleaned issue title when only README.md changed
+    assert.equal(
+      resolveBankPrTitle({
+        repoDir: tmpRepo,
+        changedFiles: ["ideas/README.md"],
+        issue: { title: "[Concept] Quiet Moss" },
+        issueNumber: 94
+      }),
+      "docs(ideas): Quiet Moss"
+    );
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
   }
 });
