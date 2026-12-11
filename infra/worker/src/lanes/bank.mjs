@@ -109,7 +109,7 @@ export async function runBankLane({
       ],
       options: [
         `Merge PR #${pr.number} when ready to archive the idea and close this issue.`,
-        "Or comment `/build sketch` or `/build sequence` here to build code now instead."
+        "Or comment `/build` here to build code now instead."
       ]
     })
   ].join("\n");

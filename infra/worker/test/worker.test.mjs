@@ -32,6 +32,7 @@ import {
   ensureUxFooter,
   formatThreadTranscript,
   formatTurnFooter,
+  parseTargetFormat,
   resolveSkillPaths,
   stripTrailingUxFooter
 } from "../src/prompts.mjs";
@@ -369,6 +370,48 @@ test("resolveSkillPaths keeps loaded grill skill mid-thread and narrows ideas/ P
     }),
     [".agents/skills/studio-ideas/SKILL.md"]
   );
+  assert.equal(
+    parseTargetFormat("### Idea / Mood\nAloe\n\n### Target Format\n<!-- sketch | sequence | undecided -->\nsketch"),
+    "sketch"
+  );
+  assert.equal(parseTargetFormat("### Target Format\n<!-- sketch | sequence | undecided -->\nsequence"), "sequence");
+  assert.equal(parseTargetFormat("### Target Format\n<!-- sketch | sequence | undecided -->\nundecided"), null);
+  assert.deepEqual(
+    resolveSkillPaths({
+      mode: "concept",
+      issue: {
+        title: "[Concept]",
+        body: "### Idea / Mood\nAloe\n\n### Target Format\n<!-- sketch | sequence | undecided -->\nsketch"
+      }
+    }),
+    [".agents/skills/sketch-grill/SKILL.md"]
+  );
+  assert.deepEqual(
+    resolveSkillPaths({
+      mode: "build",
+      issue: { body: "### Target Format\n<!-- sketch | sequence | undecided -->\nsketch" }
+    }),
+    [".agents/skills/sketch-build/SKILL.md", ".agents/skills/asobi/SKILL.md"]
+  );
+  assert.deepEqual(
+    resolveSkillPaths({
+      mode: "build",
+      issue: { body: "### Target Format\n<!-- sketch | sequence | undecided -->\nsequence" }
+    }),
+    [".agents/skills/sequence-build/SKILL.md", ".agents/skills/studio-sequences/SKILL.md"]
+  );
+  assert.deepEqual(
+    resolveSkillPaths({
+      mode: "build",
+      issue: { body: "### Target Format\n<!-- sketch | sequence | undecided -->\nundecided" }
+    }),
+    [
+      ".agents/skills/sketch-build/SKILL.md",
+      ".agents/skills/asobi/SKILL.md",
+      ".agents/skills/sequence-build/SKILL.md",
+      ".agents/skills/studio-sequences/SKILL.md"
+    ]
+  );
 });
 
 test("formatThreadTranscript & buildAgentPrompt filter status/trigger comments and clean bot footers", () => {
@@ -480,7 +523,7 @@ test("resolveSessionKey and hasGeminiChatFiles unify Issue -> PR sessions", () =
 test("buildAgentPrompt forbids rubocop and rake test in Cloud Run", () => {
   const issue = { number: 42, title: "Test", user: { login: "jwenerd" }, body: "Test body" };
 
-  for (const mode of ["build_sketch", "build_sequence", "pr_iterate"]) {
+  for (const mode of ["build", "build_sketch", "build_sequence", "pr_iterate"]) {
     const prompt = buildAgentPrompt({
       mode,
       issue: mode === "pr_iterate" ? { ...issue, pull_request: {} } : issue
@@ -492,6 +535,53 @@ test("buildAgentPrompt forbids rubocop and rake test in Cloud Run", () => {
     assert.match(prompt, /skip `bin\/rubocop` and `rake test`/);
     assert.doesNotMatch(prompt, /Run `bin\/rubocop/);
   }
+});
+
+test("concept and bare /build prompts avoid dual /build options when format is known and auto-detect in build mode", () => {
+  const repoRoot = path.resolve(process.cwd());
+  const knownSketchPrompt = buildAgentPrompt({
+    mode: "concept",
+    issue: {
+      number: 95,
+      title: "[Concept]",
+      user: { login: "jwenerd" },
+      body: "### Idea / Mood\nMouse & aloe\n\n### Target Format\n<!-- sketch | sequence | undecided -->\nsketch"
+    },
+    repoDir: repoRoot
+  });
+  assert.match(knownSketchPrompt, /do NOT list separate `\/build sketch` and `\/build sequence` commands/);
+  assert.match(knownSketchPrompt, /use the faster model/);
+
+  const undecidedPrompt = buildAgentPrompt({
+    mode: "concept",
+    issue: {
+      number: 96,
+      title: "[Concept]",
+      user: { login: "jwenerd" },
+      body: "### Idea / Mood\nMouse & aloe\n\n### Target Format\n<!-- sketch | sequence | undecided -->\nundecided"
+    },
+    repoDir: repoRoot
+  });
+  assert.match(
+    undecidedPrompt,
+    /only mention `\/build sketch` or `\/build sequence` if the target format is still undecided/
+  );
+
+  const bareBuildResume = buildResumePrompt({
+    mode: "build",
+    issue: {
+      number: 95,
+      title: "[Concept]",
+      body: "### Target Format\n<!-- sketch | sequence | undecided -->\nsequence"
+    },
+    triggerBody: "/build",
+    repoDir: repoRoot,
+    loadedSkills: [".agents/skills/sketch-grill/SKILL.md"],
+    lastMode: "concept"
+  });
+  assert.match(bareBuildResume.prompt, /## Task: Build Sketch or Studio::Sequence from Thread/);
+  assert.match(bareBuildResume.prompt, /honoring any mid-thread format pivot/);
+  assert.match(bareBuildResume.prompt, /Repository Map \(Auto-Generated Snapshot\)/);
 });
 
 test("runRubocopAutoFormat auto-formats cleanly, tolerates exit 1 warnings, and throws on fatal exit 2", async () => {
@@ -599,11 +689,14 @@ test("stripTrailingUxFooter, ensureUxFooter, and parseGeminiOutput handle edge c
   assert.equal(stripTrailingUxFooter(withFooter), "Great idea!");
   assert.equal(ensureUxFooter(withFooter, { issueNumber: 5 }), withFooter);
 
-  const appended = ensureUxFooter("Short reply", { issueNumber: 5 });
+  const appended = ensureUxFooter("Short reply", { issueNumber: 5, targetFormat: "sketch" });
   assert.match(appended, /Short reply/);
   assert.match(appended, /### What I did/);
   assert.match(appended, /Issue #5/);
   assert.match(appended, /### Next steps \/ Options/);
+  assert.match(appended, /Comment `\/build` to build this sketch/);
+  assert.doesNotMatch(appended, /\/build sketch/);
+  assert.doesNotMatch(appended, /\/build sequence/);
 
   assert.equal(parseGeminiOutput('{"response":"Hello world"}'), "Hello world");
   assert.equal(parseGeminiOutput('Noise line\n{"response":"Recovered"}'), "Recovered");

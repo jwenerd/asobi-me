@@ -1,5 +1,5 @@
 import { runGeminiWithSession } from "../gemini.mjs";
-import { ensureUxFooter } from "../prompts.mjs";
+import { ensureUxFooter, parseTargetFormat } from "../prompts.mjs";
 import { resolveSessionKey } from "../sessions.mjs";
 
 export async function runConceptLane({
@@ -41,6 +41,9 @@ export async function runConceptLane({
     attachmentDirs,
     tracker
   });
-  const finalReply = ensureUxFooter(rawReply, { issueNumber });
+  const finalReply = ensureUxFooter(rawReply, {
+    issueNumber,
+    targetFormat: parseTargetFormat(issue?.body)
+  });
   await publishFinalReply({ targetIssueNumber: issueNumber, body: finalReply, replaceStatus: true });
 }

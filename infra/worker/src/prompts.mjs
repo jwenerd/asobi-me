@@ -3,6 +3,27 @@ import path from "node:path";
 
 import { STATUS_COMMENT_PREFIX } from "../../shared/status.mjs";
 
+/**
+ * Extracts `"sketch"` or `"sequence"` from the `### Target Format` section of an issue body,
+ * stripping HTML comments and markdown wrappers. Returns `null` for `undecided` or missing sections.
+ *
+ * @param {string | null | undefined} body
+ * @returns {"sketch" | "sequence" | null}
+ */
+export function parseTargetFormat(body) {
+  const clean = String(body ?? "").replace(/<!--[\s\S]*?-->/g, "");
+  const sectionMatch = clean.match(/(?:^|\n)#{1,6}\s*Target Format\b[^\n]*\n([\s\S]*?)(?=\n#{1,6}\s|\s*$)/i);
+  if (!sectionMatch) return null;
+
+  const value = sectionMatch[1]
+    .replace(/[`*_~]/g, "")
+    .trim()
+    .toLowerCase();
+  if (/^sketch\b/.test(value)) return "sketch";
+  if (/^sequence\b/.test(value)) return "sequence";
+  return null;
+}
+
 export function resolveSkillPaths({
   mode,
   skillName = "",
@@ -23,6 +44,21 @@ export function resolveSkillPaths({
   }
   if (mode === "build_sequence") {
     return [".agents/skills/sequence-build/SKILL.md", ".agents/skills/studio-sequences/SKILL.md"];
+  }
+  if (mode === "build") {
+    const resolvedTarget = buildTarget || parseTargetFormat(issue?.body);
+    if (resolvedTarget === "sketch") {
+      return [".agents/skills/sketch-build/SKILL.md", ".agents/skills/asobi/SKILL.md"];
+    }
+    if (resolvedTarget === "sequence") {
+      return [".agents/skills/sequence-build/SKILL.md", ".agents/skills/studio-sequences/SKILL.md"];
+    }
+    return [
+      ".agents/skills/sketch-build/SKILL.md",
+      ".agents/skills/asobi/SKILL.md",
+      ".agents/skills/sequence-build/SKILL.md",
+      ".agents/skills/studio-sequences/SKILL.md"
+    ];
   }
   if (mode === "pr_iterate") {
     const hasSequence = existingBranchFiles.some((f) => String(f).startsWith("sequences/"));
@@ -56,7 +92,16 @@ export function resolveSkillPaths({
     return [".agents/skills/sketch-grill/SKILL.md"];
   }
 
-  const initialContext = `${issue?.title ?? ""}\n${triggerBody ?? ""}`;
+  const issueTarget = parseTargetFormat(issue?.body);
+  if (issueTarget === "sequence") {
+    return [".agents/skills/sequence-grill/SKILL.md"];
+  }
+  if (issueTarget === "sketch") {
+    return [".agents/skills/sketch-grill/SKILL.md"];
+  }
+
+  const cleanIssueBody = String(issue?.body ?? "").replace(/<!--[\s\S]*?-->/g, "");
+  const initialContext = `${issue?.title ?? ""}\n${cleanIssueBody}\n${triggerBody ?? ""}`;
   if (/\bsequence\b/i.test(initialContext)) {
     return [".agents/skills/sequence-grill/SKILL.md"];
   }
@@ -209,33 +254,40 @@ export function stripTrailingUxFooter(markdown) {
     .trim();
 }
 
-export function ensureUxFooter(markdown, { issueNumber }) {
+export function ensureUxFooter(markdown, { issueNumber, targetFormat = null }) {
   if (/###\s+What I did/i.test(markdown) && /###\s+Next steps/i.test(markdown)) {
     return markdown;
   }
+  const buildLabel =
+    targetFormat === "sketch" || targetFormat === "sequence" ? `this ${targetFormat}` : "the settled piece";
   const footer = formatTurnFooter({
     summaryBullets: [`Brainstormed concept updates for Issue #${issueNumber}.`],
     options: [
       "Reply in this thread to refine the idea or answer the questions above.",
       "Comment `/bank` to save this concept to `ideas/` via PR without building code yet.",
-      "Comment `/build sketch` or `/build sequence` to generate code and a live Draft PR preview.",
-      "Prefix any reply with `/fast` to use the faster model."
+      `Comment \`/build\` to build ${buildLabel} and open a live Draft PR preview.`,
+      "Prefix any reply or command with `/fast` to use the faster model."
     ]
   });
   return `${markdown.trim()}\n\n${footer}`;
 }
 
 /**
- * @param {{ mode: string, bankKind?: string, issue?: { pull_request?: unknown }, existingBranchFiles?: string[] }} params
+ * @param {{ mode: string, bankKind?: string, issue?: { body?: string | null, pull_request?: unknown }, existingBranchFiles?: string[] }} params
  */
 function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranchFiles = [] }) {
   if (mode === "concept" || (mode === "skill" && !issue.pull_request)) {
+    const targetFormat = parseTargetFormat(issue?.body);
+    const buildOptionRule =
+      targetFormat === "sketch" || targetFormat === "sequence"
+        ? "- In `### Next steps / Options`, include: answering the questions, `/bank` (to save the idea to `ideas/`), `/build` (auto-detects the settled format from the thread — do NOT list separate `/build sketch` and `/build sequence` commands), and `/fast` (prefix any reply or command to use the faster model)."
+        : "- In `### Next steps / Options`, include: answering the questions, `/bank` (to save the idea to `ideas/`), `/build` (auto-detects the settled format once decided — only mention `/build sketch` or `/build sequence` if the target format is still undecided), and `/fast` (prefix any reply or command to use the faster model).";
     return [
       "## Task: Concept Brainstorming & Grilling (Read-Only Repo)",
       "- Do NOT create or modify repository files on a concept turn; only read additional files if truly needed.",
       "- Follow the inlined grill/idea skill to shape a clear creative direction (concept, palette, motion/structure, format: sketch vs sequence).",
       "- Ask at most 2–3 sharp, high-leverage clarifying questions (with a recommended answer for each) so the user can reply quickly.",
-      "- In `### Next steps / Options`, include: answering the questions, `/bank` (to save the idea to `ideas/`), `/build sketch`, `/build sequence`, or `/fast`."
+      buildOptionRule
     ].join("\n");
   }
   if (mode === "bank") {
@@ -244,6 +296,17 @@ function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranch
       "- Follow the inlined `.agents/skills/studio-ideas/SKILL.md` to write the finalized concept/seed markdown into `ideas/concepts/`, `ideas/sketches/`, or `ideas/sequences/` (matching the thread) and update `ideas/README.md`.",
       "- Do NOT build Ruby sketch or sequence code.",
       "- Keep changes clean and valid Markdown; output a brief summary of the files created/updated."
+    ].join("\n");
+  }
+  if (mode === "build") {
+    return [
+      "## Task: Build Sketch or Studio::Sequence from Thread",
+      "- Determine whether to build a **sketch** (`sketches/<NN>-<slug>/`) or a **Studio::Sequence** (`sequences/<NN>-<slug>/`) from the latest settled direction in the thread (honoring any mid-thread format pivot over `### Target Format` in the initial issue).",
+      "- Follow the matching inlined skills (`sketch-build` + `asobi` for a sketch; `sequence-build` + `studio-sequences` for a sequence). If the settled format differs from the pre-inlined skills, read the matching `.agents/skills/*/SKILL.md` files before writing code.",
+      "- Use the Repository Map above to pick the next sequential `NN` slug under `sketches/` or `sequences/`.",
+      "- Write `<kind>/<NN>-<slug>/SPEC.md` (with `# Title`, `- **Created**:`, `- **Status**:`, `- **Canvas / Paper**:`, `## Concept`) and the piece files (`sketch.rb`, or `sequence.rb` + `scenes/` / `transitions/`).",
+      "- Verify the piece renders cleanly with `bundle exec bin/export <slug>` and fix any export/runtime issues (skip `bin/rubocop` and `rake test` — the outer worker runs `rubocop -a` before committing).",
+      "- Output a concise summary of the piece created and verified."
     ].join("\n");
   }
   if (mode === "build_sketch") {
@@ -393,7 +456,7 @@ export function buildResumePrompt({
   const inlinedDelta =
     deltaSkills.length > 0 ? inlineMarkdownFiles(repoDir, deltaSkills) : { text: "", inlinedPaths: [] };
 
-  const repoMap = mode === "build_sketch" || mode === "build_sequence" ? buildRepoMap(repoDir) : "";
+  const repoMap = mode === "build" || mode === "build_sketch" || mode === "build_sequence" ? buildRepoMap(repoDir) : "";
   const sameMode = Boolean(lastMode && lastMode === mode);
   const taskInstructions = sameMode ? "" : buildTaskInstructions({ mode, bankKind, issue, existingBranchFiles });
   const imageSection = buildImageSection(attachmentPaths);

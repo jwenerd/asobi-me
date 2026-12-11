@@ -59,6 +59,11 @@ test("parseSlashCommands extracts commands, model overrides, and remaining prose
   assert.equal(c5.command, "build");
   assert.equal(c5.buildTarget, "sketch");
   assert.equal(c5.promptText, "Start over cleanly");
+
+  const c6 = parseSlashCommands("/build\nKeep the 16s timing");
+  assert.equal(c6.command, "build");
+  assert.equal(c6.buildTarget, null);
+  assert.equal(c6.promptText, "Keep the 16s timing");
 });
 
 test("routeGitHubEvent routes Concept issues, /build upgrades, PR replies, locks, and PR close cleanup", () => {
@@ -95,6 +100,34 @@ test("routeGitHubEvent routes Concept issues, /build upgrades, PR replies, locks
   assert.equal(buildUpgrade.jobType, "build");
   assert.equal(buildUpgrade.command, "build_sketch");
   assert.equal(buildUpgrade.branch, "agent/issue-12");
+
+  const bareBuildUpgrade = routeGitHubEvent({
+    eventName: "issue_comment",
+    payload: {
+      action: "created",
+      issue: { number: 95, labels: [{ name: "agent:concept" }] },
+      comment: { id: 102, body: "/build" }
+    }
+  });
+  assert.equal(bareBuildUpgrade.action, "dispatch");
+  assert.equal(bareBuildUpgrade.jobType, "build");
+  assert.equal(bareBuildUpgrade.command, "build");
+  assert.equal(bareBuildUpgrade.buildTarget, "");
+  assert.equal(bareBuildUpgrade.branch, "agent/issue-95");
+
+  const prBuildReply = routeGitHubEvent({
+    eventName: "issue_comment",
+    prHeadRef: "agent/issue-95",
+    payload: {
+      action: "created",
+      issue: { number: 96, pull_request: { url: "..." }, labels: [] },
+      comment: { id: 201, body: "/build\nSpeed up the mouse" }
+    }
+  });
+  assert.equal(prBuildReply.action, "dispatch");
+  assert.equal(prBuildReply.jobType, "build");
+  assert.equal(prBuildReply.command, "pr_iterate");
+  assert.equal(prBuildReply.prNumber, 96);
 
   const prReply = routeGitHubEvent({
     eventName: "issue_comment",

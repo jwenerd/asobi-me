@@ -66,12 +66,23 @@ export function parseSlashCommands(body) {
         continue;
       }
       if (head === "/build" && !command) {
+        command = "build";
         const arg = tokens[1]?.toLowerCase();
         if (arg === "sketch" || arg === "sequence") {
-          command = "build";
           buildTarget = arg;
-          continue;
+          const rest = trimmed.replace(/^\/build\s+(?:sketch|sequence)\b[ \t]*/i, "").trim();
+          if (rest) {
+            inLeadingCommands = false;
+            remainingLines.push(rest);
+          }
+        } else {
+          const rest = trimmed.replace(/^\/build\b[ \t]*/i, "").trim();
+          if (rest) {
+            inLeadingCommands = false;
+            remainingLines.push(rest);
+          }
         }
+        continue;
       }
       if (head === "/skill" && tokens[1] && !command) {
         const candidate = tokens[1].toLowerCase();

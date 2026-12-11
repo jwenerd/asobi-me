@@ -126,8 +126,10 @@ export async function runBuildLane({
   if (command !== "preview") {
     const existingChanged = detectChangedFiles(repoDir);
     const mode =
-      command === "build_sketch" || command === "build_sequence"
-        ? command
+      command === "build" || command === "build_sketch" || command === "build_sequence"
+        ? prNumberEnv
+          ? "pr_iterate"
+          : command
         : command === "skill"
           ? "skill"
           : "pr_iterate";
