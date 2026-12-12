@@ -36,7 +36,7 @@ A single top-down botanical specimen rests centered on warm archival cream paper
   - **Unified Petal-Rig Topology (`28` pooled petal slots)**:
     - *Forget-Me-Not*: 5 wide rounded outer slots active (`72°` spacing); 23 dormant slots culled cleanly at `scale < 0.03`.
     - *Complex Rose*: All 28 slots active across 4 overlapping spiral tiers (7 outer blush, 7 mid-outer rose, 7 mid-inner deep rose, 7 inner crimson-plum whorls).
-    - *Orchid*: 6 specialized bilateral slots active (3 slender sepals at `-90°`, `32°`, `148°`; 2 wide winged lateral petals at `-16°` and `196°`; 1 sculpted trilobed coral lip pointing down at `90°`); 22 dormant slots tucked cleanly behind the center column.
+    - *Orchid*: 6 specialized bilateral slots active (3 broad, softly arched Phalaenopsis back sepals at `-90°`, `42°`, `138°` overlapping behind 2 wide winged lateral petals at `-14°` and `194°`, plus 1 sculpted trilobed coral lip pointing down at `90°`); 22 dormant slots tucked cleanly behind the center column.
     - *Dahlia*: All 28 slots active across 3 sharp, pointed star-rings (outer 12 long narrow quills, mid 10 pointed petals, inner 6 compact quills).
     - *Lotus*: 18 sculpted teardrop slots active across 3 symmetrical tiers (outer 8 ivory petals, mid 6 warm-white petals, inner 4 cupped pale-blush petals); 10 dormant slots tucked beneath the sage seed pod.
 
@@ -81,3 +81,4 @@ A single top-down botanical specimen rests centered on warm archival cream paper
 ## Notes & Iterations
 
 - v1: Implemented 28-slot parametric Bezier petal rig with OKLab pigment transitions, gentle unfurling swirl (`24°` bell curve), delicate midrib ink veins on open petals, and 5 botanical hearts on warm archival cream paper.
+- v2: Reshaped the Orchid's 3 back sepals from narrow pointed triangles into broad, softly curved Phalaenopsis ovals (`-90°`, `42°`, `138°`) that tuck and overlap naturally behind the lateral winged petals and coral lip, and bumped petal Bezier sampling to `steps: 6` for smoother organic contours.

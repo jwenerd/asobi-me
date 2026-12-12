@@ -114,24 +114,27 @@ module PressedFloraMorph
       dormant_slot(angle: -90.0 + (idx * 137.5 % 360.0), fill: "#F3C85F")
     end
 
-    # Tier 0: 3 slender outer sepals
-    [-90.0, 32.0, 148.0].each_with_index do |deg, idx|
-      len = idx.zero? ? 108.0 : 100.0
-      w   = idx.zero? ? 25.0 : 23.0
-      slots[idx] = active_slot(
-        angle: deg, dist: 12.0, len:, w:, peak_pos: 0.46, base_w: 0.34,
-        tip_round: 0.24, fill: "#F3C85F", vein_alpha: 0.34
+    # Tier 0: 3 broad, softly arched back sepals (Phalaenopsis silhouette)
+    # Dorsal sepal centered at top; lower lateral sepals tucked snugly beneath wings & lip
+    slots[0] = active_slot(
+      angle: -90.0, dist: 8.0, len: 110.0, w: 43.0, peak_pos: 0.48, base_w: 0.56,
+      tip_round: 0.62, wing_lobe: 0.10, fill: "#F3C85F", vein_alpha: 0.30
+    )
+    [42.0, 138.0].each_with_index do |deg, idx|
+      slots[idx + 1] = active_slot(
+        angle: deg, dist: 8.0, len: 98.0, w: 37.0, peak_pos: 0.50, base_w: 0.52,
+        tip_round: 0.60, wing_lobe: 0.08, fill: "#F3C85F", vein_alpha: 0.28
       )
     end
 
     # Tier 1: 2 broad winged lateral petals overlapping in front of sepals
     slots[7] = active_slot(
-      angle: -16.0, dist: 14.0, len: 112.0, w: 46.0, peak_pos: 0.56, base_w: 0.28,
-      tip_round: 0.74, wing_lobe: 0.14, fill: "#E8A838", vein_alpha: 0.32
+      angle: -14.0, dist: 12.0, len: 112.0, w: 48.0, peak_pos: 0.54, base_w: 0.34,
+      tip_round: 0.76, wing_lobe: 0.16, fill: "#E8A838", vein_alpha: 0.32
     )
     slots[8] = active_slot(
-      angle: 196.0, dist: 14.0, len: 112.0, w: 46.0, peak_pos: 0.56, base_w: 0.28,
-      tip_round: 0.74, wing_lobe: 0.14, fill: "#E8A838", vein_alpha: 0.32
+      angle: 194.0, dist: 12.0, len: 112.0, w: 48.0, peak_pos: 0.54, base_w: 0.34,
+      tip_round: 0.76, wing_lobe: 0.16, fill: "#E8A838", vein_alpha: 0.32
     )
 
     # Tier 3: 1 sculpted trilobed coral-rose lip (labellum) pointing down
@@ -299,7 +302,7 @@ module PressedFloraMorph
         [c1_bot, c2_bot, p_mid_bot],
         [c3_bot, c4_bot, p_base_bot]
       ],
-      steps: 4
+      steps: 6
     )
 
     world_pts = local_pts.map { |lx, ly| to_world(lx, ly, dist, cos_a, sin_a, breath_scale) }
@@ -313,8 +316,8 @@ module PressedFloraMorph
       v0 = to_world(len * 0.14, 0.0, dist, cos_a, sin_a, breath_scale)
       v1 = to_world(len * 0.72, 0.0, dist, cos_a, sin_a, breath_scale)
       vein = Geom.world_path([v0, v1], smooth: false, closed: false)
-                 .outlined(INK, width: DETAIL_STROKE)
-                 .opacity(vein_alpha)
+               .outlined(INK, width: DETAIL_STROKE)
+               .opacity(vein_alpha)
       petal_art += vein
     end
 
@@ -328,7 +331,7 @@ module PressedFloraMorph
     cheeks = Array.new(5) do |idx|
       rad = (-90.0 + idx * 72.0) * Math::PI / 180.0
       Asobi.circle(9.5).colored("#8FC0EA")
-           .move(right: Math.cos(rad) * 19.0, down: Math.sin(rad) * 19.0)
+        .move(right: Math.cos(rad) * 19.0, down: Math.sin(rad) * 19.0)
     end
 
     # 5-lobed golden corona ring
@@ -337,7 +340,7 @@ module PressedFloraMorph
       cx = Math.cos(rad) * 10.5
       cy = Math.sin(rad) * 10.5
       Asobi.circle(7.8).colored("#F2C94C").stroke(INK, width: DETAIL_STROKE)
-           .move(right: cx, down: cy)
+        .move(right: cx, down: cy)
     end
 
     corona_fill = Asobi.circle(13.5).colored("#F2C94C")
@@ -357,7 +360,7 @@ module PressedFloraMorph
       [Math.cos(theta) * r, Math.sin(theta) * r]
     end
     spiral = Geom.world_path(spiral_pts, smooth: true, closed: false)
-                 .outlined(INK, width: 0.9)
+               .outlined(INK, width: 0.9)
 
     base + spiral
   end
@@ -365,7 +368,7 @@ module PressedFloraMorph
   def build_orchid_heart
     # Coral-rose throat cushion
     throat = Asobi.ellipse(14.0, 11.0).colored("#D95B5B").stroke(INK, width: DETAIL_STROKE)
-                  .move(down: 8.0)
+               .move(down: 8.0)
 
     # Deep burgundy throat freckles
     freckle_coords = [
@@ -378,9 +381,9 @@ module PressedFloraMorph
 
     # Sculpted golden-cream orchid column centered over throat
     column = Geom.pill(11.0, 19.0).colored("#F3C85F").stroke(INK, width: DETAIL_STROKE)
-                 .move(down: 1.5)
+               .move(down: 1.5)
     cap = Asobi.circle(4.2).colored("#FCFBF7").stroke(INK, width: DETAIL_STROKE)
-               .move(down: 6.5)
+            .move(down: 6.5)
 
     Studio.compose(throat, *freckles, column, cap)
   end
@@ -391,13 +394,13 @@ module PressedFloraMorph
     outer_pollen = Array.new(12) do |idx|
       rad = (idx * 30.0) * Math::PI / 180.0
       Asobi.circle(2.1).colored("#E0B04B")
-           .move(right: Math.cos(rad) * 14.2, down: Math.sin(rad) * 14.2)
+        .move(right: Math.cos(rad) * 14.2, down: Math.sin(rad) * 14.2)
     end
 
     inner_pollen = Array.new(6) do |idx|
       rad = (idx * 60.0 + 15.0) * Math::PI / 180.0
       Asobi.circle(1.85).colored("#E0B04B")
-           .move(right: Math.cos(rad) * 7.2, down: Math.sin(rad) * 7.2)
+        .move(right: Math.cos(rad) * 7.2, down: Math.sin(rad) * 7.2)
     end
 
     center_dot = Asobi.circle(2.2).colored("#E0B04B")
@@ -413,7 +416,7 @@ module PressedFloraMorph
       cx = Math.cos(rad) * 11.5
       cy = Math.sin(rad) * 11.5
       Asobi.circle(3.0).colored("#C9A449").stroke(INK, width: 0.7)
-           .move(right: cx, down: cy)
+        .move(right: cx, down: cy)
     end
 
     center_seed = Asobi.circle(3.2).colored("#C9A449").stroke(INK, width: 0.7)
@@ -444,9 +447,7 @@ module PressedFloraMorph
   end
 
   def render_hearts(chapter_a, chapter_b, raw_morph, breath_scale, sway_deg)
-    if raw_morph <= 0.001
-      return HEARTS[chapter_a].scale(breath_scale).rotate(sway_deg)
-    end
+    return HEARTS[chapter_a].scale(breath_scale).rotate(sway_deg) if raw_morph <= 0.001
 
     u = Ease.in_out_cubic(raw_morph)
     swirl = Math.sin(raw_morph * Math::PI) * (SWIRL_PEAK_DEG * 0.55)
