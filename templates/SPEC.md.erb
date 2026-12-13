@@ -1,7 +1,9 @@
 # <%= title %>
 
 - **Slug**: `<%= slug %>`
-- **Category**: `<%= type %>`
+<% if defined?(collections_line) && collections_line -%>
+- **Collections**: <%= collections_line %>
+<% end -%>
 - **Created**: <%= date %>
 - **Status**: Draft
 

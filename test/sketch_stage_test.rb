@@ -108,12 +108,13 @@ class SketchStageTest < Minitest::Test
     output_h = paper_h * scale
     title = "Preset Reel Test"
     slug = "99-preset-reel-test"
-    type = "generative"
+    collections_line = "Botanical, Space"
     date = "2026-12-04"
 
     rendered = ERB.new(spec_template, trim_mode: "-").result(binding)
     parsed = Studio::SiteBuilder.parse_spec(rendered, slug:)
     assert_equal 270, parsed[:canvas_width]
     assert_equal 480, parsed[:canvas_height]
+    assert_equal %w[botanical space], parsed[:collections].map(&:slug)
   end
 end

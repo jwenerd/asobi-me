@@ -19,11 +19,33 @@ module Studio
     DEFAULT_MEDIA_MANIFEST_URL = "https://storage.googleapis.com/asobi-me-agent-media/manifest.json"
     DEFAULT_REPO_URL = "https://github.com/jwenerd/asobi-me"
     BULK_COMMIT_PIECE_LIMIT = 3
+    OTHER_COLLECTION_SLUG = "other"
+    OTHER_COLLECTION_NAME = "Other"
+    INTERACTIVE_SOURCE_RE = /\b(?:when_clicked|when_pressed|on_beat)\b|\.\s*by\s*\(|^\s*play\s+["']/
+    COLLECTIONS_LINE_RE = /^\s*(?:-\s+)?(?:\*\*)?Collections?(?::\*\*|\*\*:|:)\s*(.+)$/i
+    IGNORED_COLLECTION_TOKENS = %w[none n/a - other].freeze
+
+    CollectionRef = Data.define(:slug, :name)
+
+    CollectionSummary = Data.define(:slug, :name, :count, :latest_epoch, :latest_created, :other) do
+      def other? = other
+    end
+
+    # Shared helpers mixed into both entry structs.
+    module CollectionHelpers
+      def entry_type = sequence? ? "sequence" : "sketch"
+
+      def collection_slugs
+        collections.empty? ? [OTHER_COLLECTION_SLUG] : collections.map(&:slug)
+      end
+
+      def collection_filter_tokens = collection_slugs.join(" ")
+    end
 
     SketchEntry = Data.define(
       :slug,
       :title,
-      :category,
+      :collections,
       :created,
       :updated,
       :modified_at,
@@ -36,9 +58,14 @@ module Studio
       :has_html,
       :has_svg,
       :html_size_kb,
-      :svg_size_kb
+      :svg_size_kb,
+      :interactive
     ) do
+      include CollectionHelpers
+
       def sequence? = false
+
+      def interactive? = interactive
 
       def modified_at_epoch
         modified_at ? modified_at.tv_sec : 0
@@ -98,7 +125,7 @@ module Studio
       def mp4_key = "sketch/#{slug}"
 
       def mp4_eligible?
-        has_html && category != "interactive"
+        has_html && !interactive?
       end
 
       def spec_html
@@ -117,7 +144,7 @@ module Studio
     SequenceEntry = Data.define(
       :slug,
       :title,
-      :category,
+      :collections,
       :created,
       :updated,
       :modified_at,
@@ -136,6 +163,8 @@ module Studio
       :player_size_kb,
       :svg_size_kb
     ) do
+      include CollectionHelpers
+
       def sequence? = true
 
       def modified_at_epoch
@@ -213,7 +242,7 @@ module Studio
       end
     end
 
-    BuildResult = Data.define(:out_dir, :entries, :sketches, :sequences)
+    BuildResult = Data.define(:out_dir, :entries, :sketches, :sequences, :collections)
 
     module_function
 
@@ -244,7 +273,9 @@ module Studio
       sketches = sketch_paths.map { |path| load_entry(path, exports_dir:, git_times:, now:) }
       sequences = sequence_paths.map { |path| load_sequence_entry(path, exports_dir:, git_times:, now:) }
 
-      entries = (sketches + sequences).sort_by { |e| [e.modified_at_epoch, e.created || "", e.slug] }.reverse
+      entries = normalize_collection_names(sketches + sequences)
+      sequences, sketches = entries.partition(&:sequence?)
+      entries = entries.sort_by { |e| [e.modified_at_epoch, e.created || "", e.slug] }.reverse
 
       FileUtils.rm_rf(out_dir)
       FileUtils.mkdir_p(File.join(out_dir, "assets"))
@@ -261,13 +292,16 @@ module Studio
       )
 
       built_at = Time.now.utc.strftime("%Y-%m-%d %H:%M UTC")
-      categories = entries.map(&:category).uniq.sort
+      named_collections, other_collection = summarize_collections(entries)
+      collections = named_collections + [other_collection].compact
 
       # Render gallery index
       index_html = render_template(
         File.join(templates_dir, "index.html.erb"),
         entries:,
-        categories:,
+        collections:,
+        named_collections:,
+        other_collection:,
         has_sequences: !sequences.empty?,
         built_at:,
         media_manifest_url:,
@@ -315,7 +349,7 @@ module Studio
         File.write(File.join(dest_dir, "index.html"), page_html, encoding: "UTF-8")
       end
 
-      BuildResult.new(out_dir:, entries:, sketches:, sequences:)
+      BuildResult.new(out_dir:, entries:, sketches:, sequences:, collections:)
     end
 
     def default_repo_url(env: ENV, repo_dir: Studio::ROOT)
@@ -377,7 +411,7 @@ module Studio
       SketchEntry.new(
         slug:,
         title: meta[:title],
-        category: meta[:category],
+        collections: meta[:collections],
         created: meta[:created],
         updated: meta[:updated],
         modified_at:,
@@ -390,7 +424,8 @@ module Studio
         has_html:,
         has_svg:,
         html_size_kb: has_html ? (File.size(html_path) / 1024.0).round(1) : nil,
-        svg_size_kb: has_svg ? (File.size(svg_path) / 1024.0).round(1) : nil
+        svg_size_kb: has_svg ? (File.size(svg_path) / 1024.0).round(1) : nil,
+        interactive: detect_interactive(export_dir, source_code)
       )
     end
 
@@ -434,7 +469,7 @@ module Studio
       SequenceEntry.new(
         slug:,
         title:,
-        category:       "sequence",
+        collections:    meta[:collections],
         created:        meta[:created],
         updated:        meta[:updated],
         modified_at:,
@@ -457,7 +492,6 @@ module Studio
 
     def parse_spec(spec_text, slug:, now: Time.now)
       title = spec_text[/^#\s+(.+)$/, 1]&.strip || slug.split("-").map(&:capitalize).join(" ")
-      category = spec_text[/^-\s+\*\*Category\*\*:\s*`?([^`\n]+)`?/i, 1]&.strip&.downcase || "sketch"
       created_raw = spec_text[/^-\s+\*\*Created\*\*:\s*`?([^`\n]+)`?/i, 1]&.strip
       created = created_raw&.[](/\A(\d{4}-\d{2}-\d{2})/, 1)
       updated_raw = spec_text[/^-\s+\*\*Updated\*\*:\s*`?([^`\n]+)`?/i, 1]&.strip
@@ -474,7 +508,7 @@ module Studio
 
       {
         title:,
-        category:,
+        collections: parse_collections(spec_text),
         created:,
         created_raw:,
         updated:,
@@ -484,6 +518,80 @@ module Studio
         canvas_height:,
         concept:
       }
+    end
+
+    def parse_collections(spec_text)
+      header = spec_text.split(/^##\s/, 2).first.to_s
+      raw = header[COLLECTIONS_LINE_RE, 1]
+      return [] unless raw
+
+      raw.split(",").filter_map do |token|
+        name = token.strip.gsub(/\A[`"'*_\s]+|[`"'*_\s]+\z/, "")
+        next if name.empty? || IGNORED_COLLECTION_TOKENS.include?(name.downcase)
+
+        slug = slugify_collection(name)
+        slug.empty? ? nil : CollectionRef.new(slug:, name:)
+      end.uniq(&:slug)
+    end
+
+    def slugify_collection(name)
+      name.to_s.downcase.gsub("&", " and ").gsub(/[^a-z0-9]+/, "-").gsub(/\A-+|-+\z/, "")
+    end
+
+    def detect_interactive(export_dir, source_code)
+      meta_path = File.join(export_dir, Studio::Exporter::META_FILENAME)
+      if File.file?(meta_path)
+        meta = JSON.parse(File.read(meta_path, encoding: "UTF-8"))
+        return meta["interactive"] == true if meta.is_a?(Hash) && meta.key?("interactive")
+      end
+      source_code.match?(INTERACTIVE_SOURCE_RE)
+    rescue JSON::ParserError
+      source_code.match?(INTERACTIVE_SOURCE_RE)
+    end
+
+    # Pick one canonical display name per slug across all pieces and rebuild refs.
+    def normalize_collection_names(entries)
+      spellings = Hash.new { |h, k| h[k] = Hash.new(0) }
+      entries.each { |e| e.collections.each { |c| spellings[c.slug][c.name] += 1 } }
+      canonical = spellings.transform_values do |counts|
+        best = counts.min_by { |name, n| [-n, name.match?(/[A-Z]/) ? 0 : 1, name] }.first
+        best == best.downcase ? best.split(/(\s+)/).map(&:capitalize).join : best
+      end
+      entries.map do |e|
+        e.with(collections: e.collections.map { |c| CollectionRef.new(slug: c.slug, name: canonical[c.slug]) })
+      end
+    end
+
+    def summarize_collections(entries)
+      groups = Hash.new { |h, k| h[k] = [] }
+      names = {}
+      entries.each do |e|
+        e.collections.each do |c|
+          groups[c.slug] << e
+          names[c.slug] = c.name
+        end
+      end
+      named = groups.map do |slug, members|
+        CollectionSummary.new(
+          slug:, name: names[slug], count: members.size,
+          latest_epoch: members.map(&:modified_at_epoch).max || 0,
+          latest_created: members.map { |m| m.created || "" }.max || "",
+          other: false
+        )
+      end
+      named = named.sort_by do |c|
+        created_num = c.latest_created.empty? ? 0 : Integer(c.latest_created.delete("-"), 10)
+        [-c.latest_epoch, -created_num, -c.count, c.slug]
+      end
+      untagged = entries.count { |e| e.collections.empty? }
+      other =
+        if untagged.positive?
+          CollectionSummary.new(
+            slug: OTHER_COLLECTION_SLUG, name: OTHER_COLLECTION_NAME,
+            count: untagged, latest_epoch: 0, latest_created: "", other: true
+          )
+        end
+      [named, other]
     end
 
     DATE_ONLY_RE = /\A(\d{4}-\d{2}-\d{2})\z/

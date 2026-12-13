@@ -304,7 +304,7 @@ function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranch
       "- Determine whether to build a **sketch** (`sketches/<NN>-<slug>/`) or a **Studio::Sequence** (`sequences/<NN>-<slug>/`) from the latest settled direction in the thread (honoring any mid-thread format pivot over `### Target Format` in the initial issue).",
       "- Follow the matching inlined skills (`sketch-build` + `asobi` for a sketch; `sequence-build` + `studio-sequences` for a sequence). If the settled format differs from the pre-inlined skills, read the matching `.agents/skills/*/SKILL.md` files before writing code.",
       "- Use the Repository Map above to pick the next sequential `NN` slug under `sketches/` or `sequences/`.",
-      "- Write `<kind>/<NN>-<slug>/SPEC.md` (with `# Title`, `- **Created**:`, `- **Status**:`, `- **Canvas / Paper**:`, `## Concept`) and the piece files (`sketch.rb`, or `sequence.rb` + `scenes/` / `transitions/`).",
+      "- Write `<kind>/<NN>-<slug>/SPEC.md` (with `# Title`, optional `- **Collections**:`, `- **Created**:`, `- **Status**:`, `- **Canvas / Paper**:`, `## Concept`) and the piece files (`sketch.rb`, or `sequence.rb` + `scenes/` / `transitions/`).",
       "- Verify the piece renders cleanly with `bundle exec bin/export <slug>` and fix any export/runtime issues (skip `bin/rubocop` and `rake test` — the outer worker runs `rubocop -a` before committing).",
       "- Output a concise summary of the piece created and verified."
     ].join("\n");
@@ -314,7 +314,7 @@ function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranch
       "## Task: Build Sketch from Thread",
       "- Follow the inlined `sketch-build` and `asobi` skills.",
       "- Use the Repository Map above to pick the next sequential `NN` slug under `sketches/` (e.g. `sketches/<NN>-<slug>/`).",
-      "- Write `sketches/<NN>-<slug>/SPEC.md` (with `# Title`, `- **Category**:`, `- **Created**:`, `- **Status**:`, `- **Canvas / Paper**:`, `## Concept`) and `sketches/<NN>-<slug>/sketch.rb`.",
+      "- Write `sketches/<NN>-<slug>/SPEC.md` (with `# Title`, optional `- **Collections**:`, `- **Created**:`, `- **Status**:`, `- **Canvas / Paper**:`, `## Concept`) and `sketches/<NN>-<slug>/sketch.rb`.",
       "- Verify the sketch renders cleanly with `bundle exec bin/export <slug>` and fix any export/runtime issues (skip `bin/rubocop` and `rake test` — the outer worker runs `rubocop -a` before committing).",
       "- Output a concise summary of the sketch created and verified."
     ].join("\n");

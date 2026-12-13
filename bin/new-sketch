@@ -11,15 +11,18 @@ ROOT = Studio::ROOT
 VALID_TYPES = %w[generative object interactive].freeze
 VALID_PRESETS = Studio::Stage.preset_names.map(&:to_s).freeze
 
-options = { type: "generative", preset: "square" }
+options = { type: "generative", preset: "square", collections: nil }
 parser = OptionParser.new do |o|
   o.banner = "Usage: bin/new-sketch <slug> [--type generative|object|interactive] " \
-             "[--preset #{VALID_PRESETS.join('|')}]"
-  o.on("-t", "--type TYPE", VALID_TYPES, "Template type (#{VALID_TYPES.join(', ')})") do |t|
+             "[--preset #{VALID_PRESETS.join('|')}] [--collections \"Name1, Name2\"]"
+  o.on("-t", "--type TYPE", VALID_TYPES, "Starter code template (#{VALID_TYPES.join(', ')})") do |t|
     options[:type] = t
   end
   o.on("-p", "--preset PRESET", VALID_PRESETS, "Stage preset (#{VALID_PRESETS.join(', ')})") do |p|
     options[:preset] = p
+  end
+  o.on("-c", "--collections LIST", "Comma-separated gallery collections") do |c|
+    options[:collections] = c
   end
   o.on("-h", "--help", "Show help") do
     puts o
@@ -44,6 +47,8 @@ scale = spec[:scale]
 output_w = paper_w * scale
 output_h = paper_h * scale
 date = Date.today.iso8601
+collections_parts = options[:collections].to_s.split(",").map(&:strip).reject(&:empty?)
+collections_line = collections_parts.empty? ? nil : collections_parts.join(", ")
 
 target_dir = File.join(ROOT, "sketches", slug)
 if Dir.exist?(target_dir)

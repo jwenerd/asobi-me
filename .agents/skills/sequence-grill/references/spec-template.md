@@ -2,6 +2,7 @@
 
 `Studio::SiteBuilder.parse_spec` and `load_sequence_entry` (`lib/studio/site_builder.rb`) read these exact markers to populate GitHub Pages gallery cards (deriving final pixel dimensions from `.preview-meta.json` when exported and falling back to `- **Canvas / Paper**: \`[W, H]\``):
 - Title: first `# ...` heading (`^#\s+(.+)$`)
+- Collections (optional): `- **Collections**: <Comma, Separated, Names>` (omit for untagged `Other` pieces)
 - Created: `- **Created**: YYYY-MM-DD`
 - Status: `- **Status**: Spec Ready` (updated to `Active` by `sequence-build` after QA)
 - Canvas / Paper: `- **Canvas / Paper**: \`[W, H]\`` (must include `[W, H]`)
@@ -11,6 +12,7 @@
 # <NN> — <Title>
 
 - **Slug**: `<NN>-<slug>`
+- **Collections**: <Comma, Separated, Names> <!-- optional: omit for untagged Other pieces -->
 - **Preset**: `<reel|widescreen|square|landscape|classic|custom>` (`[W, H]` → `<OutW>×<OutH>`, `<fps>` fps)
 - **Canvas / Paper**: `[W, H]` (<aspect ratio & safe-zone notes>)
 - **FPS**: `30`

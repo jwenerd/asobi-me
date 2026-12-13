@@ -78,5 +78,9 @@ build = Studio::SiteBuilder.build(out_dir: options[:out_dir], only_slug:)
 rel_out = build.out_dir.sub("#{Studio::ROOT}/", "")
 puts "[site] built #{build.sketches.size} sketch(es), #{build.sequences.size} sequence(s) -> #{rel_out}/"
 build.entries.each do |entry|
-  puts "  - #{entry.slug} (#{entry.category}, #{entry.kind_label})"
+  puts "  - #{entry.slug} (#{entry.entry_type}, #{entry.kind_label})"
+end
+if build.collections.any?
+  summary = build.collections.map { |c| "#{c.name} (#{c.count})" }.join(", ")
+  puts "[collections] #{summary}"
 end

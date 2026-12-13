@@ -1,6 +1,9 @@
 # <%= title %>
 
 - **Slug**: `<%= slug %>`
+<% if defined?(collections_line) && collections_line -%>
+- **Collections**: <%= collections_line %>
+<% end -%>
 - **Preset**: `<%= preset %>` (`reel`: 1080×1920, `widescreen`: 1920×1080, `square`: 1080×1080)
 - **FPS**: `30`
 - **Duration**: `11.0s` (`330` frames — update when scenes or transitions change)

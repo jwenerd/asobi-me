@@ -51,7 +51,7 @@ Run these lookups silently first so you never ask about settled facts or repo co
 3. **Visual Direction (2D Dimensionality, Silhouettes, Palettes & Grain)**: Explicitly settle **dimensionality** (pure flat 2D lineless `.colored(fill)` with zero highlights/shading vs. flat line-and-fill `.colored(fill).stroke(...)` vs. shaded/layered), **hero subject construction** (e.g., geometric abstraction vs. branching skeleton + individual leaves; iconic side-profile vs. front-facing silhouettes), per-scene 6-digit hex backgrounds and palettes, and paper `grain` (`false` or `0.01..0.05`).
 4. **Scene Breakdown & Transition Strategy**: Built-in bridges (`:choreography` Tier 2, `:swarm_morph` Tier 3, `:camera` pan/zoom, `:crossfade`, `:cut`) vs custom `Studio::Sequence::Transition` subclass for persistent anchored world continuity.
 5. **Pacing, Frame Budget & Loops**: Scene durations, `loops:` counts, bridge durations, `fps` (default `30`), and total seconds/frame count.
-6. **Slug, Title, Poster Frame & Export Targets**: Auto-numbered `<NN>-<slug>`, `poster: { scene:, t: }` gallery thumbnail moment, HTML timeline preview (`preview.html`) + gallery player (`player.html`) + `preview.svg`, and whether to render the final MP4 (`bin/render-sequence`).
+6. **Slug, Title, Collections, Poster Frame & Export Targets**: Auto-numbered `<NN>-<slug>`, optional `- **Collections**:` tags (scan existing `sketches/*/SPEC.md` and `sequences/*/SPEC.md` `- **Collections**:` values first so matching themes reuse existing collection names, or omit for one-off `Other` pieces), `poster: { scene:, t: }` gallery thumbnail moment, HTML timeline preview (`preview.html`) + gallery player (`player.html`) + `preview.svg`, and whether to render the final MP4 (`bin/render-sequence`).
 
 ## Step 3 — Write `sequences/<NN>-<slug>/SPEC.md` Only
 
@@ -60,6 +60,7 @@ Run these lookups silently first so you never ask about settled facts or repo co
 3. Verify every `Studio::SiteBuilder.parse_spec` field matches its expected syntax:
    - `# <NN> — <Title>`
    - `- **Slug**: \`<NN>-<slug>\``
+   - `- **Collections**: <Comma, Separated, Names>` *(optional — omit completely for untagged `Other` pieces)*
    - `- **Preset**: \`<preset>\` (\`[W, H]\` → \`OutW×OutH\`, \`30\` fps)` (or custom `paper:` note)
    - `- **Canvas / Paper**: \`[W, H]\`` (must contain `[W, H]`)
    - `- **FPS**: \`30\``
