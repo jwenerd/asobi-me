@@ -1,6 +1,7 @@
 # 06 — Kawaii Dragonfruit Hi Liz Dance
 
 - **Slug**: `06-kawaii-dragonfruit-hi-liz-dance`
+- **Collections**: Characters, Kawaii
 - **Preset**: `square` (`[360, 360]` → `1080×1080`, `30` fps)
 - **Canvas / Paper**: `[360, 360]` (1:1 Square, `scale: 3`)
 - **FPS**: `30`

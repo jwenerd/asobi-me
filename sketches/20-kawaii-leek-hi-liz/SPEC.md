@@ -1,7 +1,7 @@
 # 20 — Kawaii Leek Says Hi Liz
 
 - **Slug**: `20-kawaii-leek-hi-liz`
-- **Category**: `generative`
+- **Collections**: Characters, Kawaii
 - **Created**: 2026-12-07
 - **Status**: Active
 

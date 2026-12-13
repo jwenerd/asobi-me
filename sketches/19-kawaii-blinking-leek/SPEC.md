@@ -1,7 +1,7 @@
 # 19 — Kawaii Blinking Leek
 
 - **Slug**: `19-kawaii-blinking-leek`
-- **Category**: `generative`
+- **Collections**: Characters, Kawaii
 - **Created**: 2026-12-07
 - **Status**: Active
 

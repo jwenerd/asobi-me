@@ -48,6 +48,9 @@
           <h1><span class="hl-underline"><%= h(entry.title) %></span></h1>
           <div class="badges">
             <span class="badge badge--sequence">sequence</span>
+            <% entry.collections.each do |col| -%>
+            <a class="badge badge--collection" href="../../?collection=<%= h(col.slug) %>"><%= h(col.name) %></a>
+            <% end -%>
             <span class="badge"><%= h(entry.kind_label) %></span>
             <% if entry.dimensions_label -%>
             <span class="badge"><%= h(entry.dimensions_label) %></span>

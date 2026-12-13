@@ -43,9 +43,9 @@ Run these lookups silently first so you never ask about settled facts or repo co
 1. **Concept, Focal Point & Hero Moment**: Fresh concept vs. branching an existing sketch; foreground/midground/background hierarchy; signature once-per-loop beat or focal interaction.
 2. **Canvas, Aspect Ratio & Safe Zones**: `[360, 360]` (1:1), `[400, 300]` (4:3), `[480, 270]` / `[360, 200]` (16:9), or `[270, 480]` (9:16 Reel/Story with safe-zone margins).
 3. **Visual Direction (Palette, Ground & Effects)**: `Studio::Palettes` preset or custom hexes, background (`:night`, `:ink`, `:paper`, `:charcoal`, `:void`, or custom hex), and effects (`glowing`, `blurred`, `blended`, `shadowed`, `grain: true`).
-4. **Motion, Loop Rhythm & Category**: Static vs. looping motion, duration (`duration * 30 <= 900` frames), seamless loop seam strategy, and category (`generative`, `object`, or `interactive`).
+4. **Motion & Loop Rhythm**: Static vs. looping motion, duration (`duration * 30 <= 900` frames), and seamless loop seam strategy.
 5. **Interactivity & Audio**: None vs. pointer/keyboard (`when_clicked`, `while_hovered`, `when_pressed`, `by(:mouse_x)`/`by(:mouse_y)`), `:mic` or `play "track.mp3"` + `on_beat`, and optional `sounding(...)`.
-6. **Slug, Title & Export Targets**: Auto-numbered `<NN>-<slug>`, standalone `.html`, `--at <seconds>` hero SVG keyframe, and optional MP4/GIF targets.
+6. **Slug, Title, Collections & Export Targets**: Auto-numbered `<NN>-<slug>`, optional `- **Collections**:` tags (scan existing `sketches/*/SPEC.md` and `sequences/*/SPEC.md` `- **Collections**:` values first so matching themes reuse existing collection names, or omit for one-off `Other` pieces), standalone `.html`, `--at <seconds>` hero SVG keyframe, and optional MP4/GIF targets.
 
 ## Step 3 — Write `sketches/<NN>-<slug>/SPEC.md` Only
 
@@ -54,7 +54,7 @@ Run these lookups silently first so you never ask about settled facts or repo co
 3. Verify every `Studio::SiteBuilder.parse_spec` field matches its expected syntax:
    - `# <NN> — <Title>`
    - `- **Slug**: \`<NN>-<slug>\``
-   - `- **Category**: \`generative|object|interactive\``
+   - `- **Collections**: <Comma, Separated, Names>` *(optional — omit completely for untagged `Other` pieces)*
    - `- **Created**: YYYY-MM-DD`
    - `- **Status**: Spec Ready`
    - `- **Canvas / Paper**: \`[W, H]\`` (must contain `[W, H]`)

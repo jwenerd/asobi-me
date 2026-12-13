@@ -1,7 +1,7 @@
 # 18 — Saguaro & Landing Bird
 
 - **Slug**: `18-saguaro-bird`
-- **Category**: `generative`
+- **Collections**: Botanical, Desert
 - **Created**: 2026-12-07
 - **Status**: Active
 

@@ -1,7 +1,6 @@
 # 32 — Pinball Flippers
 
 - **Slug**: `32-pinball-flippers`
-- **Category**: `object`
 - **Created**: 2026-12-11
 - **Status**: Active
 - **Canvas / Paper**: `[300, 400]`

@@ -1,7 +1,7 @@
 # 12 — Monstera Breeze
 
 - **Slug**: `12-monstera-breeze`
-- **Category**: `generative`
+- **Collections**: Botanical
 - **Created**: 2026-12-05
 - **Status**: Active
 

@@ -1,7 +1,6 @@
 # 21 — Art Deco Traffic Cone
 
 - **Slug**: `21-art-deco-traffic-cone`
-- **Category**: `generative`
 - **Created**: 2026-12-07
 - **Status**: Active
 

@@ -1,7 +1,6 @@
 # 24 — Yogurt in a Cup
 
 - **Slug**: `24-yogurt-in-a-cup`
-- **Category**: `generative`
 - **Created**: 2026-12-10
 - **Status**: Active
 

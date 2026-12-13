@@ -1,7 +1,7 @@
 # 28 — Retinal Buzz
 
 - **Slug**: `28-retinal-buzz`
-- **Category**: `generative`
+- **Collections**: Harsh Noise
 - **Created**: 2026-12-11
 - **Status**: Active
 - **Canvas / Paper**: `[360, 360]`

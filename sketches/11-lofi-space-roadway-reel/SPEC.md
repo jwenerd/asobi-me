@@ -1,7 +1,7 @@
 # 11 — Lofi Space Roadway (Instagram Reel 9:16)
 
 - **Slug**: `11-lofi-space-roadway-reel`
-- **Category**: `generative`
+- **Collections**: Space
 - **Created**: 2026-12-04
 - **Status**: Active Live Session
 

@@ -1,7 +1,7 @@
 # 23 — Daydream Turtle
 
 - **Slug**: `23-daydream-turtle`
-- **Category**: `generative`
+- **Collections**: Characters
 - **Created**: 2026-12-09
 - **Status**: Active
 

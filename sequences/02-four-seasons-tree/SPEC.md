@@ -1,6 +1,7 @@
 # 02 — Four Seasons Tree
 
 - **Slug**: `02-four-seasons-tree`
+- **Collections**: Botanical
 - **Preset**: `reel` (`[270, 480]` → `1080×1920`, `30` fps)
 - **Canvas / Paper**: `[270, 480]` (9:16 Instagram Reel, `scale: 4`)
 - **FPS**: `30`

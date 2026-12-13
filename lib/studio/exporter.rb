@@ -84,7 +84,7 @@ module Studio
         outputs << svg_path
       end
 
-      write_cache_meta(meta_path, digest, outputs)
+      write_cache_meta(meta_path, digest, outputs, interactive: is_interactive)
 
       Result.new(slug:, sketch_path: path, outputs:, cached: false)
     ensure
@@ -176,11 +176,12 @@ module Studio
       nil
     end
 
-    def write_cache_meta(meta_path, digest, outputs)
+    def write_cache_meta(meta_path, digest, outputs, interactive: is_interactive)
       payload = {
         "version" => CACHE_VERSION,
         "digest" => digest,
         "outputs" => outputs.map { |p| File.basename(p) },
+        "interactive" => interactive,
         "exported_at" => Time.now.utc.iso8601
       }
       File.write(meta_path, "#{JSON.pretty_generate(payload)}\n", encoding: "UTF-8")

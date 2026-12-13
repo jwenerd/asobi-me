@@ -1,7 +1,7 @@
 # 26 — Jellyfish Drift
 
 - **Slug**: `26-jellyfish-drift`
-- **Category**: `generative`
+- **Collections**: Ocean
 - **Created**: 2026-12-11
 - **Status**: Active
 - **Canvas / Paper**: `[270, 480]`
@@ -41,7 +41,7 @@ A solitary hand-drawn jellyfish drifts through open, floorless plum-indigo water
 
 ## Interactivity & Audio
 
-- **Interactivity**: None (`Category: generative`).
+- **Interactivity**: None.
 - **Audio & Sound**: None.
 
 ## Export Targets

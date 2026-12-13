@@ -1,7 +1,7 @@
 # 30 — Nested Kinetic Sway
 
 - **Slug**: `30-nested-kinetic-sway`
-- **Category**: `generative`
+- **Collections**: Geometric & Fields
 - **Created**: 2026-12-11
 - **Status**: Active
 - **Canvas / Paper**: `[360, 360]`

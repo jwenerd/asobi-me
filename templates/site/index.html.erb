@@ -56,25 +56,80 @@
       </div>
 
       <div class="studio-ledger" aria-label="Catalog summary">
-        <span>PLATES: <b><%= entries.size.to_s.rjust(2, "0") %></b></span>
+        <span>PLATES: <b id="plate-count"><%= entries.size.to_s.rjust(2, "0") %></b></span>
         <span>ORDER: <b>RECENT</b></span>
         <span>MODE: <b>PLAY</b></span>
       </div>
     </header>
 
-    <% if categories.size > 1 -%>
-    <nav class="filter-bar" aria-label="Filter sketches by category">
-      <span class="filter-label">Index:</span>
-      <button type="button" class="filter-pill" data-filter="all" aria-pressed="true">all (<%= entries.size %>)</button>
-      <% categories.each do |cat| -%>
-      <button type="button" class="filter-pill" data-filter="<%= h(cat) %>" aria-pressed="false"><%= h(cat) %></button>
+    <% if collections.any? || has_sequences -%>
+    <div class="catalog-toolbar">
+      <% if collections.any? -%>
+      <nav class="collection-nav" aria-label="Filter catalog by collection">
+        <details class="collection-dropdown" id="collection-dropdown">
+          <summary
+            class="filter-pill collection-dropdown-trigger"
+            id="collection-dropdown-trigger"
+            data-default-label="Collections: All (<%= entries.size %>) ▾"
+          >Collections: All (<%= entries.size %>) ▾</summary>
+          <div class="collection-popover" role="group" aria-label="Collections">
+            <button
+              type="button"
+              class="collection-popover-item"
+              data-collection="all"
+              data-label="All (<%= entries.size %>)"
+              aria-pressed="true"
+            >
+              <span>All</span>
+              <span class="pill-count">(<%= entries.size %>)</span>
+            </button>
+            <% named_collections.each do |col| -%>
+            <button
+              type="button"
+              class="collection-popover-item"
+              data-collection="<%= h(col.slug) %>"
+              data-label="<%= h("#{col.name} (#{col.count})") %>"
+              aria-pressed="false"
+            >
+              <span><%= h(col.name) %></span>
+              <span class="pill-count">(<%= col.count %>)</span>
+            </button>
+            <% end -%>
+            <% if other_collection -%>
+            <hr class="collection-popover-sep">
+            <button
+              type="button"
+              class="collection-popover-item"
+              data-collection="<%= h(other_collection.slug) %>"
+              data-label="<%= h("#{other_collection.name} (#{other_collection.count})") %>"
+              aria-pressed="false"
+            >
+              <span><%= h(other_collection.name) %></span>
+              <span class="pill-count">(<%= other_collection.count %>)</span>
+            </button>
+            <% end -%>
+          </div>
+        </details>
+      </nav>
       <% end -%>
-    </nav>
+
+      <% if has_sequences -%>
+      <div class="type-filter-group" role="group" aria-label="Filter by format">
+        <button type="button" class="filter-pill" data-type-filter="all" aria-pressed="true">all</button>
+        <button type="button" class="filter-pill" data-type-filter="sketch" aria-pressed="false">sketches</button>
+        <button type="button" class="filter-pill" data-type-filter="sequence" aria-pressed="false">sequences</button>
+      </div>
+      <% end -%>
+    </div>
     <% end -%>
 
     <main class="gallery-grid" id="gallery">
       <% entries.each do |entry| -%>
-      <article class="card" data-category="<%= h(entry.category) %>">
+      <article
+        class="card"
+        data-type="<%= h(entry.entry_type) %>"
+        data-collections="<%= h(entry.collection_filter_tokens) %>"
+      >
         <div class="card-aperture">
           <% if entry.has_svg -%>
           <img
@@ -92,11 +147,22 @@
         <header>
           <div class="card-index-row">
             <span class="fig-num"><%= h(entry.ref_label) %></span>
-            <span class="badge badge--<%= h(entry.category) %>"><%= h(entry.category) %></span>
+            <span class="badge badge--<%= h(entry.entry_type) %>"><%= h(entry.entry_type) %></span>
           </div>
           <h2>
             <a class="card-link" href="./<%= h(entry.url_path) %>"><span class="hl-underline--hover"><%= h(entry.title) %></span></a>
           </h2>
+          <% unless entry.collections.empty? -%>
+          <div class="card-collections" aria-label="Collections">
+            <% entry.collections.each do |col| -%>
+            <button
+              type="button"
+              class="card-collection-chip"
+              data-collection-trigger="<%= h(col.slug) %>"
+            ><%= h(col.name) %></button>
+            <% end -%>
+          </div>
+          <% end -%>
         </header>
 
         <p class="card-concept"><%= h(entry.concept.empty? ? (entry.sequence? ? "Multi-scene looping Ruby sequence powered by asobi." : "Interactive Ruby sketch powered by asobi.") : entry.concept) %></p>
@@ -117,6 +183,11 @@
       <% end -%>
     </main>
 
+    <div class="gallery-empty" id="gallery-empty" hidden role="status" aria-live="polite">
+      <p>No plates match this filter combination.</p>
+      <button type="button" class="btn" id="reset-filters-btn">Reset filters</button>
+    </div>
+
     <footer class="site-footer">
       <span>Built automatically from <code>sketches/</code><% if has_sequences %> &amp; <code>sequences/</code><% end %> with <code>asobi</code>.</span>
       <span>■ ◇ ○ △ · Updated <%= h(built_at) %></span>
@@ -125,18 +196,150 @@
 
   <script>
     (() => {
-      const buttons = document.querySelectorAll(".filter-pill");
+      const toolbar = document.querySelector(".catalog-toolbar");
+      const collectionButtons = document.querySelectorAll("[data-collection]");
+      const typeButtons = document.querySelectorAll("[data-type-filter]");
       const cards = document.querySelectorAll("#gallery > .card");
+      const emptyState = document.getElementById("gallery-empty");
+      const resetBtn = document.getElementById("reset-filters-btn");
+      const plateCount = document.getElementById("plate-count");
+      const dropdown = document.getElementById("collection-dropdown");
+      const dropdownTrigger = document.getElementById("collection-dropdown-trigger");
+      const chipTriggers = document.querySelectorAll(".card-collection-chip[data-collection-trigger]");
 
-      buttons.forEach((btn) => {
+      const validCollections = new Set(["all"]);
+      collectionButtons.forEach((btn) => validCollections.add(btn.dataset.collection));
+      const validTypes = new Set(["all", "sketch", "sequence"]);
+
+      const params = new URLSearchParams(window.location.search);
+      const initialCollection = (params.get("collection") || "all").toLowerCase();
+      const initialType = (params.get("type") || "all").toLowerCase();
+
+      const state = {
+        collection: validCollections.has(initialCollection) ? initialCollection : "all",
+        type: validTypes.has(initialType) ? initialType : "all"
+      };
+
+      const closeDropdown = () => {
+        if (dropdown) dropdown.open = false;
+      };
+
+      const applyFilters = ({ syncUrl }) => {
+        let visible = 0;
+        const total = cards.length;
+
+        cards.forEach((card) => {
+          const cardCols = (card.dataset.collections || "").split(/\s+/).filter(Boolean);
+          const matchCol = state.collection === "all" || cardCols.includes(state.collection);
+          const matchType = state.type === "all" || card.dataset.type === state.type;
+          const show = matchCol && matchType;
+          card.hidden = !show;
+          if (show) visible += 1;
+        });
+
+        if (emptyState) emptyState.hidden = visible > 0;
+
+        if (plateCount) {
+          const totalStr = String(total).padStart(2, "0");
+          const visibleStr = String(visible).padStart(2, "0");
+          plateCount.textContent = state.collection === "all" && state.type === "all"
+            ? totalStr
+            : `${visibleStr} / ${totalStr}`;
+        }
+
+        collectionButtons.forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(btn.dataset.collection === state.collection));
+        });
+
+        typeButtons.forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(btn.dataset.typeFilter === state.type));
+        });
+
+        if (dropdown && dropdownTrigger) {
+          const activeItem = Array.from(collectionButtons).find(
+            (item) => item.dataset.collection === state.collection && state.collection !== "all"
+          );
+
+          if (activeItem) {
+            dropdownTrigger.dataset.active = "true";
+            dropdownTrigger.textContent = `Collections: ${activeItem.dataset.label} ▾`;
+          } else {
+            delete dropdownTrigger.dataset.active;
+            dropdownTrigger.textContent = dropdownTrigger.dataset.defaultLabel;
+          }
+        }
+
+        if (syncUrl) {
+          const nextUrl = new URL(window.location.href);
+          if (state.collection === "all") {
+            nextUrl.searchParams.delete("collection");
+          } else {
+            nextUrl.searchParams.set("collection", state.collection);
+          }
+          if (state.type === "all") {
+            nextUrl.searchParams.delete("type");
+          } else {
+            nextUrl.searchParams.set("type", state.type);
+          }
+          window.history.replaceState(null, "", nextUrl);
+        }
+      };
+
+      collectionButtons.forEach((btn) => {
         btn.addEventListener("click", () => {
-          const filter = btn.dataset.filter;
-          buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
-          cards.forEach((card) => {
-            card.hidden = filter !== "all" && card.dataset.category !== filter;
-          });
+          state.collection = btn.dataset.collection;
+          applyFilters({ syncUrl: true });
+          closeDropdown();
         });
       });
+
+      typeButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.type = btn.dataset.typeFilter;
+          applyFilters({ syncUrl: true });
+        });
+      });
+
+      chipTriggers.forEach((chip) => {
+        chip.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const targetCol = chip.dataset.collectionTrigger;
+          if (!validCollections.has(targetCol)) return;
+          state.collection = targetCol;
+          applyFilters({ syncUrl: true });
+          closeDropdown();
+          if (toolbar && toolbar.getBoundingClientRect().top < 0) {
+            toolbar.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }
+        });
+      });
+
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          state.collection = "all";
+          state.type = "all";
+          applyFilters({ syncUrl: true });
+          closeDropdown();
+        });
+      }
+
+      if (dropdown) {
+        document.addEventListener("click", (e) => {
+          if (dropdown.open && !dropdown.contains(e.target)) {
+            closeDropdown();
+          }
+        });
+
+        document.addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && dropdown.open) {
+            closeDropdown();
+            dropdownTrigger?.focus();
+          }
+        });
+      }
+
+      applyFilters({ syncUrl: false });
 
       const readout = document.getElementById("xy-readout");
       if (readout) {

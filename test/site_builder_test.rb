@@ -144,7 +144,13 @@ class SiteBuilderTest < Minitest::Test
       assert_includes index_html, 'target="_blank"'
       assert_includes index_html, 'rel="noopener noreferrer"'
       assert_includes index_html, 'class="lab-bar-repo-icon"'
-      assert_includes index_html, 'data-filter="sequence"'
+      assert_includes index_html, 'data-type-filter="sequence"'
+      assert_includes index_html, 'data-type="sequence"'
+      assert_includes index_html, 'data-type="sketch"'
+      assert_includes index_html, "badge--sketch"
+      assert_includes index_html, "badge--sequence"
+      refute_includes index_html, "data-category"
+      refute_includes index_html, "badge--generative"
       assert_includes index_html, "SEQ. 02"
       assert_includes index_html, "FIG. 01"
       assert_includes index_html, "https://example.test/manifest.json"
@@ -168,9 +174,10 @@ class SiteBuilderTest < Minitest::Test
       assert_includes sketch_html,
                       '<span class="hex-swatch" style="--swatch: #1d4ed8" aria-hidden="true"></span>"#1d4ed8"'
       assert_includes sketch_html, '<div class="spec-prose">'
+      assert_includes sketch_html, 'class="badge badge--sketch"'
       assert_includes sketch_html, "<h1>01 — Demo Sketch</h1>"
       assert_includes sketch_html, "<h2>Concept</h2>"
-      assert_includes sketch_html, "<li><strong>Category</strong>: <code>generative</code></li>"
+      assert_includes sketch_html, "<li><strong>Slug</strong>: <code>01-demo-sketch</code></li>"
       refute_includes sketch_html, '<pre class="spec-block">'
 
       seq_dir = File.join(site_dir, "sequences", "02-demo-sequence")
@@ -541,6 +548,228 @@ class SiteBuilderTest < Minitest::Test
     end
   end
 
+  def test_parse_spec_extracts_and_normalizes_collections
+    spec_text = <<~MD
+      # 01 — Test Piece
+
+      - **Slug**: `01-test-piece`
+      - **Collections**: Characters, Kawaii, `Harsh Noise`, Botanical, botanical, none, n/a, -, other, ""
+      - **Created**: 2026-12-01
+
+      ## Concept
+      Collection: ShouldBeIgnored, AnotherIgnored
+      - **Collections**: IgnoredInProse
+
+      ## Notes
+      - **Collection**: AlsoIgnored
+    MD
+
+    parsed = Studio::SiteBuilder.parse_spec(spec_text, slug: "01-test-piece")
+    assert_equal %w[characters kawaii harsh-noise botanical], parsed[:collections].map(&:slug)
+    assert_equal ["Characters", "Kawaii", "Harsh Noise", "Botanical"], parsed[:collections].map(&:name)
+
+    single = Studio::SiteBuilder.parse_spec("- **Collection**: botanical\n", slug: "single")
+    assert_equal ["botanical"], single[:collections].map(&:slug)
+    assert_equal ["botanical"], single[:collections].map(&:name)
+
+    colon_inside = Studio::SiteBuilder.parse_spec("- **Collections:** Desert, Botanical\n", slug: "colon-inside")
+    assert_equal %w[desert botanical], colon_inside[:collections].map(&:slug)
+    assert_equal %w[Desert Botanical], colon_inside[:collections].map(&:name)
+  end
+
+  def test_sketch_mp4_eligibility_uses_interactivity_not_category
+    Dir.mktmpdir do |root|
+      sketches_dir = File.join(root, "sketches")
+      exports_dir = File.join(root, "exports")
+
+      # 1. Interactive flagged in .export-meta.json
+      write_stub_sketch(sketches_dir, exports_dir, slug: "01-meta-interactive", created: "2026-12-01", has_html: true)
+      File.write(
+        File.join(exports_dir, "01-meta-interactive", Studio::Exporter::META_FILENAME),
+        JSON.generate("digest" => "abc", "outputs" => ["01-meta-interactive.html"], "interactive" => true),
+        encoding: "UTF-8"
+      )
+
+      # 2. Legacy .export-meta.json without interactive key, fallback to source regex
+      write_stub_sketch(
+        sketches_dir, exports_dir,
+        slug: "02-source-interactive", created: "2026-12-02", has_html: true,
+        source_code: "show circle(10).on_beat(:mic)\n"
+      )
+      File.write(
+        File.join(exports_dir, "02-source-interactive", Studio::Exporter::META_FILENAME),
+        JSON.generate("digest" => "def", "outputs" => ["02-source-interactive.html"]),
+        encoding: "UTF-8"
+      )
+
+      # 3. Non-interactive looping sketch with HTML
+      write_stub_sketch(
+        sketches_dir, exports_dir,
+        slug: "03-looping-non-interactive", created: "2026-12-03", has_html: true,
+        source_code: "show circle(10).spin(every: 4)\n"
+      )
+
+      # 4. Static SVG-only sketch
+      write_stub_sketch(sketches_dir, exports_dir, slug: "04-static-svg", created: "2026-12-04", has_html: false)
+
+      entries = %w[01-meta-interactive 02-source-interactive 03-looping-non-interactive 04-static-svg].map do |slug|
+        Studio::SiteBuilder.load_entry(File.join(sketches_dir, slug, "sketch.rb"), exports_dir:)
+      end
+
+      refute entries[0].mp4_eligible?
+      assert entries[0].interactive?
+      refute entries[1].mp4_eligible?
+      assert entries[1].interactive?
+      assert entries[2].mp4_eligible?
+      refute entries[2].interactive?
+      refute entries[3].mp4_eligible?
+    end
+  end
+
+  def test_site_builder_orders_collections_by_newest_active_member_in_dropdown
+    Dir.mktmpdir do |root|
+      sketches_dir = File.join(root, "sketches")
+      sequences_dir = File.join(root, "sequences")
+      exports_dir = File.join(root, "exports")
+      site_dir = File.join(root, "_site")
+
+      # 8 named collections + 1 untagged piece; col1 has both an old and the newest piece.
+      write_stub_sketch(sketches_dir, exports_dir, slug: "01-old-c1", created: "2026-11-01", collections: "Col One")
+      write_stub_sketch(sketches_dir, exports_dir, slug: "02-c2", created: "2026-12-02", collections: "Col Two")
+      write_stub_sketch(sketches_dir, exports_dir, slug: "03-c3", created: "2026-12-03", collections: "Col Three")
+      write_stub_sketch(sketches_dir, exports_dir, slug: "04-c4", created: "2026-12-04", collections: "Col Four")
+      write_stub_sketch(sketches_dir, exports_dir, slug: "05-c5", created: "2026-12-05", collections: "Col Five")
+      write_stub_sketch(sketches_dir, exports_dir, slug: "06-c6", created: "2026-12-06", collections: "Col Six")
+      write_stub_sketch(sketches_dir, exports_dir, slug: "07-c7", created: "2026-12-07", collections: "Col Seven")
+      write_stub_sketch(sketches_dir, exports_dir, slug: "08-c8", created: "2026-12-08", collections: "Col Eight")
+      write_stub_sketch(sketches_dir, exports_dir, slug: "09-untagged", created: "2026-12-09")
+      write_stub_sequence(
+        sequences_dir, exports_dir,
+        slug: "10-newest-c1-multi", created: "2026-12-10", collections: "Characters, Kawaii, Col One"
+      )
+
+      build = Studio::SiteBuilder.build(out_dir: site_dir, sketches_dir:, sequences_dir:, exports_dir:)
+
+      expected_order = %w[
+        col-one characters kawaii col-eight col-seven col-six col-five col-four col-three col-two other
+      ]
+      assert_equal expected_order, build.collections.map(&:slug)
+      assert build.collections.last.other?
+
+      index_html = File.read(File.join(site_dir, "index.html"), encoding: "UTF-8")
+      dropdown_html = index_html[%r{<details class="collection-dropdown"[^>]*>(.*?)</details>}m, 1]
+      type_html = index_html[%r{<div class="type-filter-group"[^>]*>(.*?)</div>}m, 1]
+
+      assert dropdown_html
+      assert type_html
+      refute_includes index_html, "collection-pills-track"
+      assert_includes dropdown_html, "Collections: All (10) ▾"
+      assert_includes dropdown_html, 'data-collection="all"'
+      assert_includes dropdown_html, '<hr class="collection-popover-sep">'
+
+      dropdown_slugs = dropdown_html.scan(/data-collection="([^"]+)"/).flatten
+      assert_equal ["all", *expected_order], dropdown_slugs
+
+      assert_includes type_html, 'class="filter-pill" data-type-filter="all"'
+      assert_includes type_html, 'class="filter-pill" data-type-filter="sketch"'
+      assert_includes type_html, 'class="filter-pill" data-type-filter="sequence"'
+
+      assert_includes index_html, 'data-collections="characters kawaii col-one"'
+      assert_includes index_html, 'data-collections="other"'
+      assert_includes index_html, 'data-collection-trigger="col-one"'
+
+      untagged_card = index_html[%r{<article[^>]*data-collections="other".*?</article>}m]
+      assert untagged_card
+      refute_includes untagged_card, "card-collections"
+    end
+  end
+
+  def test_site_builder_omits_other_in_dropdown_when_all_tagged
+    Dir.mktmpdir do |root|
+      sketches_dir = File.join(root, "sketches")
+      sequences_dir = File.join(root, "sequences")
+      exports_dir = File.join(root, "exports")
+      site_dir = File.join(root, "_site")
+
+      write_stub_sketch(sketches_dir, exports_dir, slug: "01-alpha", created: "2026-12-01", collections: "Alpha")
+      write_stub_sketch(sketches_dir, exports_dir, slug: "02-beta", created: "2026-12-02", collections: "Beta")
+      write_stub_sketch(sketches_dir, exports_dir, slug: "03-untagged", created: "2026-12-03")
+
+      build = Studio::SiteBuilder.build(out_dir: site_dir, sketches_dir:, sequences_dir:, exports_dir:)
+      index_html = File.read(File.join(site_dir, "index.html"), encoding: "UTF-8")
+
+      assert_equal %w[beta alpha other], build.collections.map(&:slug)
+      assert_includes index_html, '<details class="collection-dropdown"'
+      assert_includes index_html, 'data-collection="other"'
+      assert_includes index_html, '<hr class="collection-popover-sep">'
+
+      # Tag the remaining untagged piece and rebuild -> Other disappears completely
+      write_stub_sketch(sketches_dir, exports_dir, slug: "03-untagged", created: "2026-12-03", collections: "Gamma")
+      build_all_tagged = Studio::SiteBuilder.build(out_dir: site_dir, sketches_dir:, sequences_dir:, exports_dir:)
+      index_all_tagged = File.read(File.join(site_dir, "index.html"), encoding: "UTF-8")
+
+      assert_equal %w[gamma beta alpha], build_all_tagged.collections.map(&:slug)
+      refute_includes index_all_tagged, 'data-collection="other"'
+      refute_includes index_all_tagged, '<hr class="collection-popover-sep">'
+    end
+  end
+
+  def test_site_builder_normalizes_collection_casing_across_pieces
+    Dir.mktmpdir do |root|
+      sketches_dir = File.join(root, "sketches")
+      sequences_dir = File.join(root, "sequences")
+      exports_dir = File.join(root, "exports")
+      site_dir = File.join(root, "_site")
+
+      write_stub_sketch(sketches_dir, exports_dir, slug: "01-lower", created: "2026-12-01", collections: "botanical")
+      write_stub_sketch(sketches_dir, exports_dir, slug: "02-title", created: "2026-12-02", collections: "Botanical")
+
+      build = Studio::SiteBuilder.build(out_dir: site_dir, sketches_dir:, sequences_dir:, exports_dir:)
+      assert_equal 1, build.collections.size
+      assert_equal "botanical", build.collections.first.slug
+      assert_equal "Botanical", build.collections.first.name
+      assert_equal 2, build.collections.first.count
+    end
+  end
+
+  def test_detail_pages_link_to_collection_filter_urls
+    Dir.mktmpdir do |root|
+      sketches_dir = File.join(root, "sketches")
+      sequences_dir = File.join(root, "sequences")
+      exports_dir = File.join(root, "exports")
+      site_dir = File.join(root, "_site")
+
+      write_stub_sketch(
+        sketches_dir, exports_dir,
+        slug: "01-tagged-sketch", created: "2026-12-01", collections: "Geometric & Fields"
+      )
+      write_stub_sketch(sketches_dir, exports_dir, slug: "02-untagged-sketch", created: "2026-12-02")
+      write_stub_sequence(
+        sequences_dir, exports_dir,
+        slug: "03-tagged-seq", created: "2026-12-03", collections: "Botanical, Kawaii"
+      )
+
+      Studio::SiteBuilder.build(out_dir: site_dir, sketches_dir:, sequences_dir:, exports_dir:)
+
+      tagged_sketch_html = File.read(
+        File.join(site_dir, "sketches", "01-tagged-sketch", "index.html"), encoding: "UTF-8"
+      )
+      untagged_sketch_html = File.read(
+        File.join(site_dir, "sketches", "02-untagged-sketch", "index.html"), encoding: "UTF-8"
+      )
+      tagged_seq_html = File.read(File.join(site_dir, "sequences", "03-tagged-seq", "index.html"), encoding: "UTF-8")
+
+      assert_includes tagged_sketch_html,
+                      '<a class="badge badge--collection" ' \
+                      'href="../../?collection=geometric-and-fields">Geometric &amp; Fields</a>'
+      refute_includes untagged_sketch_html, "badge--collection"
+      assert_includes tagged_seq_html,
+                      '<a class="badge badge--collection" href="../../?collection=botanical">Botanical</a>'
+      assert_includes tagged_seq_html, '<a class="badge badge--collection" href="../../?collection=kawaii">Kawaii</a>'
+      assert_all_relative_links_resolve(site_dir)
+    end
+  end
+
   private
 
   def init_fixture_git_repo(root)
@@ -564,17 +793,19 @@ class SiteBuilderTest < Minitest::Test
     raise "git commit failed: #{err}" unless status.success?
   end
 
-  def write_stub_sketch(sketches_dir, exports_dir, slug:, created:, updated: nil)
+  def write_stub_sketch(sketches_dir, exports_dir, slug:, created:, updated: nil, collections: nil,
+                        has_html: false, source_code: nil)
     sketch_dir = File.join(sketches_dir, slug)
     FileUtils.mkdir_p(sketch_dir)
-    File.write(File.join(sketch_dir, "sketch.rb"), "show circle(10)\n", encoding: "UTF-8")
+    File.write(File.join(sketch_dir, "sketch.rb"), source_code || "show circle(10)\n", encoding: "UTF-8")
 
+    collections_line = collections ? "- **Collections**: #{collections}\n" : ""
     updated_line = updated ? "- **Updated**: #{updated}\n" : ""
     File.write(File.join(sketch_dir, "SPEC.md"), <<~MD, encoding: "UTF-8")
       # #{slug}
 
-      - **Category**: `generative`
-      - **Created**: #{created}
+      - **Slug**: `#{slug}`
+      #{collections_line}- **Created**: #{created}
       #{updated_line}- **Status**: Stable
       - **Canvas / Paper**: `[200, 200]`
 
@@ -585,19 +816,21 @@ class SiteBuilderTest < Minitest::Test
     export_dir = File.join(exports_dir, slug)
     FileUtils.mkdir_p(export_dir)
     File.write(File.join(export_dir, "#{slug}.svg"), "<svg></svg>", encoding: "UTF-8")
+    File.write(File.join(export_dir, "#{slug}.html"), "<html></html>", encoding: "UTF-8") if has_html
   end
 
-  def write_stub_sequence(sequences_dir, exports_dir, slug:, created:, updated: nil)
+  def write_stub_sequence(sequences_dir, exports_dir, slug:, created:, updated: nil, collections: nil)
     seq_dir = File.join(sequences_dir, slug)
     FileUtils.mkdir_p(seq_dir)
     File.write(File.join(seq_dir, "sequence.rb"), "# stub sequence\n", encoding: "UTF-8")
 
+    collections_line = collections ? "- **Collections**: #{collections}\n" : ""
     updated_line = updated ? "- **Updated**: #{updated}\n" : ""
     File.write(File.join(seq_dir, "SPEC.md"), <<~MD, encoding: "UTF-8")
       # #{slug}
 
       - **Slug**: `#{slug}`
-      - **Created**: #{created}
+      #{collections_line}- **Created**: #{created}
       #{updated_line}- **Status**: Active
 
       ## Concept
@@ -646,7 +879,7 @@ class SiteBuilderTest < Minitest::Test
     File.write(File.join(sketch_dir, "SPEC.md"), <<~MD, encoding: "UTF-8")
       # 01 — Demo Sketch
 
-      - **Category**: `generative`
+      - **Slug**: `01-demo-sketch`
       - **Created**: 2026-12-01
       - **Status**: Stable
       - **Canvas / Paper**: `[200, 200]`
@@ -707,8 +940,9 @@ class SiteBuilderTest < Minitest::Test
         target = match[0]
         next if target.start_with?("http://", "https://", "#", "mailto:", "data:")
 
-        resolved = File.expand_path(target, base_dir)
-        resolved = File.join(resolved, "index.html") if target.end_with?("/")
+        target_path = target.split(/[?#]/, 2).first
+        resolved = File.expand_path(target_path, base_dir)
+        resolved = File.join(resolved, "index.html") if target_path.end_with?("/")
         assert File.file?(resolved), "Broken relative link #{target.inspect} in #{html_file} -> #{resolved}"
       end
     end

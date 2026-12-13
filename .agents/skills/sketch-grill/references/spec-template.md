@@ -2,7 +2,7 @@
 
 `Studio::SiteBuilder.parse_spec` (`lib/studio/site_builder.rb`) parses these exact markers to build GitHub Pages gallery cards:
 - Title: first `# ...` heading (`^#\s+(.+)$`)
-- Category: `- **Category**: \`generative|object|interactive\``
+- Collections (optional): `- **Collections**: <Comma, Separated, Names>` (omit for untagged `Other` pieces)
 - Created: `- **Created**: YYYY-MM-DD`
 - Status: `- **Status**: Spec Ready` (updated to `Active` by `sketch-build` after QA)
 - Canvas: `- **Canvas / Paper**: \`[W, H]\`` (must include `[W, H]`)
@@ -12,7 +12,7 @@
 # <NN> — <Title>
 
 - **Slug**: `<NN>-<slug>`
-- **Category**: `<generative|object|interactive>`
+- **Collections**: <Comma, Separated, Names> <!-- optional: omit for untagged Other pieces -->
 - **Created**: <YYYY-MM-DD>
 - **Status**: Spec Ready
 

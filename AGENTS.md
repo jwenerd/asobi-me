@@ -25,13 +25,13 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
   ```sh
   source /opt/homebrew/opt/chruby/share/chruby/chruby.sh && chruby 3.4.1
   ```
-- Scaffold a new sketch: `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic]`
+- Scaffold a new sketch: `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic] [--collections "Name1, Name2"]`
 - Live preview: `bin/live <slug>` (uses `bundle exec asobi`)
 - Headless export (SVG / HTML for sketches, player / poster SVG for sequences): `bin/export <slug>` (or `bin/export` for all; supports `--force` and `--prune`)
 - Build static GitHub Pages gallery (`_site/`): `bin/build-site` (or `bundle exec rake site`)
 - Lint / format Ruby files: `bin/rubocop` (or `bundle exec rake lint` / `bundle exec rake format`)
 - Convert browser recordings: `bin/convert-video <input.webm> --mp4 --gif`
-- Scaffold a new sequence: `bin/new-sequence <slug> [--preset reel|widescreen|square]`
+- Scaffold a new sequence: `bin/new-sequence <slug> [--preset reel|widescreen|square] [--collections "Name1, Name2"]`
 - Build sequence HTML preview (headless-safe): `bin/preview-sequence <slug> --no-open` (supports `--force`)
 - Render sequence MP4 video: `bin/render-sequence <slug>` (supports `--force`, `--repeat N`, `--out PATH`; requires Node `>= 22`, Google Chrome/Chromium or `CHROME_BIN`, and `ffmpeg`)
 - Fetch a Google Font (`.ttf`) into `assets/fonts/`: `bin/fetch-font "<Family>" [--weight 400..900] [--italic] [--list]`
@@ -42,7 +42,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Every sketch in `sketches/<slug>/sketch.rb` must end with `show ...` or a `Studio.sketch(...) { |stage| ... }` block so both `bin/live` and `bin/export` work seamlessly.
 - Never run `bundle exec asobi` without `--no-open` or `ASOBI_LIVE=0` in headless/CI checks (it starts a blocking server). Use `bin/export <slug>` to verify sketches render without errors.
 - At the end of an interactive sketch build or iteration (after `bin/rubocop`, `bin/export`, and `SPEC.md` sync pass), launch `bin/live <slug>` as a background daemon (`IsDaemon: true`) so the browser preview opens for human review.
-- Keep `sketches/<slug>/SPEC.md` updated when changing a sketch's creative concept, parameters, canvas dimensions, or export targets — its header fields (`# Title`, `Category`, `Created`, `Status`, `Canvas / Paper`, `## Concept`) automatically populate the published GitHub Pages gallery cards.
+- Keep `sketches/<slug>/SPEC.md` updated when changing a sketch's creative concept, collections, parameters, canvas dimensions, or export targets — its header fields (`# Title`, optional `Collections`, `Created`, `Status`, `Canvas / Paper`, `## Concept`) automatically populate the published GitHub Pages gallery cards.
 - Keep `exports/` and `_site/` gitignored; GitHub Actions (`.github/workflows/pages.yml`) builds and deploys `_site/` on pushes to `main`.
 
 ## Sequence Rules
@@ -51,7 +51,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Scenes subclass `Studio::Sequence::Scene`, receive a locked `stage`, return `Asobi::Art` from `#render(t)` (`t` in `[0, 1)`), return a 6-digit hex string from `#background`, and must **never** call `show`.
 - Use `world_path(points, smooth:, closed:)` for anchored stems/paths (`Asobi.path` centers at `[0, 0]`), `rng(:subkey)` for deterministic randomness, and `.reduce(:+)` / `.sum(Asobi.nothing)` instead of bare `.sum` when combining `Asobi::Art` values.
 - Keep scene/transition class names distinct or namespaced across sequences (`Studio::Sequence.load` uses `Kernel.load` into the global namespace).
-- Keep `sequences/<slug>/SPEC.md` updated with scene durations, transitions, and stage preset — its `# Title`, `Created`, `Status`, and `## Concept` fields populate published GitHub Pages gallery cards.
+- Keep `sequences/<slug>/SPEC.md` updated with scene durations, transitions, optional `Collections`, and stage preset — its `# Title`, optional `Collections`, `Created`, `Status`, and `## Concept` fields populate published GitHub Pages gallery cards.
 
 ## Shared Primitives Catalog (`lib/studio/`)
 Check these shared modules before writing local math, color, curve, or grid helpers (`require_relative "../../lib/studio"`):

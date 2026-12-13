@@ -1,7 +1,7 @@
 # 17 — Snowman Wave
 
 - **Slug**: `17-snowman-wave`
-- **Category**: `generative`
+- **Collections**: Characters, Winter
 - **Created**: 2026-12-07
 - **Status**: Active
 

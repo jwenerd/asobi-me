@@ -1,7 +1,7 @@
 # Luminous Dot Field — Autonomous Loop
 
 - **Slug**: `10-luminous-dot-field-loop`
-- **Category**: `generative`
+- **Collections**: Geometric & Fields
 - **Created**: 2026-12-03
 - **Status**: Active
 

@@ -148,7 +148,7 @@ asobi-me/
 - **Determinism**:
   - Pass explicit `seed:` arguments to `.scattered(over: ..., seed: 42)` so exports and re-renders are reproducible.
 - **Gallery Metadata (`SPEC.md`)**:
-  - `Studio::SiteBuilder` reads `# Title`, `Category`, `Created`, `Status`, `Canvas / Paper` (`[w, h]`), and the first paragraph under `## Concept` from each sketch's `SPEC.md` to build the newest-first gallery cards and viewer framing. Keep those fields accurate when creating or updating a sketch.
+  - `Studio::SiteBuilder` reads `# Title`, optional `Collections`, `Created`, `Status`, `Canvas / Paper` (`[w, h]`), and the first paragraph under `## Concept` from each piece's `SPEC.md` to build the newest-first gallery cards, collection filters, and viewer framing. Keep those fields accurate when creating or updating a piece.
 
 ---
 

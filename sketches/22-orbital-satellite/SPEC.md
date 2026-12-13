@@ -1,7 +1,7 @@
 # 22 — Orbital Satellite
 
 - **Slug**: `22-orbital-satellite`
-- **Category**: `generative`
+- **Collections**: Space
 - **Created**: 2026-12-08
 - **Status**: Active
 

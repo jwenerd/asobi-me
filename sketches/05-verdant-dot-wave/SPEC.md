@@ -1,7 +1,7 @@
 # 05 — Verdant Dot Wave
 
 - **Slug**: `05-verdant-dot-wave`
-- **Category**: `generative`
+- **Collections**: Geometric & Fields
 - **Created**: 2026-11-29
 - **Status**: Active Live Session
 
