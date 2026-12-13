@@ -1,7 +1,7 @@
 # 03 — RGB Grid Drift
 
 - **Slug**: `03-rgb-grid-drift`
-- **Category**: `generative`
+- **Collections**: Geometric & Fields
 - **Created**: 2026-11-22
 - **Status**: Active Live Session
 

@@ -1,7 +1,7 @@
 # 07 — Chromatic Orb Overlaps (16:9)
 
 - **Slug**: `07-chromatic-orb-overlaps`
-- **Category**: `generative`
+- **Collections**: Geometric & Fields
 - **Created**: 2026-12-02
 - **Status**: Active Live Session
 

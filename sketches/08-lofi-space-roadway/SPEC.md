@@ -1,7 +1,7 @@
 # 08 — Lofi Space Roadway (4:3)
 
 - **Slug**: `08-lofi-space-roadway`
-- **Category**: `generative`
+- **Collections**: Space
 - **Created**: 2026-12-02
 - **Status**: Active Live Session
 

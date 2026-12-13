@@ -1,7 +1,7 @@
 # 33 — Boognish Welp
 
 - **Slug**: `33-boognish-welp`
-- **Category**: `object`
+- **Collections**: Characters
 - **Created**: 2026-12-12
 - **Status**: Active
 - **Canvas / Paper**: `[360, 360]`

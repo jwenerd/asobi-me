@@ -1,7 +1,7 @@
 # 01 — Generative Bloom
 
 - **Slug**: `01-generative-bloom`
-- **Category**: `generative`
+- **Collections**: Botanical
 - **Status**: Starter Example
 
 ## Concept

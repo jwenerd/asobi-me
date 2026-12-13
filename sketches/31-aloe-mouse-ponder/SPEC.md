@@ -1,7 +1,7 @@
 # 31 — Aloe Mouse Ponder
 
 - **Slug**: `31-aloe-mouse-ponder`
-- **Category**: `generative`
+- **Collections**: Botanical, Characters
 - **Created**: 2026-12-11
 - **Status**: Active
 

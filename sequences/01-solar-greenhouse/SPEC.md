@@ -1,6 +1,7 @@
 # 01 — Solar Greenhouse
 
 - **Slug**: `01-solar-greenhouse`
+- **Collections**: Botanical, Geometric & Fields
 - **Preset**: `reel` (`[270, 480]` → `1080×1920`, `30` fps)
 - **Duration**: `45.0s` (`1350` frames, 2 loops per scene, seamless mega-loop)
 - **Created**: 2026-12-04

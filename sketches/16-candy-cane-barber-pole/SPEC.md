@@ -1,7 +1,7 @@
 # 16 — Candy Cane Barber Pole
 
 - **Slug**: `16-candy-cane-barber-pole`
-- **Category**: `generative`
+- **Collections**: Winter
 - **Created**: 2026-12-06
 - **Status**: Active
 

@@ -1,7 +1,7 @@
 # 29 — Xerox Strobe
 
 - **Slug**: `29-xerox-strobe`
-- **Category**: `generative`
+- **Collections**: Harsh Noise
 - **Created**: 2026-12-11
 - **Status**: Active
 - **Canvas / Paper**: `[360, 360]`

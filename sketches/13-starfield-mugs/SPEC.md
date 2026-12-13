@@ -1,7 +1,7 @@
 # 13 — Starfield Mugs
 
 - **Slug**: `13-starfield-mugs`
-- **Category**: `generative`
+- **Collections**: Space
 - **Created**: 2026-12-05
 - **Status**: Active
 

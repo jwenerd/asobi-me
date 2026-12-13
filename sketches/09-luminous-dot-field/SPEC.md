@@ -1,7 +1,7 @@
 # Luminous Dot Field
 
 - **Slug**: `09-luminous-dot-field`
-- **Category**: `interactive`
+- **Collections**: Geometric & Fields
 - **Created**: 2026-12-03
 - **Status**: Active
 

@@ -1,6 +1,7 @@
 # 08 — Living Botanical Chapters
 
 - **Slug**: `08-living-botanical-chapters`
+- **Collections**: Botanical
 - **Preset**: `:reel` (`[270, 480]` → `1080×1920`, `30` fps)
 - **Canvas / Paper**: `[270, 480]`
 - **FPS**: `30`

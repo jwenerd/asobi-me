@@ -1,7 +1,7 @@
 # 18 — Tucson Sunset
 
 - **Slug**: `18-tucson-sunset`
-- **Category**: `generative`
+- **Collections**: Desert
 - **Created**: 2026-12-07
 - **Status**: Active
 

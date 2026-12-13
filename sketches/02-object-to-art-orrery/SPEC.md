@@ -1,7 +1,7 @@
 # 02 — Object-to-Art Orrery
 
 - **Slug**: `02-object-to-art-orrery`
-- **Category**: `object`
+- **Collections**: Geometric & Fields, Space
 - **Status**: Starter Example
 
 ## Concept

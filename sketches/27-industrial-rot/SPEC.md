@@ -1,7 +1,7 @@
 # 27 — Industrial Rot
 
 - **Slug**: `27-industrial-rot`
-- **Category**: `generative`
+- **Collections**: Harsh Noise
 - **Created**: 2026-12-10
 - **Status**: Active
 - **Canvas / Paper**: `[360, 360]`

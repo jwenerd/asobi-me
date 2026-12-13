@@ -1,6 +1,7 @@
 # 07 — Jellyfish Odyssey
 
 - **Slug**: `07-jellyfish-odyssey`
+- **Collections**: Ocean
 - **Preset**: `:reel` (`[270, 480]` -> `1080×1920`, `30` fps)
 - **Canvas / Paper**: `[270, 480]`
 - **FPS**: `30`

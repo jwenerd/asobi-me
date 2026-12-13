@@ -1,7 +1,7 @@
 # 25 — Daydream Turtle: Enjoy Yourself
 
 - **Slug**: `25-daydream-turtle-enjoy`
-- **Category**: `generative`
+- **Collections**: Characters
 - **Created**: 2026-12-10
 - **Status**: Active
 

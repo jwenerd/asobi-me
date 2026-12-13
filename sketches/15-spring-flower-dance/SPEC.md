@@ -1,7 +1,7 @@
 # 15 — Spring Flower Dance
 
 - **Slug**: `15-spring-flower-dance`
-- **Category**: `generative`
+- **Collections**: Botanical
 - **Created**: 2026-12-06
 - **Status**: Active
 

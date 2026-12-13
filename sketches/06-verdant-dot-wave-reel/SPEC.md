@@ -1,7 +1,7 @@
 # 06 — Verdant Dot Wave (Instagram Reel 9:16)
 
 - **Slug**: `06-verdant-dot-wave-reel`
-- **Category**: `generative`
+- **Collections**: Geometric & Fields
 - **Created**: 2026-11-29
 - **Status**: Active Live Session
 

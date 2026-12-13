@@ -1,7 +1,7 @@
 # 04 — RGB Grid Drift (Instagram Story 9:16)
 
 - **Slug**: `04-rgb-grid-drift-story`
-- **Category**: `generative`
+- **Collections**: Geometric & Fields
 - **Created**: 2026-11-22
 - **Status**: Active Live Session
 

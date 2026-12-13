@@ -1,7 +1,7 @@
 # 14 — Sage Dot Chase
 
 - **Slug**: `14-sage-dot-chase`
-- **Category**: `generative`
+- **Collections**: Geometric & Fields
 - **Created**: 2026-12-05
 - **Status**: Active
 

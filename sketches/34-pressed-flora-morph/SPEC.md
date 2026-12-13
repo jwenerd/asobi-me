@@ -1,7 +1,7 @@
 # 34 — Pressed Flora Morph
 
 - **Slug**: `34-pressed-flora-morph`
-- **Category**: `generative`
+- **Collections**: Botanical
 - **Created**: 2026-12-12
 - **Status**: Active
 - **Canvas / Paper**: `[360, 360]`
