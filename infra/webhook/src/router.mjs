@@ -17,6 +17,37 @@ function labelNames(issueOrPr) {
   return new Set((issueOrPr?.labels ?? []).map((l) => (typeof l === "string" ? l : l.name)).filter(Boolean));
 }
 
+function buildIssueDispatch({ parsed, issueNumber, commentId = null }) {
+  if (parsed.command === "build") {
+    return {
+      action: "dispatch",
+      jobType: "build",
+      command: parsed.buildTarget ? `build_${parsed.buildTarget}` : "build",
+      buildTarget: parsed.buildTarget ?? "",
+      skillName: parsed.skillName ?? "",
+      modelOverride: parsed.modelOverride ?? "",
+      resetSession: parsed.resetSession,
+      issueNumber,
+      prNumber: null,
+      commentId,
+      branch: `agent/issue-${issueNumber}`
+    };
+  }
+
+  return {
+    action: "dispatch",
+    jobType: "concept",
+    command: parsed.command ?? "concept",
+    bankKind: parsed.bankKind ?? "",
+    skillName: parsed.skillName ?? "",
+    modelOverride: parsed.modelOverride ?? "",
+    resetSession: parsed.resetSession,
+    issueNumber,
+    prNumber: null,
+    commentId
+  };
+}
+
 /**
  * Pure event router mapping `(eventName, payload)` to an execution decision.
  * For `issue_comment` on a PR, callers may provide `prHeadRef` resolved via the GitHub API.
@@ -37,17 +68,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
     }
 
     const parsed = parseSlashCommands(issue.body);
-    return {
-      action: "dispatch",
-      jobType: "concept",
-      command: parsed.command ?? "concept",
-      skillName: parsed.skillName ?? "",
-      modelOverride: parsed.modelOverride ?? "",
-      resetSession: parsed.resetSession,
-      issueNumber: issue.number,
-      prNumber: null,
-      commentId: null
-    };
+    return buildIssueDispatch({ parsed, issueNumber: issue.number, commentId: null });
   }
 
   if (eventName === "issue_comment") {
@@ -92,34 +113,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
       return { action: "ignore", reason: "issue missing agent:concept or agent:built label" };
     }
 
-    if (parsed.command === "build") {
-      return {
-        action: "dispatch",
-        jobType: "build",
-        command: parsed.buildTarget ? `build_${parsed.buildTarget}` : "build",
-        buildTarget: parsed.buildTarget ?? "",
-        skillName: parsed.skillName ?? "",
-        modelOverride: parsed.modelOverride ?? "",
-        resetSession: parsed.resetSession,
-        issueNumber: issue.number,
-        prNumber: null,
-        commentId: comment.id,
-        branch: `agent/issue-${issue.number}`
-      };
-    }
-
-    return {
-      action: "dispatch",
-      jobType: "concept",
-      command: parsed.command ?? "concept",
-      bankKind: parsed.bankKind ?? "",
-      skillName: parsed.skillName ?? "",
-      modelOverride: parsed.modelOverride ?? "",
-      resetSession: parsed.resetSession,
-      issueNumber: issue.number,
-      prNumber: null,
-      commentId: comment.id
-    };
+    return buildIssueDispatch({ parsed, issueNumber: issue.number, commentId: comment.id });
   }
 
   if (eventName === "pull_request") {

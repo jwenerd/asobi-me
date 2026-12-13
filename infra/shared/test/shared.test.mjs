@@ -49,6 +49,50 @@ test("parseSlashCommands extracts modifiers, primary commands, and trailing pros
   const invalidSkill = parseSlashCommands("/skill INVALID_NAME!\nKeep going");
   assert.equal(invalidSkill.command, null);
   assert.equal(invalidSkill.promptText, "/skill INVALID_NAME!\nKeep going");
+
+  const buildThenFast = parseSlashCommands("/build\n/fast");
+  assert.deepEqual(buildThenFast, {
+    command: "build",
+    buildTarget: null,
+    bankKind: null,
+    skillName: null,
+    modelOverride: "fast",
+    resetSession: false,
+    promptText: ""
+  });
+
+  const inlineBuildFast = parseSlashCommands("/build /fast");
+  assert.deepEqual(inlineBuildFast, {
+    command: "build",
+    buildTarget: null,
+    bankKind: null,
+    skillName: null,
+    modelOverride: "fast",
+    resetSession: false,
+    promptText: ""
+  });
+
+  const inlineFastBuild = parseSlashCommands("/fast /build sequence Make it nocturnal");
+  assert.deepEqual(inlineFastBuild, {
+    command: "build",
+    buildTarget: "sequence",
+    bankKind: null,
+    skillName: null,
+    modelOverride: "fast",
+    resetSession: false,
+    promptText: "Make it nocturnal"
+  });
+
+  const inlineBuildSketchFast = parseSlashCommands("/build sketch /fast\nUse warm amber");
+  assert.deepEqual(inlineBuildSketchFast, {
+    command: "build",
+    buildTarget: "sketch",
+    bankKind: null,
+    skillName: null,
+    modelOverride: "fast",
+    resetSession: false,
+    promptText: "Use warm amber"
+  });
 });
 
 test("formatInitialStatusComment starts with STATUS_COMMENT_PREFIX", () => {

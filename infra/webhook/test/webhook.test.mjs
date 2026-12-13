@@ -115,6 +115,33 @@ test("routeGitHubEvent routes Concept issues, /build upgrades, PR replies, locks
   assert.equal(bareBuildUpgrade.buildTarget, "");
   assert.equal(bareBuildUpgrade.branch, "agent/issue-95");
 
+  const fastBuildComment = routeGitHubEvent({
+    eventName: "issue_comment",
+    payload: {
+      action: "created",
+      issue: { number: 95, labels: [{ name: "agent:concept" }] },
+      comment: { id: 103, body: "/build /fast" }
+    }
+  });
+  assert.equal(fastBuildComment.action, "dispatch");
+  assert.equal(fastBuildComment.jobType, "build");
+  assert.equal(fastBuildComment.command, "build");
+  assert.equal(fastBuildComment.modelOverride, "fast");
+  assert.equal(fastBuildComment.branch, "agent/issue-95");
+
+  const openedFastBuildIssue = routeGitHubEvent({
+    eventName: "issues",
+    payload: {
+      action: "opened",
+      issue: { number: 98, body: "/fast /build sketch\nSpiral pendulum", labels: [{ name: "agent:concept" }] }
+    }
+  });
+  assert.equal(openedFastBuildIssue.action, "dispatch");
+  assert.equal(openedFastBuildIssue.jobType, "build");
+  assert.equal(openedFastBuildIssue.command, "build_sketch");
+  assert.equal(openedFastBuildIssue.modelOverride, "fast");
+  assert.equal(openedFastBuildIssue.branch, "agent/issue-98");
+
   const prBuildReply = routeGitHubEvent({
     eventName: "issue_comment",
     prHeadRef: "agent/issue-95",
