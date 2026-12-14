@@ -52,6 +52,10 @@ Follow all studio Ruby conventions, `Studio::Sequence` contracts, and `.rubocop.
     - For **independent-scene sequences**, use `rng(:subkey)` inside each scene so scenes stay isolated from `Kernel#rand` or unseeded `Random.new`.
     - For **shared-world sequences** where multiple scenes and custom bridges render the exact same procedural geometry (e.g., leaves/trees), seed those shared props from `stage.rng(:shared_key)` instead of `Scene#rng` (which hashes `self.class.name`), and in custom closing bridges unwrap cyclic phase forward (`phase_b += total_cycles * TAU if phase_b < phase_a`) so elements never walk backwards on loop wrap.
   - **Art composition**: Combine `Asobi::Art` collections with `Studio.compose(*items)`, `.reduce(:+)`, or `.sum(Asobi.nothing)` — never bare `.sum`.
+  - **Reuse `lib/studio/` before writing local math, color, or geometry helpers**:
+    - Use `Studio::Color.lerp_palette` inside custom transition bridges to blend shared-world palette Hashes or Arrays in OKLab space.
+    - Use `Studio::Ease.lerp_angle` for shortest-arc angle morphs, `Ease.window` for rise-hold-fall gestures (blinks, pop-ins), `:in_out_sine` for soft sine curves, and `Ease.frame_index` / `stepped_state` for quantized boil/noise tables.
+    - Use `Studio::Geometry` (`deg_to_rad`, `polar_point`, `rotate_point`, `rotate_points`, `arc_points`, `ellipse_points`, `cubic_point`, `cubic_tangent`, `tapered_capsule`, `tapered_ribbon(..., caps:)`, `sample_path_commands`) instead of reinventing point loops or manual end-cap circles.
 - **Formatting**: Double-quoted strings (`"`), Ruby 3.4 shorthand hash syntax (`key:`), max 120 characters per line.
 
 ## Step 3 — Lint, Test & Headless Export

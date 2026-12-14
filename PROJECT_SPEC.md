@@ -65,9 +65,9 @@ asobi-me/
 │       ├── fonts.rb           # Local font registry (assets/fonts/) & Google Fonts .ttf fetcher
 │       ├── typography.rb      # Studio::Typography vector glyph shaper & point sampler
 │       ├── typography/        # opentype.js Node shaper (shaper.mjs)
-│       ├── color.rb           # Studio::Color (hex/RGB, OKLab lerp, palette sampling, ramps)
-│       ├── ease.rb            # Studio::Ease (easing curves, periodic_pulse, attack_decay)
-│       ├── geometry.rb        # Studio::Geometry (world_path, pill, arch, diamond, Beziers, ribbons)
+│       ├── color.rb           # Studio::Color (hex/RGB, OKLab lerp, palette sampling & blending, ramps)
+│       ├── ease.rb            # Studio::Ease (easing curves, lerp_angle, periodic_pulse, window, stepped_state)
+│       ├── geometry.rb        # Studio::Geometry (world_path, capsules/ribbons, arcs, polar/rotate, Beziers, path commands)
 │       ├── layout.rb          # Studio::Layout (positions, grid, stratified_grid, min_distance_sample)
 │       ├── stage.rb           # Shared immutable Studio::Stage base class & format presets
 │       ├── sketch.rb          # Studio::Sketch::Stage & Studio.sketch DSL wrapper

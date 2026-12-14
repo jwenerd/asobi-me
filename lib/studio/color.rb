@@ -116,6 +116,33 @@ module Studio
       lerp(colors[idx], colors[next_idx], frac, space:)
     end
 
+    # Blends two palette Hashes (by matching key) or Arrays (element-wise) in `space`.
+    def lerp_palette(palette_a, palette_b, u, space: :oklab)
+      space_sym = space.to_sym
+      raise ArgumentError, "Unknown color space: #{space.inspect}" unless SPACES.include?(space_sym)
+
+      c = Float(u).clamp(0.0, 1.0)
+      if palette_a.is_a?(Hash)
+        raise ArgumentError, "palette_b must be a Hash" unless palette_b.is_a?(Hash)
+        return palette_a if c <= 0.0
+        return palette_b if c >= 1.0
+
+        return palette_a.each_with_object({}) do |(key, hex_a), out|
+          out[key] = lerp(hex_a, palette_b.fetch(key), c, space: space_sym)
+        end
+      end
+
+      arr_a = Array(palette_a)
+      arr_b = Array(palette_b)
+      raise ArgumentError, "Color palette cannot be empty" if arr_a.empty? || arr_b.empty?
+      return arr_a if c <= 0.0
+      return arr_b if c >= 1.0
+
+      arr_a.each_with_index.map do |hex_a, idx|
+        lerp(hex_a, arr_b[idx % arr_b.size], c, space: space_sym)
+      end
+    end
+
     def tint(hex, amount, space: :oklab)
       lerp(hex, "#ffffff", amount, space:)
     end

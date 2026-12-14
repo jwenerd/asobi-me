@@ -92,13 +92,14 @@ end
 
 **Custom transitions**: Subclass `Studio::Sequence::Transition` in `sequences/<slug>/transitions/*.rb` and implement `render(from_scene:, to_scene:, t_from:, t_to:, u:, stage:)` returning `{ picture: Asobi::Art, background: "#rrggbb" }`.
 
-## `Ease` & `Color` Utilities (`Studio::Ease` / `Studio::Color`)
+## `Ease`, `Color` & `Geometry` Utilities (`Studio::Ease` / `Studio::Color` / `Studio::Geometry`)
 
 `Studio::Sequence::Ease` is an alias of the shared `Studio::Ease` module:
-- **Numeric**: `clamp(v, min = 0.0, max = 1.0)`, `lerp(a, b, u)`, `remap(v, in_min, in_max, out_min = 0.0, out_max = 1.0, clamp_result: true)`.
-- **Curves (`apply(name, u)`)**: `:linear`, `:smoothstep`, `:smootherstep`, `:in_cubic`, `:out_cubic`, `:in_out_cubic`, `:in_out_quint`, `:out_back`, `:in_back`.
-- **Looping & Pulse helpers**: `wrapped_delta(t, center)` (shortest signed circular distance on `[0, 1)`), `periodic_pulse(t, center, rise, fall)` (seam-safe raised cosine pulse), `attack_decay(progress, peak_at:, decay_power:)`.
-- **Perceptual Color (`Studio::Color`)**: `lerp(hex_a, hex_b, u, space: :oklab)` (also aliased on `Ease.lerp_color`), `sample(colors, t)`, `tint`, `shade`, and `ramp`.
+- **Numeric & Angles**: `clamp(v, min = 0.0, max = 1.0)`, `lerp(a, b, u)`, `lerp_angle(deg_a, deg_b, u)` (shortest-arc wrap across `±180°` / `0°↔360°`), `remap(v, in_min, in_max, out_min = 0.0, out_max = 1.0, clamp_result: true)`.
+- **Curves (`apply(name, u)`)**: `:linear`, `:smoothstep`, `:smootherstep`, `:in_out_sine`, `:in_cubic`, `:out_cubic`, `:in_out_cubic`, `:in_out_quint`, `:out_back`, `:in_back`.
+- **Looping, Windows & Cadence**: `wrapped_delta(t, center)` (shortest signed circular distance on `[0, 1)`), `periodic_pulse(t, center, rise, fall)` (seam-safe raised cosine pulse), `attack_decay(progress, peak_at:, decay_power:)`, `window(sec, start_s:, in_s:, hold_s:, out_s:, ease_in:, ease_out:)` (rise-hold-fall beats), and `frame_index(t, total_frames)` / `stepped_state(t, total_frames:, hold_frames:, states:)` (quantized boil/noise steps).
+- **Perceptual Color (`Studio::Color`)**: `lerp(hex_a, hex_b, u, space: :oklab)` (also aliased on `Ease.lerp_color`), `sample(colors, t)`, `lerp_palette(palette_a, palette_b, u, space:)` (OKLab blending for Hash/Array scene palettes), `tint`, `shade`, and `ramp`.
+- **Geometry (`Studio::Geometry`)**: `world_path`, `pill`, `arch`, `diamond`, `star_spike`, `tapered_capsule` (rounded tapered limbs/joints), `deg_to_rad`, `polar_point`, `rotate_point` / `rotate_points`, `arc_points` / `ellipse_points`, `quad_bezier`, `cubic_bezier`, `cubic_point` / `cubic_tangent` (trajectory position & velocity heading), `sample_beziers`, `sample_path_commands`, `sample_polyline`, and `tapered_ribbon(..., caps: :none | :start | :end | :both)`.
 
 ## Critical Rules & Known Gotchas (Memory)
 

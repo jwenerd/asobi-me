@@ -69,7 +69,7 @@ Run these lookups silently first so you never ask about settled facts or repo co
    - `- **Created**: YYYY-MM-DD`
    - `- **Status**: Spec Ready`
    - A clean, single first paragraph under `## Concept`
-4. Populate `## Scenes & Transitions` with every scene's duration, `loops`, integer frame count, 6-digit hex background, and transition bridge details, and populate `## Build Plan & Verification` with module namespace, shared helper layout (outside `scenes/`), scene/transition contracts, poster verification, and visual QA checkpoints across every scene and transition midpoint.
+4. Populate `## Scenes & Transitions` with every scene's duration, `loops`, integer frame count, 6-digit hex background, and transition bridge details, and populate `## Build Plan & Verification` with module namespace, shared helper layout (outside `scenes/`), scene/transition contracts, shared `lib/studio/` primitives to leverage (`Studio::Color.lerp_palette`, `Studio::Ease.window` / `lerp_angle` / `stepped_state`, `Studio::Geometry` curve/arc/rotation/capsule helpers), poster verification, and visual QA checkpoints across every scene and transition midpoint.
 5. **Graduate `ideas/sequences/` seed (if applicable)**:
    - If the full vision of `ideas/sequences/<seed>.md` was grilled into `SPEC.md`, move the seed into `ideas/archive/sequences/<seed>.md` (`Status: Archived`, `Shipped In: sequences/<NN>-<slug>/SPEC.md`), update its parent `ideas/concepts/` doc (`Built Pieces`), and refresh `ideas/README.md`.
    - If scoped to a `v1` fallback while awaiting an unbuilt `ideas/technical/` unlock for `v2`, keep `ideas/sequences/<seed>.md` active with a note pointing to `sequences/<NN>-<slug>/SPEC.md` for `v1` and sync `ideas/README.md`.
