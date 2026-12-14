@@ -7,7 +7,7 @@ module Studio
 
     # Named easing curves accepted by `Ease.apply` and built-in transitions.
     CURVES = %i[
-      linear smoothstep smootherstep in_cubic out_cubic in_out_cubic
+      linear smoothstep smootherstep in_out_sine in_cubic out_cubic in_out_cubic
       in_out_quint out_back in_back
     ].freeze
 
@@ -25,6 +25,14 @@ module Studio
       fa = Float(a)
       fb = Float(b)
       fa + (fb - fa) * Float(u)
+    end
+
+    # Shortest-arc signed angular interpolation in degrees (wraps cleanly across `±180°` / `0°..360°`).
+    def lerp_angle(deg_a, deg_b, u)
+      da = Float(deg_a)
+      db = Float(deg_b)
+      diff = ((db - da + 180.0) % 360.0) - 180.0
+      da + diff * Float(u)
     end
 
     # Linearly remaps `value` from `[in_min, in_max]` into `[out_min, out_max]`.
@@ -48,6 +56,11 @@ module Studio
     def smootherstep(u)
       c = clamp(u)
       c * c * c * (c * (c * 6.0 - 15.0) + 10.0)
+    end
+
+    def in_out_sine(u)
+      c = clamp(u)
+      0.5 * (1.0 - Math.cos(Math::PI * c))
     end
 
     def in_cubic(u)
@@ -104,7 +117,51 @@ module Studio
       u = d < 0.0 ? 1.0 + d / Float(rise) : 1.0 - d / Float(fall)
       return 0.0 if u <= 0.0
 
-      0.5 - 0.5 * Math.cos(Math::PI * u)
+      in_out_sine(u)
+    end
+
+    # Trapezoidal rise-hold-fall envelope (`0 -> 1 -> 0`) over `sec` starting at `start_s`.
+    def window(sec, start_s:, in_s:, hold_s: 0.0, out_s: in_s, ease_in: :smootherstep, ease_out: ease_in)
+      t_sec = Float(sec)
+      t_start = Float(start_s)
+      d_in = Float(in_s)
+      d_hold = Float(hold_s)
+      d_out = Float(out_s)
+      if d_in.negative? || d_hold.negative? || d_out.negative?
+        raise ArgumentError, "window durations must be non-negative"
+      end
+
+      t_hold_start = t_start + d_in
+      t_out_start = t_hold_start + d_hold
+      t_end = t_out_start + d_out
+
+      return 0.0 if t_sec < t_start || t_sec >= t_end
+      return apply(ease_in, (t_sec - t_start) / d_in) if t_sec < t_hold_start
+      return 1.0 if t_sec <= t_out_start
+
+      1.0 - apply(ease_out, (t_sec - t_out_start) / d_out)
+    end
+
+    # Quantizes normalized time `t` in `[0, 1)` into an integer frame index in `0...total_frames`.
+    def frame_index(t, total_frames)
+      total = Integer(total_frames)
+      raise ArgumentError, "total_frames must be positive" unless total.positive?
+
+      (Float(t) * total).floor % total
+    end
+
+    # Quantizes `t` into discrete stepped indices changing every `hold_frames` (optionally modulo `states`).
+    def stepped_state(t, total_frames:, hold_frames: 1, states: nil)
+      hold = Integer(hold_frames)
+      raise ArgumentError, "hold_frames must be positive" unless hold.positive?
+
+      idx = frame_index(t, total_frames) / hold
+      return idx if states.nil?
+
+      count = Integer(states)
+      raise ArgumentError, "states must be positive" unless count.positive?
+
+      idx % count
     end
 
     # Non-looping fast-attack / smooth-decay envelope (`0 -> 1 -> 0` over `progress` in `0..1`).

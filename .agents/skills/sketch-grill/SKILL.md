@@ -59,7 +59,7 @@ Run these lookups silently first so you never ask about settled facts or repo co
    - `- **Status**: Spec Ready`
    - `- **Canvas / Paper**: \`[W, H]\`` (must contain `[W, H]`)
    - A clean, single first paragraph under `## Concept`
-4. Populate `## Build Plan & Verification` with a concrete back-to-front layer stack, Ruby structure/primitives (using `.agents/skills/asobi/SKILL.md`), deterministic seed & frame budget math, `--at` hero keyframe timestamp(s), and visual QA checkpoints.
+4. Populate `## Build Plan & Verification` with a concrete back-to-front layer stack, Ruby structure/primitives (using `.agents/skills/asobi/SKILL.md` and `AGENTS.md`'s Shared Primitives Catalog — e.g. `Studio::Ease.window` / `lerp_angle` / `stepped_state`, `Studio::Geometry.arc_points` / `ellipse_points` / `tapered_capsule` / `cubic_point` / `rotate_point`, `Studio::Color.lerp_palette`), deterministic seed & frame budget math, `--at` hero keyframe timestamp(s), and visual QA checkpoints.
 5. **Graduate `ideas/sketches/` seed (if applicable)**:
    - If the full vision of `ideas/sketches/<seed>.md` was grilled into `SPEC.md`, move the seed into `ideas/archive/sketches/<seed>.md` (`Status: Archived`, `Shipped In: sketches/<NN>-<slug>/SPEC.md`), update its parent `ideas/concepts/` doc (`Built Pieces`), and refresh `ideas/README.md`.
    - If scoped to a `v1` fallback while awaiting an unbuilt `ideas/technical/` unlock for `v2`, keep `ideas/sketches/<seed>.md` active with a note pointing to `sketches/<NN>-<slug>/SPEC.md` for `v1` and sync `ideas/README.md`.

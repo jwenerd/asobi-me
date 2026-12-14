@@ -62,6 +62,36 @@ class PrimitivesTest < Minitest::Test
     assert_raises(ArgumentError) { Studio::Ease.attack_decay(0.5, peak_at: 1.0) }
 
     assert_equal "#ff0000", Studio::Sequence::Ease.lerp_color("#ff0000", "#0000ff", 0.0)
+
+    assert_in_delta 0.0, Studio::Ease.in_out_sine(0.0), 1e-9
+    assert_in_delta 0.5, Studio::Ease.in_out_sine(0.5), 1e-9
+    assert_in_delta 1.0, Studio::Ease.in_out_sine(1.0), 1e-9
+
+    # Shortest-arc angular wrapping across 0/360 and ±180 boundaries.
+    assert_in_delta 360.0, Studio::Ease.lerp_angle(350.0, 10.0, 0.5), 1e-9
+    assert_in_delta 0.0, Studio::Ease.lerp_angle(10.0, 350.0, 0.5), 1e-9
+    assert_in_delta(-180.0, Studio::Ease.lerp_angle(-170.0, 170.0, 0.5), 1e-9)
+    assert_in_delta 20.0, Studio::Ease.lerp_angle(0.0, 10.0, 2.0), 1e-9
+
+    # Trapezoidal window envelope with rise, hold, fall, and zero-span edges.
+    assert_in_delta 0.0, Studio::Ease.window(0.9, start_s: 1.0, in_s: 0.5, hold_s: 1.0, out_s: 0.5), 1e-9
+    assert_in_delta 0.5, Studio::Ease.window(1.25, start_s: 1.0, in_s: 0.5, hold_s: 1.0, out_s: 0.5,
+                                                   ease_in: :linear), 1e-9
+    assert_in_delta 1.0, Studio::Ease.window(2.0, start_s: 1.0, in_s: 0.5, hold_s: 1.0, out_s: 0.5), 1e-9
+    assert_in_delta 0.5, Studio::Ease.window(2.75, start_s: 1.0, in_s: 0.5, hold_s: 1.0, out_s: 0.5,
+                                                   ease_in: :linear), 1e-9
+    assert_in_delta 0.0, Studio::Ease.window(3.0, start_s: 1.0, in_s: 0.5, hold_s: 1.0, out_s: 0.5), 1e-9
+    assert_in_delta 1.0, Studio::Ease.window(1.0, start_s: 1.0, in_s: 0.0, hold_s: 0.5, out_s: 0.0), 1e-9
+    assert_raises(ArgumentError) { Studio::Ease.window(0.0, start_s: 0.0, in_s: -0.1) }
+
+    # Quantized frame index and stepped state cadence.
+    assert_equal 0, Studio::Ease.frame_index(0.0, 240)
+    assert_equal 239, Studio::Ease.frame_index(0.999, 240)
+    assert_equal 0, Studio::Ease.frame_index(1.0, 240)
+    assert_equal 2, Studio::Ease.stepped_state(0.03, total_frames: 240, hold_frames: 3)
+    assert_equal 1, Studio::Ease.stepped_state(0.10, total_frames: 240, hold_frames: 3, states: 7)
+    assert_raises(ArgumentError) { Studio::Ease.frame_index(0.0, 0) }
+    assert_raises(ArgumentError) { Studio::Ease.stepped_state(0.0, total_frames: 60, hold_frames: 0) }
   end
 
   def test_color_parsing_blending_sampling_and_ramps
@@ -89,6 +119,20 @@ class PrimitivesTest < Minitest::Test
     ramp.each_value { |hex| assert_match(/\A#[0-9a-f]{6}\z/, hex) }
     assert_match(/\A#[0-9a-f]{6}\z/, Studio::Color.tint("#112233", 0.3))
     assert_match(/\A#[0-9a-f]{6}\z/, Studio::Color.shade("#112233", 0.3))
+
+    pal_a = { sky: "#000000", leaf: "#ff0000" }
+    pal_b = { sky: "#ffffff", leaf: "#0000ff" }
+    assert_equal pal_a, Studio::Color.lerp_palette(pal_a, pal_b, -0.5)
+    assert_equal pal_b, Studio::Color.lerp_palette(pal_a, pal_b, 1.5)
+    mid_hash = Studio::Color.lerp_palette(pal_a, pal_b, 0.5, space: :rgb)
+    assert_equal "#808080", mid_hash[:sky]
+    assert_equal "#800080", mid_hash[:leaf]
+
+    arr_a = %w[#000000 #ff0000 #00ff00]
+    arr_b = %w[#ffffff #0000ff]
+    mid_arr = Studio::Color.lerp_palette(arr_a, arr_b, 0.5, space: :rgb)
+    assert_equal ["#808080", "#800080", "#80ff80"], mid_arr
+    assert_raises(ArgumentError) { Studio::Color.lerp_palette([], arr_b, 0.5) }
   end
 
   def test_geometry_shapes_paths_beziers_and_ribbons
@@ -135,6 +179,54 @@ class PrimitivesTest < Minitest::Test
     ribbon = Studio::Geometry.tapered_ribbon([[0, 0], [0, 0], [0, -10], [0, -20]], start_hw: 3.0, end_hw: 1.0)
     assert_equal 8, ribbon.size
     assert_raises(ArgumentError) { Studio::Geometry.tapered_ribbon([[0, 0]], start_hw: 2.0, end_hw: 1.0) }
+
+    capped = Studio::Geometry.tapered_ribbon([[0, 0], [0, -20]], start_hw: 4.0, end_hw: 2.0, caps: :both, cap_steps: 4)
+    assert_equal 10, capped.size
+    assert_in_delta(-22.0, capped.map(&:last).min, 1e-6)
+    assert_in_delta 4.0, capped.map(&:last).max, 1e-6
+    assert_raises(ArgumentError) { Studio::Geometry.tapered_ribbon([[0, 0], [0, -10]], start_hw: 2.0, end_hw: 1.0, caps: :bad) }
+
+    assert_in_delta Math::PI / 2.0, Studio::Geometry.deg_to_rad(90.0), 1e-9
+    px, py = Studio::Geometry.polar_point(10.0, 90.0, origin: [5.0, -3.0])
+    assert_in_delta 5.0, px, 1e-9
+    assert_in_delta 7.0, py, 1e-9
+
+    rx, ry = Studio::Geometry.rotate_point([12.0, 5.0], 90.0, pivot: [2.0, 5.0])
+    assert_in_delta 2.0, rx, 1e-9
+    assert_in_delta 15.0, ry, 1e-9
+    rotated = Studio::Geometry.rotate_points([[10.0, 0.0], [0.0, 10.0]], 90.0)
+    assert_in_delta 0.0, rotated[0][0], 1e-9
+    assert_in_delta 10.0, rotated[0][1], 1e-9
+    assert_in_delta(-10.0, rotated[1][0], 1e-9)
+
+    arc = Studio::Geometry.arc_points(10.0, 5.0, center: [2.0, 3.0], start_deg: 0.0, end_deg: 180.0, steps: 4)
+    assert_equal 5, arc.size
+    assert_in_delta 12.0, arc.first[0], 1e-9
+    assert_in_delta 2.0, arc[2][0], 1e-9
+    assert_in_delta 8.0, arc[2][1], 1e-9
+
+    ring = Studio::Geometry.ellipse_points(10.0, 6.0, steps: 12)
+    assert_equal 12, ring.size
+    assert_operator Math.hypot(ring.first[0] - ring.last[0], ring.first[1] - ring.last[1]), :>, 1.0
+
+    pt = Studio::Geometry.cubic_point([0, 0], [0, 10], [10, 10], [10, 0], 0.5)
+    tan = Studio::Geometry.cubic_tangent([0, 0], [0, 10], [10, 10], [10, 0], 0.5)
+    assert_in_delta 5.0, pt[0], 1e-9
+    assert_in_delta 7.5, pt[1], 1e-9
+    assert_in_delta 15.0, tan[0], 1e-9
+    assert_in_delta 0.0, tan[1], 1e-9
+
+    capsule = Studio::Geometry.tapered_capsule([0, 0], [40, 0], 8.0, 4.0)
+    assert_kind_of Asobi::Art, capsule
+    assert_includes capsule.to_svg, "<circle"
+    collapsed_cap = Studio::Geometry.tapered_capsule([5, 5], [5, 5], 6.0, 3.0)
+    assert_kind_of Asobi::Art, collapsed_cap
+
+    cmds = [[:M, 0, 0], [:L, 10, 0], [:Q, 15, 5, 10, 10], [:C, 5, 12, 2, 8, 0, 0], [:Z]]
+    sampled_cmds = Studio::Geometry.sample_path_commands(cmds, steps: 4)
+    assert_equal 10, sampled_cmds.size
+    assert_equal [0.0, 0.0], sampled_cmds.first
+    assert_equal [0.0, 0.0], sampled_cmds.last
   end
 
   def test_layout_and_stage_scene_shortcuts

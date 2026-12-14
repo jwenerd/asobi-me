@@ -37,6 +37,11 @@ Follow all studio Ruby conventions and custom `Studio/*` RuboCop cops (`.rubocop
 - **Non-negative `every:`**: pass `every: >= 0` (`Studio/NonNegativeEvery`); use `clockwise: false` to reverse rotation/orbit.
 - **`sounding` placement**: attach `sounding(...)` only right after `when_clicked`, `while_hovered`, `when_pressed`, or `on_beat` (`Studio/SoundingAfterReaction`).
 - **Summing art**: combine `Asobi::Art` collections with `.reduce(:+)` or `.sum(Asobi.nothing)` — never bare `.sum`.
+- **Reuse `lib/studio/` before writing local math or geometry helpers**:
+  - *Angles & rotations*: use `Studio::Ease.lerp_angle` for wrapping angles (`±180°`/`0°↔360°`), and `Studio::Geometry.deg_to_rad`, `polar_point`, `rotate_point`, or `rotate_points` instead of local trig helpers.
+  - *Timing windows & stepped cadence*: use `Studio::Ease.window` for rise-hold-fall beats (blinks, pop-ins, pauses), `:in_out_sine` for soft sine easing, and `Ease.frame_index` / `stepped_state` for quantized harsh-noise or 10 fps line-boil tables.
+  - *Arcs, paths & limbs*: use `Geometry.arc_points` for open arcs, `Geometry.ellipse_points` for closed polygons (avoids duplicate seam vertices), `Geometry.cubic_point` / `cubic_tangent` for travel along a Bézier, `Geometry.tapered_capsule` or `tapered_ribbon(..., caps: :end | :both)` for rounded limbs/arms, and `Geometry.sample_path_commands` for SVG/Asobi command arrays.
+  - *Palette blending*: use `Studio::Color.lerp_palette` when interpolating Hash or Array palettes.
 - **Path anchoring**: `Asobi.path` auto-centers at `[0, 0]`; position paths explicitly with `.move(...)`.
 - **Typography**: Use `Studio::Typography` (`shape`, `text`, `glyphs`, `sample_points`) with local `assets/fonts/` (`font: :cute` or any fetched family/stem) so styled or animated letters convert into deterministic `Asobi::Path` outlines and `(cx, cy)`-centered `local_art` rather than relying on system fonts or external URLs.
 - **Formatting**: double-quoted strings, Ruby 3.4 shorthand hash syntax (`key:`), max 120 characters per line.
