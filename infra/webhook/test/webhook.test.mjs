@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import test from "node:test";
 
-import { isRenderAffectingPath, parseSlashCommands, routeGitHubEvent } from "../src/router.mjs";
+import { extractRenderTargetKey, isRenderAffectingPath, parseSlashCommands, routeGitHubEvent } from "../src/router.mjs";
 import { buildCloudTaskRequest, buildWorkerTaskPayload } from "../src/tasks.mjs";
 import { DeliveryDeduper, isAllowedActor, verifySignature } from "../src/verify.mjs";
 
@@ -191,16 +191,27 @@ test("isRenderAffectingPath and push-to-main routing filter non-render commits c
   assert.equal(isRenderAffectingPath("assets/foo.png"), false);
   assert.equal(isRenderAffectingPath("README.md"), false);
 
+  assert.equal(extractRenderTargetKey("sketches/17-snowman-wave/sketch.rb"), "sketch/17-snowman-wave");
+  assert.equal(extractRenderTargetKey("sequences/01-solar-greenhouse/scenes/dawn.rb"), "sequence/01-solar-greenhouse");
+  assert.equal(extractRenderTargetKey("sketches/17-snowman-wave/SPEC.md"), null);
+
   const renderPush = routeGitHubEvent({
     eventName: "push",
     payload: {
       ref: "refs/heads/main",
       after: "abc123",
-      commits: [{ added: ["sketches/19-new/sketch.rb"], modified: [], removed: [] }]
+      commits: [
+        {
+          added: ["sketches/19-new/sketch.rb"],
+          modified: ["sequences/02-four-seasons-tree/sequence.rb", "README.md"],
+          removed: []
+        }
+      ]
     }
   });
   assert.equal(renderPush.action, "dispatch_render");
   assert.equal(renderPush.sha, "abc123");
+  assert.deepEqual(renderPush.targetKeys, ["sequence/02-four-seasons-tree", "sketch/19-new"]);
 
   const docsPush = routeGitHubEvent({
     eventName: "push",

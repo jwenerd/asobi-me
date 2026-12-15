@@ -13,6 +13,14 @@ export function isRenderAffectingPath(filePath) {
   return false;
 }
 
+export function extractRenderTargetKey(filePath) {
+  if (!isRenderAffectingPath(filePath)) return null;
+  const clean = String(filePath ?? "").replace(/^\/+/, "");
+  const match = clean.match(/^(sketches|sequences)\/([^/]+)\//);
+  if (!match) return null;
+  return match[1] === "sketches" ? `sketch/${match[2]}` : `sequence/${match[2]}`;
+}
+
 function labelNames(issueOrPr) {
   return new Set((issueOrPr?.labels ?? []).map((l) => (typeof l === "string" ? l : l.name)).filter(Boolean));
 }
@@ -143,6 +151,7 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
     }
 
     const commits = Array.isArray(payload?.commits) ? payload.commits : [];
+    let targetKeys = [];
     if (commits.length > 0) {
       const changedFiles = commits.flatMap((c) => [
         ...(Array.isArray(c?.added) ? c.added : []),
@@ -152,12 +161,14 @@ export function routeGitHubEvent({ eventName, payload, prHeadRef = null }) {
       if (!changedFiles.some((f) => isRenderAffectingPath(f))) {
         return { action: "ignore", reason: "push has no render-affecting changes" };
       }
+      targetKeys = [...new Set(changedFiles.map(extractRenderTargetKey).filter(Boolean))].sort();
     }
 
     return {
       action: "dispatch_render",
       ref: payload.ref,
-      sha: payload?.after || ""
+      sha: payload?.after || "",
+      targetKeys
     };
   }
 

@@ -1,6 +1,6 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 
-export function runCmdResult(cmd, args, { cwd = undefined, env = process.env, spawnImpl = spawn } = {}) {
+export function runCmdResult(cmd, args, { cwd = undefined, env = process.env, timeoutMs = 0, spawnImpl = spawn } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawnImpl(cmd, args, {
       cwd,
@@ -9,15 +9,66 @@ export function runCmdResult(cmd, args, { cwd = undefined, env = process.env, sp
     });
     const stdoutChunks = [];
     const stderrChunks = [];
+    let timedOut = false;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let timeoutTimer = null;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let killTimer = null;
+
+    const clearTimers = () => {
+      if (timeoutTimer) {
+        clearTimeout(timeoutTimer);
+        timeoutTimer = null;
+      }
+      if (killTimer) {
+        clearTimeout(killTimer);
+        killTimer = null;
+      }
+    };
+
+    if (timeoutMs > 0) {
+      timeoutTimer = setTimeout(() => {
+        timedOut = true;
+        try {
+          child.kill("SIGTERM");
+        } catch {
+          // ignore
+        }
+        killTimer = setTimeout(() => {
+          try {
+            child.kill("SIGKILL");
+          } catch {
+            // ignore
+          }
+        }, 5000);
+        killTimer.unref?.();
+      }, timeoutMs);
+      timeoutTimer.unref?.();
+    }
 
     child.stdout.on("data", (chunk) => stdoutChunks.push(chunk));
     child.stderr.on("data", (chunk) => stderrChunks.push(chunk));
-    child.on("error", reject);
+    child.on("error", (err) => {
+      clearTimers();
+      reject(err);
+    });
     child.on("close", (code) => {
+      clearTimers();
+      const stdout = Buffer.concat(stdoutChunks).toString("utf8");
+      const stderr = Buffer.concat(stderrChunks).toString("utf8");
+      if (timedOut) {
+        const timeoutErr = `Command timed out after ${Math.round(timeoutMs / 1000)}s`;
+        resolve({
+          code: 124,
+          stdout,
+          stderr: stderr ? `${stderr}\n${timeoutErr}` : timeoutErr
+        });
+        return;
+      }
       resolve({
         code: code ?? 1,
-        stdout: Buffer.concat(stdoutChunks).toString("utf8"),
-        stderr: Buffer.concat(stderrChunks).toString("utf8")
+        stdout,
+        stderr
       });
     });
   });

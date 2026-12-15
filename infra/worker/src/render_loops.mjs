@@ -8,6 +8,7 @@ import {
   downloadJsonIfExists,
   objectExists,
   publicGcsUrl,
+  updateJsonAtomic,
   uploadFile,
   uploadJson
 } from "./gcs.mjs";
@@ -38,6 +39,21 @@ export function parseTargetFilter(rawFilter) {
 export function matchesTargetFilter(target, filterSet) {
   if (!filterSet) return true;
   return filterSet.has(target.key) || filterSet.has(target.slug);
+}
+
+/**
+ * Slices targets deterministically across Cloud Run Job tasks (`CLOUD_RUN_TASK_INDEX` / `COUNT`).
+ *
+ * @template T
+ * @param {T[]} targets
+ * @param {{ taskIndex?: number | string, taskCount?: number | string }} [options]
+ * @returns {T[]}
+ */
+export function shardTargets(targets, { taskIndex = 0, taskCount = 1 } = {}) {
+  const count = Math.max(1, Number.parseInt(String(taskCount), 10) || 1);
+  const index = Math.max(0, Number.parseInt(String(taskIndex), 10) || 0);
+  if (count <= 1) return targets;
+  return targets.filter((_, idx) => idx % count === index);
 }
 
 export async function partitionTargets({ targets, manifest, forceRender = false, checkObjectExists }) {
@@ -102,6 +118,7 @@ async function cloneMainRepo({ repoSlug, repoDir, appId, privateKeyPem, run }) {
  *   gcs?: {
  *     downloadJsonIfExists: (...args: any[]) => Promise<any>,
  *     uploadJson: (...args: any[]) => Promise<any>,
+ *     updateJsonAtomic?: (...args: any[]) => Promise<any>,
  *     uploadFile: (...args: any[]) => Promise<any>,
  *     objectExists: (...args: any[]) => Promise<boolean>,
  *     deleteObjectIfExists: (...args: any[]) => Promise<boolean>
@@ -120,6 +137,7 @@ export async function runRenderLoops({
   gcs = {
     downloadJsonIfExists,
     uploadJson,
+    updateJsonAtomic,
     uploadFile,
     objectExists,
     deleteObjectIfExists
@@ -134,7 +152,12 @@ export async function runRenderLoops({
 
   const repeat = Number.parseInt(env.REPEAT || "2", 10) || 2;
   const crf = Number.parseInt(env.CRF || "18", 10) || 18;
-  const concurrency = Math.max(1, Number.parseInt(env.CONCURRENCY || "2", 10) || 2);
+  const concurrency = Math.max(1, Number.parseInt(env.CONCURRENCY || "1", 10) || 1);
+  const taskCount = Math.max(1, Number.parseInt(env.CLOUD_RUN_TASK_COUNT || "1", 10) || 1);
+  const taskIndex = Math.max(0, Number.parseInt(env.CLOUD_RUN_TASK_INDEX || "0", 10) || 0);
+  const targetTimeoutSeconds =
+    env.TARGET_TIMEOUT_SECONDS !== undefined ? Number.parseInt(env.TARGET_TIMEOUT_SECONDS, 10) : 1500;
+  const targetTimeoutMs = targetTimeoutSeconds > 0 ? targetTimeoutSeconds * 1000 : 0;
   const forceRender = forceOverride || env.FORCE_RENDER === "1";
   const filterSet = parseTargetFilter(targetFilterOverride || env.TARGET_SLUGS);
 
@@ -192,34 +215,69 @@ export async function runRenderLoops({
         ? async () => false
         : (objectPath) => gcs.objectExists({ bucketName, objectPath, storage })
     });
+    const taskTargets = shardTargets(toRender, { taskIndex, taskCount });
 
     if (dryRun) {
       const summary = {
         dryRun: true,
         repoDir,
+        taskIndex,
+        taskCount,
         totalTargets: allTargets.length,
         selectedTargets: selectedTargets.length,
         cached: cached.map((t) => t.key),
-        toRender: toRender.map((t) => t.key)
+        toRender: toRender.map((t) => t.key),
+        assigned: taskTargets.map((t) => t.key)
       };
       log(JSON.stringify(summary, null, 2));
       return summary;
     }
 
-    let manifestDirty = !manifestHadRemote;
+    log(
+      `[render-loops] task=${taskIndex + 1}/${taskCount} total=${allTargets.length} selected=${selectedTargets.length} cached=${cached.length} toRender=${toRender.length} assigned=${taskTargets.length} concurrency=${concurrency}`
+    );
+
+    let manifestDirty = !manifestHadRemote && taskIndex === 0;
     let manifestQueue = Promise.resolve();
     const enqueueManifestUpdate = (mutator) => {
       const next = manifestQueue.then(async () => {
-        mutator();
-        manifest.updated_at = new Date().toISOString();
-        await gcs.uploadJson({
-          bucketName,
-          objectPath: MANIFEST_OBJECT_PATH,
-          data: manifest,
-          cacheControl: "public, max-age=60",
-          storage
-        });
-        manifestDirty = false;
+        if (typeof gcs.updateJsonAtomic === "function") {
+          const { data: updatedManifest } = await gcs.updateJsonAtomic({
+            bucketName,
+            objectPath: MANIFEST_OBJECT_PATH,
+            cacheControl: "public, max-age=60",
+            storage,
+            mutate: (remote) => {
+              const base =
+                remote && typeof remote === "object"
+                  ? {
+                      version: remote.version ?? 1,
+                      updated_at: remote.updated_at ?? null,
+                      items: { ...(remote.items ?? {}) }
+                    }
+                  : emptyManifest();
+              mutator(base);
+              base.updated_at = new Date().toISOString();
+              return base;
+            }
+          });
+          if (updatedManifest) {
+            manifest.items = { ...(updatedManifest.items ?? {}) };
+            manifest.updated_at = updatedManifest.updated_at;
+          }
+          manifestDirty = false;
+        } else {
+          mutator(manifest);
+          manifest.updated_at = new Date().toISOString();
+          await gcs.uploadJson({
+            bucketName,
+            objectPath: MANIFEST_OBJECT_PATH,
+            data: manifest,
+            cacheControl: "public, max-age=60",
+            storage
+          });
+          manifestDirty = false;
+        }
       });
       manifestQueue = next.catch(() => {});
       return next;
@@ -234,10 +292,12 @@ export async function runRenderLoops({
       while (true) {
         const idx = cursor;
         cursor += 1;
-        if (idx >= toRender.length) return;
+        if (idx >= taskTargets.length) return;
 
-        const target = toRender[idx];
+        const target = taskTargets[idx];
         const tmpMp4 = path.join(outRoot, `${target.kind}-${target.slug}-${target.digest}.mp4`);
+        const startedAt = Date.now();
+        log(`[render-loops] start ${target.key} (${idx + 1}/${taskTargets.length})`);
 
         try {
           const rawOut = await run(
@@ -254,14 +314,15 @@ export async function runRenderLoops({
               "--crf",
               String(crf)
             ],
-            { cwd: repoDir, env }
+            { cwd: repoDir, env, timeoutMs: targetTimeoutMs }
           );
           const result = JSON.parse(rawOut.trim().split(/\r?\n/).pop());
 
           if (result.status === "skipped") {
+            const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
             skipped.push({ key: target.key, reason: result.reason });
-            await enqueueManifestUpdate(() => {
-              manifest.items[target.key] = {
+            await enqueueManifestUpdate((m) => {
+              m.items[target.key] = {
                 status: "skipped",
                 reason: result.reason,
                 kind: target.kind,
@@ -270,6 +331,7 @@ export async function runRenderLoops({
                 checked_at: new Date().toISOString()
               };
             });
+            log(`[render-loops] skipped ${target.key} reason=${result.reason} elapsed=${elapsedSec}s`);
             continue;
           }
 
@@ -293,8 +355,8 @@ export async function runRenderLoops({
           });
 
           const prevObjectPath = manifest.items[target.key]?.object_path;
-          await enqueueManifestUpdate(() => {
-            manifest.items[target.key] = {
+          await enqueueManifestUpdate((m) => {
+            m.items[target.key] = {
               status: "ready",
               kind: target.kind,
               slug: target.slug,
@@ -315,8 +377,13 @@ export async function runRenderLoops({
             await gcs.deleteObjectIfExists({ bucketName, objectPath: prevObjectPath, storage });
           }
 
+          const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+          const sizeMb = (result.size_bytes / (1024 * 1024)).toFixed(2);
+          log(`[render-loops] ready ${target.key} elapsed=${elapsedSec}s size=${sizeMb}MB`);
           rendered.push({ key: target.key, objectPath, size_bytes: result.size_bytes });
         } catch (err) {
+          const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+          log(`[render-loops] error ${target.key} elapsed=${elapsedSec}s: ${err.message}`);
           errors.push({ key: target.key, error: err.message });
         } finally {
           fs.rmSync(tmpMp4, { force: true });
@@ -324,13 +391,13 @@ export async function runRenderLoops({
       }
     }
 
-    const workerCount = Math.min(concurrency, Math.max(1, toRender.length));
-    if (toRender.length > 0) {
+    const workerCount = Math.min(concurrency, Math.max(1, taskTargets.length));
+    if (taskTargets.length > 0) {
       await Promise.all(Array.from({ length: workerCount }, () => workerLoop()));
     }
 
     const pruned = [];
-    if (!filterSet) {
+    if (!filterSet && taskIndex === 0) {
       const validKeys = new Set(allTargets.map((t) => t.key));
       const staleKeys = Object.keys(manifest.items).filter((k) => !validKeys.has(k));
       for (const staleKey of staleKeys) {
@@ -338,28 +405,29 @@ export async function runRenderLoops({
         if (oldObj) {
           await gcs.deleteObjectIfExists({ bucketName, objectPath: oldObj, storage });
         }
-        delete manifest.items[staleKey];
         pruned.push(staleKey);
-        manifestDirty = true;
+      }
+      if (staleKeys.length > 0) {
+        await enqueueManifestUpdate((m) => {
+          for (const staleKey of staleKeys) {
+            delete m.items[staleKey];
+          }
+        });
       }
     }
 
     if (manifestDirty) {
-      manifest.updated_at = new Date().toISOString();
-      await gcs.uploadJson({
-        bucketName,
-        objectPath: MANIFEST_OBJECT_PATH,
-        data: manifest,
-        cacheControl: "public, max-age=60",
-        storage
-      });
+      await enqueueManifestUpdate(() => {});
     }
 
     const summary = {
       bucket: bucketName,
+      taskIndex,
+      taskCount,
       totalTargets: allTargets.length,
       selectedTargets: selectedTargets.length,
       cachedCount: cached.length,
+      assignedCount: taskTargets.length,
       renderedCount: rendered.length,
       skippedCount: skipped.length,
       prunedCount: pruned.length,

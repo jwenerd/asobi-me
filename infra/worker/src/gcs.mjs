@@ -147,6 +147,10 @@ function isNotFoundError(err) {
   return err?.code === 404 || err?.status === 404 || /\b404\b/.test(String(err?.message ?? ""));
 }
 
+function isPreconditionFailedError(err) {
+  return err?.code === 412 || err?.status === 412 || /\b412\b/.test(String(err?.message ?? ""));
+}
+
 export async function downloadJsonIfExists({ bucketName, objectPath, storage = getDefaultStorage() }) {
   const file = storage.bucket(bucketName).file(objectPath);
   try {
@@ -156,6 +160,75 @@ export async function downloadJsonIfExists({ bucketName, objectPath, storage = g
     if (isNotFoundError(err)) return null;
     throw err;
   }
+}
+
+export async function downloadJsonWithGeneration({ bucketName, objectPath, storage = getDefaultStorage() }) {
+  const file = storage.bucket(bucketName).file(objectPath);
+  try {
+    const [metadata] = await file.getMetadata();
+    const [contents] = await file.download();
+    return {
+      data: JSON.parse(contents.toString("utf8")),
+      generation: Number(metadata?.generation ?? 0)
+    };
+  } catch (err) {
+    if (isNotFoundError(err)) {
+      return { data: null, generation: 0 };
+    }
+    throw err;
+  }
+}
+
+/**
+ * Atomically reads, mutates, and writes a JSON object in GCS using `ifGenerationMatch` CAS.
+ *
+ * @param {{
+ *   bucketName: string,
+ *   objectPath: string,
+ *   mutate: (current: any) => any | Promise<any>,
+ *   cacheControl?: string,
+ *   maxRetries?: number,
+ *   storage?: any
+ * }} options
+ */
+export async function updateJsonAtomic({
+  bucketName,
+  objectPath,
+  mutate,
+  cacheControl = "public, max-age=60",
+  maxRetries = 8,
+  storage = getDefaultStorage()
+}) {
+  const file = storage.bucket(bucketName).file(objectPath);
+  for (let attempt = 0; attempt < maxRetries; attempt += 1) {
+    const { data, generation } = await downloadJsonWithGeneration({ bucketName, objectPath, storage });
+    const nextData = await mutate(data);
+    if (nextData === undefined) {
+      return { updated: false, data };
+    }
+
+    const body = `${JSON.stringify(nextData, null, 2)}\n`;
+    try {
+      await file.save(body, {
+        resumable: false,
+        contentType: "application/json; charset=utf-8",
+        preconditionOpts: { ifGenerationMatch: generation },
+        metadata: {
+          contentType: "application/json; charset=utf-8",
+          cacheControl
+        }
+      });
+      return { updated: true, data: nextData };
+    } catch (err) {
+      if (isPreconditionFailedError(err) && attempt < maxRetries - 1) {
+        const delayMs = 50 + Math.floor(Math.random() * 150) * (attempt + 1);
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error(`Exceeded maxRetries (${maxRetries}) updating ${objectPath}`);
 }
 
 export async function uploadJson({

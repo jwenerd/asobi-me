@@ -127,27 +127,33 @@ functions.http("githubWebhook", async (req, res) => {
       const region = process.env.GCP_REGION || "us-central1";
       const renderJobName = envRequired("RENDER_JOB_NAME");
       const fullJobName = `projects/${projectId}/locations/${region}/jobs/${renderJobName}`;
+      const targetKeys = Array.isArray(decision.targetKeys) ? decision.targetKeys : [];
+      const envOverrides = [
+        { name: "GITHUB_DELIVERY_ID", value: String(deliveryId || "") },
+        { name: "PUSH_SHA", value: String(decision.sha || "") }
+      ];
+      if (targetKeys.length > 0) {
+        envOverrides.push({ name: "TARGET_SLUGS", value: targetKeys.join(",") });
+      }
 
       const [operation] = await jobsClient.runJob({
         name: fullJobName,
         overrides: {
           containerOverrides: [
             {
-              env: [
-                { name: "GITHUB_DELIVERY_ID", value: String(deliveryId || "") },
-                { name: "PUSH_SHA", value: String(decision.sha || "") }
-              ]
+              env: envOverrides
             }
           ]
         }
       });
 
       const execution = operation?.metadata?.name || operation?.name || fullJobName;
-      log.info("Dispatched render job", { jobType: "render", sha: decision.sha, execution });
+      log.info("Dispatched render job", { jobType: "render", sha: decision.sha, targetKeys, execution });
       res.status(200).json({
         status: "dispatched",
         jobType: "render",
         sha: decision.sha,
+        targetKeys,
         execution
       });
       return;
