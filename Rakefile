@@ -366,6 +366,42 @@ namespace :effects do
     }
     run_effect_sweep(slug: "59-cross-stitch-study", variants:)
   end
+
+  desc "Render 4-variant Watercolor parameter sweep SVGs and 1080x1080 PNGs for 63-watercolor-wash-study"
+  task :verify_watercolor do
+    variants = {
+      "01-watercolor"     => {
+        t:      0.0,
+        frame:  0,
+        effect: ->(s) { Studio::Effects.watercolor(seed: s.seed) }
+      },
+      "02-wet-on-wet"     => {
+        t:      0.25,
+        frame:  45,
+        effect: lambda { |s|
+          Studio::Effects.watercolor(stock: :rough, pooling: 0.72, bloom: 0.82, granulation: 0.62, tooth: 0.65,
+                                     aging: 0.24, seed: s.seed)
+        }
+      },
+      "03-hot-press-wash" => {
+        t:      0.5,
+        frame:  90,
+        effect: lambda { |s|
+          Studio::Effects.watercolor(stock: :hot_press, pooling: 0.48, bloom: 0.22, granulation: 0.28, tooth: 0.22,
+                                     aging: 0.10, seed: s.seed)
+        }
+      },
+      "04-sumi-wash"      => {
+        t:      0.75,
+        frame:  135,
+        effect: lambda { |s|
+          Studio::Effects.watercolor(stock: :washi, pooling: 0.62, bloom: 0.58, granulation: 0.68, tooth: 0.58,
+                                     aging: 0.28, boil: 4, seed: s.seed)
+        }
+      }
+    }
+    run_effect_sweep(slug: "63-watercolor-wash-study", variants:)
+  end
 end
 
 task default: :list

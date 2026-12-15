@@ -7,6 +7,7 @@ require "studio/effects/canvas"
 require "studio/effects/risograph"
 require "studio/effects/lenticular"
 require "studio/effects/cross_stitch"
+require "studio/effects/watercolor"
 require "studio/effects/svg_compositor"
 
 module Studio
@@ -87,6 +88,16 @@ module Studio
       },
       midnight_sampler: lambda {
         cross_stitch(fabric: :navy, pitch: 8.0, relief: 0.72, weave: 0.62, aging: 0.22)
+      },
+      watercolor: -> { watercolor },
+      wet_on_wet: lambda {
+        watercolor(stock: :rough, pooling: 0.72, bloom: 0.82, granulation: 0.62, tooth: 0.65, aging: 0.24)
+      },
+      hot_press_wash: lambda {
+        watercolor(stock: :hot_press, pooling: 0.48, bloom: 0.22, granulation: 0.28, tooth: 0.22, aging: 0.10)
+      },
+      sumi_wash: lambda {
+        watercolor(stock: :washi, pooling: 0.62, bloom: 0.58, granulation: 0.68, tooth: 0.58, aging: 0.28, boil: 4)
       }
     }.freeze
 
@@ -118,6 +129,10 @@ module Studio
 
     def cross_stitch(**)
       CrossStitch.new(**)
+    end
+
+    def watercolor(**)
+      Watercolor.new(**)
     end
 
     def resolve(spec)
