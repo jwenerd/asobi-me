@@ -3,7 +3,7 @@
 - **Status**: Proposed (Living)
 - **Scope**: Core Library (`Studio::Effects`)
 - **Unlocks**: Reusable tactile, optical, printmaking, and lo-fi surface presets across all `sketches/` and `sequences/` via `canvas_effect:`
-- **Already Shipped**: `Paper` (`39`, `43`–`45`), `Crt` (`40`, `46`–`48`, `54`), `Canvas` (`41`, `49`–`51`), `Risograph` (`42`, `52`–`53`), `Lenticular` (`55`–`58`), `CrossStitch` (`59`–`62`)
+- **Already Shipped**: `Paper` (`39`, `43`–`45`), `Crt` (`40`, `46`–`48`, `54`), `Canvas` (`41`, `49`–`51`), `Risograph` (`42`, `52`–`53`), `Lenticular` (`55`–`58`), `CrossStitch` (`59`–`62`), `Watercolor` (`63`–`66`)
 
 ## Goal & Motivation
 
@@ -26,7 +26,7 @@ Vertical (or geometric) ribbed glass refraction over the entire canvas, paired w
 
 - **Why it shines in motion:** Simple shapes drifting behind the glass slice, stretch, and shimmer organically across the flutes.
 
-### Watercolor / Wet-on-Wet Wash
+### Watercolor / Wet-on-Wet Wash *(Shipped — `lib/studio/effects/watercolor.rb`, sketches `63`–`66`)*
 
 Pigment pooling (slightly darker edges where paint settles), soft feathered blooms, and subtle granulation in the middle of flat fills.
 

@@ -61,7 +61,11 @@ class EffectsTest < Minitest::Test
       cross_stitch: Studio::Effects::CrossStitch,
       linen_aida: Studio::Effects::CrossStitch,
       fine_needlepoint: Studio::Effects::CrossStitch,
-      midnight_sampler: Studio::Effects::CrossStitch
+      midnight_sampler: Studio::Effects::CrossStitch,
+      watercolor: Studio::Effects::Watercolor,
+      wet_on_wet: Studio::Effects::Watercolor,
+      hot_press_wash: Studio::Effects::Watercolor,
+      sumi_wash: Studio::Effects::Watercolor
     }
 
     assert_equal expected_classes.keys.sort, Studio::Effects.preset_names.sort
@@ -91,6 +95,9 @@ class EffectsTest < Minitest::Test
 
     custom_xs = Studio::Effects.cross_stitch(fabric: "#223344")
     assert_equal "#223344", custom_xs.fabric_hex
+
+    custom_wc = Studio::Effects.watercolor(stock: "#f0e8dc")
+    assert_equal "#F0E8DC", custom_wc.stock_hex
 
     assert_raises(ArgumentError) { Studio::Effects.resolve(:unknown_effect) }
     assert_raises(ArgumentError) { Studio::Effects.resolve(123) }
@@ -123,6 +130,14 @@ class EffectsTest < Minitest::Test
     assert_raises(ArgumentError) { Studio::Effects.cross_stitch(weave: -0.1) }
     assert_raises(ArgumentError) { Studio::Effects.cross_stitch(aging: 1.2) }
     assert_raises(ArgumentError) { Studio::Effects.cross_stitch(boil: -1) }
+    assert_raises(ArgumentError) { Studio::Effects.watercolor(stock: :velvet) }
+    assert_raises(ArgumentError) { Studio::Effects.watercolor(stock: "not-hex") }
+    assert_raises(ArgumentError) { Studio::Effects.watercolor(pooling: 1.5) }
+    assert_raises(ArgumentError) { Studio::Effects.watercolor(bloom: -0.1) }
+    assert_raises(ArgumentError) { Studio::Effects.watercolor(granulation: 1.2) }
+    assert_raises(ArgumentError) { Studio::Effects.watercolor(tooth: -0.2) }
+    assert_raises(ArgumentError) { Studio::Effects.watercolor(aging: 1.5) }
+    assert_raises(ArgumentError) { Studio::Effects.watercolor(boil: -1) }
   end
 
   def test_noop_when_canvas_effect_is_nil
@@ -474,5 +489,62 @@ class EffectsTest < Minitest::Test
     rendered_xs = Studio::Sequence::FrameRenderer.render_segment(seq_xs.compile.segments.first, stage: seq_xs.stage)
     assert_includes rendered_xs["frames"][0]["svg"], "asobi-fx-xstitch-stitch-s59"
     assert_includes rendered_xs["frames"][3]["svg"], "asobi-fx-xstitch-stitch-s60"
+  end
+
+  def test_watercolor_pooling_bloom_granulation_boil_and_compositor
+    static_wc = Studio::Effects.watercolor(stock: :cold_press, pooling: 0.55, bloom: 0.45,
+                                           granulation: 0.45, tooth: 0.5, aging: 0.18, seed: 63)
+    assert static_wc.static?
+    assert_includes static_wc.cache_key, "watercolor(stock=#F7F3EA"
+
+    a = static_wc.render(x: -180, y: -180, width: 360, height: 360, frame: 0)
+    b = static_wc.render(x: -180, y: -180, width: 360, height: 360, frame: 0)
+    c = static_wc.render(x: -180, y: -180, width: 360, height: 360, frame: 18)
+    assert_equal a, b
+    assert_equal a, c
+
+    sumi_wc = Studio::Effects.resolve(:sumi_wash)
+    refute sumi_wc.static?
+    assert_equal 1, sumi_wc.effective_seed(0)
+    assert_equal 1, sumi_wc.effective_seed(3)
+    assert_equal 2, sumi_wc.effective_seed(4)
+
+    b0 = sumi_wc.render(x: -180, y: -180, width: 360, height: 360, frame: 0)
+    b4 = sumi_wc.render(x: -180, y: -180, width: 360, height: 360, frame: 4)
+    refute_equal b0, b4
+    assert_includes b0.defs_svg, "asobi-fx-wc-wash-s1"
+    assert_includes b4.defs_svg, "asobi-fx-wc-wash-s2"
+
+    art = Asobi.circle(50).colored("#C85A3A").glowing(2)
+    doc = Asobi::SVG.document(art, on: :white, paper: [360, 360])
+    out = Studio::Effects::SvgCompositor.apply(doc, static_wc)
+
+    assert_equal 1, out.scan("<defs>").size
+    assert_includes out, 'filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"'
+    assert_includes out, 'data-asobi-fx="substrate"'
+    assert_includes out, 'style="mix-blend-mode:multiply;"'
+    assert_includes out, "<feMorphology"
+    assert_includes out, "<feDisplacementMap"
+    assert_includes out, "<feGaussianBlur"
+    assert_includes out, "<feTurbulence"
+    refute_includes out, 'fill="white"'
+
+    loop_frames = Studio::LoopRenderer.build_loop_frames(
+      Array.new(5, '<circle r="20" fill="#2A2B2E"/>'),
+      background: "#ffffff",
+      view:       [-180, -180, 360, 360],
+      effect:     sumi_wc
+    )
+    assert_equal 5, loop_frames.size
+    assert_equal loop_frames[0][:svg], loop_frames[3][:svg]
+    refute_equal loop_frames[0][:svg], loop_frames[4][:svg]
+
+    seq_wc = Studio::Sequence.define(slug: "wc-seq", preset: :square, fps: 10, canvas_effect: sumi_wc) do
+      scene :one, SampleScene, duration: 1.0
+    end
+    rendered_wc = Studio::Sequence::FrameRenderer.render_segment(seq_wc.compile.segments.first, stage: seq_wc.stage)
+    assert_includes rendered_wc["frames"][0]["svg"], "asobi-fx-wc-wash-s1"
+    assert_includes rendered_wc["frames"][3]["svg"], "asobi-fx-wc-wash-s1"
+    assert_includes rendered_wc["frames"][4]["svg"], "asobi-fx-wc-wash-s2"
   end
 end
