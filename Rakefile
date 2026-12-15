@@ -312,6 +312,33 @@ namespace :effects do
     }
     run_effect_sweep(slug: "42-risograph-print-study", variants:)
   end
+
+  desc "Render 4-variant Lenticular parameter sweep SVGs and 1080x1080 PNGs for 55-lenticular-prism-study"
+  task :verify_lenticular do
+    variants = {
+      "01-lenticular"      => {
+        t:      0.0,
+        frame:  0,
+        effect: ->(s) { Studio::Effects.lenticular(seed: s.seed) }
+      },
+      "02-prismatic-sheet" => {
+        t:      0.25,
+        frame:  45,
+        effect: ->(s) { Studio::Effects.lenticular(pitch: 3.6, parallax: 0.50, dispersion: 0.72, rib_sheen: 0.42, tilt: 0.38, seed: s.seed) }
+      },
+      "03-lenticular-card" => {
+        t:      0.5,
+        frame:  90,
+        effect: ->(s) { Studio::Effects.lenticular(pitch: 7.5, parallax: 0.68, dispersion: 0.48, rib_sheen: 0.55, tilt: 0.30, substrate: :dark_foil, seed: s.seed) }
+      },
+      "04-holo-foil"       => {
+        t:      0.75,
+        frame:  135,
+        effect: ->(s) { Studio::Effects.lenticular(pitch: 4.2, parallax: 0.48, dispersion: 0.82, rib_sheen: 0.50, tilt: 0.65, substrate: :dark_foil, seed: s.seed) }
+      }
+    }
+    run_effect_sweep(slug: "55-lenticular-prism-study", variants:)
+  end
 end
 
 task default: :list

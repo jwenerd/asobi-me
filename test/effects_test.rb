@@ -39,21 +39,25 @@ class EffectsTest < Minitest::Test
     assert_nil Studio::Effects.resolve(nil)
 
     expected_classes = {
-      paper:          Studio::Effects::Paper,
-      aged_paper:     Studio::Effects::Paper,
+      paper: Studio::Effects::Paper,
+      aged_paper: Studio::Effects::Paper,
       crumpled_paper: Studio::Effects::Paper,
-      newsprint:      Studio::Effects::Paper,
-      crt:            Studio::Effects::Crt,
-      crt_amber:      Studio::Effects::Crt,
-      crt_green:      Studio::Effects::Crt,
-      crt_pvm:        Studio::Effects::Crt,
-      canvas:         Studio::Effects::Canvas,
-      linen_canvas:   Studio::Effects::Canvas,
-      raw_canvas:     Studio::Effects::Canvas,
-      easel_canvas:   Studio::Effects::Canvas,
-      risograph:      Studio::Effects::Risograph,
-      riso_zine:      Studio::Effects::Risograph,
-      screenprint:    Studio::Effects::Risograph
+      newsprint: Studio::Effects::Paper,
+      crt: Studio::Effects::Crt,
+      crt_amber: Studio::Effects::Crt,
+      crt_green: Studio::Effects::Crt,
+      crt_pvm: Studio::Effects::Crt,
+      canvas: Studio::Effects::Canvas,
+      linen_canvas: Studio::Effects::Canvas,
+      raw_canvas: Studio::Effects::Canvas,
+      easel_canvas: Studio::Effects::Canvas,
+      risograph: Studio::Effects::Risograph,
+      riso_zine: Studio::Effects::Risograph,
+      screenprint: Studio::Effects::Risograph,
+      lenticular: Studio::Effects::Lenticular,
+      prismatic_sheet: Studio::Effects::Lenticular,
+      lenticular_card: Studio::Effects::Lenticular,
+      holo_foil: Studio::Effects::Lenticular
     }
 
     assert_equal expected_classes.keys.sort, Studio::Effects.preset_names.sort
@@ -78,6 +82,9 @@ class EffectsTest < Minitest::Test
     custom_riso = Studio::Effects.risograph(stock: "#f0eee9")
     assert_equal "#F0EEE9", custom_riso.stock_hex
 
+    custom_lent = Studio::Effects.lenticular(substrate: "#112233")
+    assert_equal "#112233", custom_lent.substrate_hex
+
     assert_raises(ArgumentError) { Studio::Effects.resolve(:unknown_effect) }
     assert_raises(ArgumentError) { Studio::Effects.resolve(123) }
     assert_raises(ArgumentError) { Studio::Effects.paper(stock: :cardboard) }
@@ -95,6 +102,13 @@ class EffectsTest < Minitest::Test
     assert_raises(ArgumentError) { Studio::Effects.risograph(stock: :glossy) }
     assert_raises(ArgumentError) { Studio::Effects.risograph(misregistration: 1.5) }
     assert_raises(ArgumentError) { Studio::Effects.risograph(boil: -1) }
+    assert_raises(ArgumentError) { Studio::Effects.lenticular(pitch: 1.0) }
+    assert_raises(ArgumentError) { Studio::Effects.lenticular(parallax: 1.5) }
+    assert_raises(ArgumentError) { Studio::Effects.lenticular(dispersion: -0.1) }
+    assert_raises(ArgumentError) { Studio::Effects.lenticular(rib_sheen: 2.0) }
+    assert_raises(ArgumentError) { Studio::Effects.lenticular(tilt: -0.5) }
+    assert_raises(ArgumentError) { Studio::Effects.lenticular(orientation: :diagonal) }
+    assert_raises(ArgumentError) { Studio::Effects.lenticular(substrate: :velvet) }
   end
 
   def test_noop_when_canvas_effect_is_nil
@@ -333,5 +347,57 @@ class EffectsTest < Minitest::Test
     assert_includes rendered_riso["frames"][0]["svg"], "asobi-fx-riso-print-s1"
     assert_includes rendered_riso["frames"][2]["svg"], "asobi-fx-riso-print-s1"
     assert_includes rendered_riso["frames"][3]["svg"], "asobi-fx-riso-print-s2"
+
+    lent = Studio::Effects.resolve(:lenticular)
+    lent_frames = Studio::LoopRenderer.build_loop_frames(
+      ['<circle r="20" fill="#F7F5EE"/>', '<circle r="20" fill="#F7F5EE"/>'],
+      background: "#0B0D14",
+      view:       [-180, -180, 360, 360],
+      effect:     lent
+    )
+    assert_equal 2, lent_frames.size
+    refute_equal lent_frames[0][:svg], lent_frames[1][:svg]
+
+    seq_lent = Studio::Sequence.define(slug: "lent-seq", preset: :square, fps: 10, canvas_effect: :lenticular) do
+      scene :one, SampleScene, duration: 1.0
+    end
+    rendered_lent = Studio::Sequence::FrameRenderer.render_segment(seq_lent.compile.segments.first,
+                                                                   stage: seq_lent.stage)
+    assert_equal 10, rendered_lent["frames"].size
+    refute_equal rendered_lent["frames"][0]["svg"], rendered_lent["frames"][5]["svg"]
+  end
+
+  def test_lenticular_transparency_substrate_static_and_compositor
+    static_lent = Studio::Effects.lenticular(tilt: 0.0, seed: 55)
+    assert static_lent.static?
+
+    animated_lent = Studio::Effects.lenticular(tilt: 0.25, seed: 55)
+    refute animated_lent.static?
+
+    a = animated_lent.render(x: -180, y: -180, width: 360, height: 360, t: 0.25, frame: 45)
+    b = animated_lent.render(x: -180, y: -180, width: 360, height: 360, t: 0.25, frame: 45)
+    c = animated_lent.render(x: -180, y: -180, width: 360, height: 360, t: 0.75, frame: 135)
+    assert_equal a, b
+    refute_equal a.overlay_svg, c.overlay_svg
+    refute_equal a.defs_svg, c.defs_svg
+
+    assert_empty a.substrate_svg
+
+    art = Asobi.circle(50).colored("#F7F5EE")
+    doc = Asobi::SVG.document(art, on: "#0B0D14", paper: [360, 360])
+
+    out_transparent = Studio::Effects::SvgCompositor.apply(doc, animated_lent, t: 0.25, frame: 45)
+    assert_equal 1, out_transparent.scan("<defs>").size
+    assert_includes out_transparent, 'filterUnits="userSpaceOnUse"'
+    assert_includes out_transparent, 'fill="#0B0D14"'
+    refute_includes out_transparent, 'data-asobi-fx="substrate"'
+    assert_includes out_transparent, "<feDisplacementMap"
+    assert_includes out_transparent, "<feTile"
+
+    card_fx = Studio::Effects.resolve(:lenticular_card)
+    out_card = Studio::Effects::SvgCompositor.apply(doc, card_fx, t: 0.5, frame: 90)
+    assert_includes out_card, 'data-asobi-fx="substrate"'
+    assert_includes out_card, "#0B0E16"
+    refute_includes out_card, 'fill="#0B0D14"'
   end
 end
