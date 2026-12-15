@@ -33,7 +33,7 @@ module Studio
                     fabric.to_s
                   end
         @fabric_hex = resolve_named_hex(fabric, table: FABRICS, label: "cross_stitch fabric")
-        @pitch = validate_float_range(pitch, :pitch, min: 3.0, max: 18.0)
+        @pitch = validate_float_range(pitch, :pitch, min: 1.8, max: 18.0)
         @relief = validate_unit_float(relief, :relief)
         @weave = validate_unit_float(weave, :weave)
         @aging = validate_unit_float(aging, :aging)
@@ -130,9 +130,9 @@ module Studio
         strand_dark_op = @weave * (dark_fabric ? 0.20 : 0.17)
         strand_hi_op = @weave * (dark_fabric ? 0.10 : 0.34)
         hole_op = @weave * (dark_fabric ? 0.75 : 0.56)
-        hole_r = [c * 0.085, 0.35].max
-        sw_edge = [c * 0.06, 0.25].max
-        sw_strand = [c * 0.055, 0.22].max
+        hole_r = [c * 0.085, 0.16].max
+        sw_edge = [c * 0.06, 0.12].max
+        sw_strand = [c * 0.055, 0.10].max
 
         holes = [[0.0, 0.0], [c, 0.0], [0.0, c], [c, c]].map do |hx, hy|
           %(<circle cx="#{fmt(hx)}" cy="#{fmt(hy)}" r="#{fmt(hole_r)}" fill="#{hole_color}" ) +
@@ -196,10 +196,11 @@ module Studio
       end
 
       def build_stitch_filter(id, filter_region, origin_x, origin_y, cell_px, unit_scale, freq_scale, eff_seed)
-        sample_size = [cell_px * 0.16, 1.0 * unit_scale].max
+        sample_size = [cell_px * 0.16, [cell_px * 0.34, 1.0 * unit_scale].min].max
         sample_ratio = [sample_size / cell_px, 0.45].min
-        gap = [cell_px * 0.06, 0.35 * unit_scale].max
-        dilate_r = [(cell_px - sample_size - gap) * 0.5, 0.25 * unit_scale].max
+        gap = [cell_px * 0.06, [cell_px * 0.10, 0.35 * unit_scale].min].max
+        dilate_r = [(cell_px - sample_size - gap) * 0.5, 0.20 * unit_scale].max
+        pitch_scale = [@pitch / 7.5, 1.0].min.clamp(0.32, 1.0)
 
         tile_attrs = %(x="#{fmt(origin_x)}" y="#{fmt(origin_y)}" width="#{fmt(cell_px)}" ) +
                      %(height="#{fmt(cell_px)}" preserveAspectRatio="none")
@@ -231,7 +232,7 @@ module Studio
 
         unless static?
           boil_freq = 0.55 / freq_scale
-          boil_scale = 0.45 * unit_scale
+          boil_scale = 0.45 * unit_scale * pitch_scale
           primitives << %(<feTurbulence type="fractalNoise" baseFrequency="#{fmt(boil_freq)}" numOctaves="2" )
           primitives << %(seed="#{eff_seed + 41}" result="xs_boil_n"/>)
           primitives << %(<feDisplacementMap in="#{current}" in2="xs_boil_n" scale="#{fmt(boil_scale)}" )
@@ -240,9 +241,9 @@ module Studio
         end
 
         if @relief.positive?
-          dx = 0.55 * unit_scale
-          dy = 0.75 * unit_scale
-          blur = 0.5 * unit_scale
+          dx = 0.55 * unit_scale * pitch_scale
+          dy = 0.75 * unit_scale * pitch_scale
+          blur = 0.5 * unit_scale * pitch_scale
           shadow_op = 0.18 + @relief * 0.24
           primitives << %(<feDropShadow in="#{current}" dx="#{fmt(dx)}" dy="#{fmt(dy)}" )
           primitives << %(stdDeviation="#{fmt(blur)}" flood-color="#120E0A" flood-opacity="#{fmt(shadow_op)}"/>)
