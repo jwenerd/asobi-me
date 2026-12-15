@@ -6,6 +6,7 @@ require "studio/effects/crt"
 require "studio/effects/canvas"
 require "studio/effects/risograph"
 require "studio/effects/lenticular"
+require "studio/effects/cross_stitch"
 require "studio/effects/svg_compositor"
 
 module Studio
@@ -76,6 +77,16 @@ module Studio
           orientation: :vertical,
           substrate:   :dark_foil
         )
+      },
+      cross_stitch: -> { cross_stitch },
+      linen_aida: lambda {
+        cross_stitch(fabric: :linen, pitch: 9.5, relief: 0.78, weave: 0.72, aging: 0.30)
+      },
+      fine_needlepoint: lambda {
+        cross_stitch(fabric: :ecru, pitch: 5.0, relief: 0.52, weave: 0.45, aging: 0.10)
+      },
+      midnight_sampler: lambda {
+        cross_stitch(fabric: :navy, pitch: 8.0, relief: 0.72, weave: 0.62, aging: 0.22)
       }
     }.freeze
 
@@ -103,6 +114,10 @@ module Studio
 
     def lenticular(**)
       Lenticular.new(**)
+    end
+
+    def cross_stitch(**)
+      CrossStitch.new(**)
     end
 
     def resolve(spec)

@@ -3,7 +3,7 @@
 - **Status**: Proposed (Living)
 - **Scope**: Core Library (`Studio::Effects`)
 - **Unlocks**: Reusable tactile, optical, printmaking, and lo-fi surface presets across all `sketches/` and `sequences/` via `canvas_effect:`
-- **Already Shipped**: `Paper` (`39`, `43`–`45`), `Crt` (`40`, `46`–`48`, `54`), `Canvas` (`41`, `49`–`51`), `Risograph` (`42`, `52`–`53`), `Lenticular` (`55`–`58`)
+- **Already Shipped**: `Paper` (`39`, `43`–`45`), `Crt` (`40`, `46`–`48`, `54`), `Canvas` (`41`, `49`–`51`), `Risograph` (`42`, `52`–`53`), `Lenticular` (`55`–`58`), `CrossStitch` (`59`–`62`)
 
 ## Goal & Motivation
 
@@ -142,7 +142,7 @@ Fine directional horizontal brushed-aluminum grain with a broad, soft metallic g
 
 - **Why it shines in motion:** Ideal for sleek, minimal, or clockwork/orbital sketches.
 
-### Cross-Stitch / Woven Aida Cloth
+### Cross-Stitch / Woven Aida Cloth *(Shipped — `lib/studio/effects/cross_stitch.rb`, sketches `59`–`62`)*
 
 Coarse grid-woven embroidery cloth with subtle thread dimples and a quantized, stitched-edge relief over the artwork.
 

@@ -339,6 +339,33 @@ namespace :effects do
     }
     run_effect_sweep(slug: "55-lenticular-prism-study", variants:)
   end
+
+  desc "Render 4-variant Cross-Stitch parameter sweep SVGs and 1080x1080 PNGs for 59-cross-stitch-study"
+  task :verify_cross_stitch do
+    variants = {
+      "01-cross-stitch"     => {
+        t:      0.0,
+        frame:  0,
+        effect: ->(s) { Studio::Effects.cross_stitch(seed: s.seed) }
+      },
+      "02-linen-aida"       => {
+        t:      0.25,
+        frame:  45,
+        effect: ->(s) { Studio::Effects.cross_stitch(fabric: :linen, pitch: 9.5, relief: 0.78, weave: 0.72, aging: 0.30, seed: s.seed) }
+      },
+      "03-fine-needlepoint" => {
+        t:      0.5,
+        frame:  90,
+        effect: ->(s) { Studio::Effects.cross_stitch(fabric: :ecru, pitch: 5.0, relief: 0.52, weave: 0.45, aging: 0.10, seed: s.seed) }
+      },
+      "04-midnight-sampler" => {
+        t:      0.75,
+        frame:  135,
+        effect: ->(s) { Studio::Effects.cross_stitch(fabric: :navy, pitch: 8.0, relief: 0.72, weave: 0.62, aging: 0.22, seed: s.seed) }
+      }
+    }
+    run_effect_sweep(slug: "59-cross-stitch-study", variants:)
+  end
 end
 
 task default: :list
