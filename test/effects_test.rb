@@ -57,7 +57,11 @@ class EffectsTest < Minitest::Test
       lenticular: Studio::Effects::Lenticular,
       prismatic_sheet: Studio::Effects::Lenticular,
       lenticular_card: Studio::Effects::Lenticular,
-      holo_foil: Studio::Effects::Lenticular
+      holo_foil: Studio::Effects::Lenticular,
+      cross_stitch: Studio::Effects::CrossStitch,
+      linen_aida: Studio::Effects::CrossStitch,
+      fine_needlepoint: Studio::Effects::CrossStitch,
+      midnight_sampler: Studio::Effects::CrossStitch
     }
 
     assert_equal expected_classes.keys.sort, Studio::Effects.preset_names.sort
@@ -85,6 +89,9 @@ class EffectsTest < Minitest::Test
     custom_lent = Studio::Effects.lenticular(substrate: "#112233")
     assert_equal "#112233", custom_lent.substrate_hex
 
+    custom_xs = Studio::Effects.cross_stitch(fabric: "#223344")
+    assert_equal "#223344", custom_xs.fabric_hex
+
     assert_raises(ArgumentError) { Studio::Effects.resolve(:unknown_effect) }
     assert_raises(ArgumentError) { Studio::Effects.resolve(123) }
     assert_raises(ArgumentError) { Studio::Effects.paper(stock: :cardboard) }
@@ -109,6 +116,13 @@ class EffectsTest < Minitest::Test
     assert_raises(ArgumentError) { Studio::Effects.lenticular(tilt: -0.5) }
     assert_raises(ArgumentError) { Studio::Effects.lenticular(orientation: :diagonal) }
     assert_raises(ArgumentError) { Studio::Effects.lenticular(substrate: :velvet) }
+    assert_raises(ArgumentError) { Studio::Effects.cross_stitch(fabric: :velvet) }
+    assert_raises(ArgumentError) { Studio::Effects.cross_stitch(pitch: 1.0) }
+    assert_raises(ArgumentError) { Studio::Effects.cross_stitch(pitch: 25.0) }
+    assert_raises(ArgumentError) { Studio::Effects.cross_stitch(relief: 1.5) }
+    assert_raises(ArgumentError) { Studio::Effects.cross_stitch(weave: -0.1) }
+    assert_raises(ArgumentError) { Studio::Effects.cross_stitch(aging: 1.2) }
+    assert_raises(ArgumentError) { Studio::Effects.cross_stitch(boil: -1) }
   end
 
   def test_noop_when_canvas_effect_is_nil
@@ -399,5 +413,66 @@ class EffectsTest < Minitest::Test
     assert_includes out_card, 'data-asobi-fx="substrate"'
     assert_includes out_card, "#0B0E16"
     refute_includes out_card, 'fill="#0B0D14"'
+  end
+
+  def test_cross_stitch_quantization_boil_and_compositor
+    static_xs = Studio::Effects.cross_stitch(fabric: :ivory, pitch: 7.5, relief: 0.65, weave: 0.55, seed: 59)
+    assert static_xs.static?
+    assert_includes static_xs.cache_key, "cross_stitch(fabric=#F4EFE2"
+
+    a = static_xs.render(x: -180, y: -180, width: 360, height: 360, frame: 0)
+    b = static_xs.render(x: -180, y: -180, width: 360, height: 360, frame: 0)
+    c = static_xs.render(x: -180, y: -180, width: 360, height: 360, frame: 18)
+    assert_equal a, b
+    assert_equal a, c
+
+    boiling_xs = Studio::Effects.cross_stitch(boil: 3, seed: 59)
+    refute boiling_xs.static?
+    assert_equal 59, boiling_xs.effective_seed(0)
+    assert_equal 59, boiling_xs.effective_seed(2)
+    assert_equal 60, boiling_xs.effective_seed(3)
+
+    b0 = boiling_xs.render(x: -180, y: -180, width: 360, height: 360, frame: 0)
+    b3 = boiling_xs.render(x: -180, y: -180, width: 360, height: 360, frame: 3)
+    refute_equal b0, b3
+    assert_includes b0.defs_svg, "asobi-fx-xstitch-stitch-s59"
+    assert_includes b3.defs_svg, "asobi-fx-xstitch-stitch-s60"
+
+    art = Asobi.circle(50).colored("#C85A3A")
+    doc = Asobi::SVG.document(art, on: :white, paper: [360, 360])
+    out = Studio::Effects::SvgCompositor.apply(doc, static_xs)
+
+    assert_equal 1, out.scan("<defs>").size
+    assert_includes out, 'filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB"'
+    assert_includes out, 'data-asobi-fx="substrate"'
+    assert_includes out, 'style="mix-blend-mode:normal;"'
+    assert_includes out, "<feMorphology"
+    assert_includes out, "<feTile"
+    assert_includes out, "<feImage"
+    refute_includes out, 'fill="white"'
+
+    loop_frames = Studio::LoopRenderer.build_loop_frames(
+      ['<circle r="20" fill="#C85A3A"/>', '<circle r="20" fill="#C85A3A"/>'],
+      background: "#ffffff",
+      view:       [-180, -180, 360, 360],
+      effect:     boiling_xs
+    )
+    assert_equal 2, loop_frames.size
+    assert_equal loop_frames[0][:svg], loop_frames[1][:svg]
+
+    loop_frames_stepped = Studio::LoopRenderer.build_loop_frames(
+      Array.new(4, '<circle r="20" fill="#C85A3A"/>'),
+      background: "#ffffff",
+      view:       [-180, -180, 360, 360],
+      effect:     boiling_xs
+    )
+    refute_equal loop_frames_stepped[0][:svg], loop_frames_stepped[3][:svg]
+
+    seq_xs = Studio::Sequence.define(slug: "xs-seq", preset: :square, fps: 10, canvas_effect: boiling_xs) do
+      scene :one, SampleScene, duration: 1.0
+    end
+    rendered_xs = Studio::Sequence::FrameRenderer.render_segment(seq_xs.compile.segments.first, stage: seq_xs.stage)
+    assert_includes rendered_xs["frames"][0]["svg"], "asobi-fx-xstitch-stitch-s59"
+    assert_includes rendered_xs["frames"][3]["svg"], "asobi-fx-xstitch-stitch-s60"
   end
 end
