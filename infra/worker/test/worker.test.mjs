@@ -6,7 +6,7 @@ import path from "node:path";
 import test from "node:test";
 
 import { parseSlashCommands, resolveModel } from "../src/commands.mjs";
-import { contentTypeFor, downloadDirectory, publicGcsUrl, uploadDirectory } from "../src/gcs.mjs";
+import { contentTypeFor, downloadDirectory, publicGcsUrl, updateJsonAtomic, uploadDirectory } from "../src/gcs.mjs";
 import {
   extractGeminiStats,
   extractStatusTags,
@@ -15,7 +15,7 @@ import {
   runGeminiWithSession,
   stripStatusTags
 } from "../src/gemini.mjs";
-import { detectPieceFromPaths, parsePorcelainFiles } from "../src/git.mjs";
+import { detectPieceFromPaths, parsePorcelainFiles, runCmdResult } from "../src/git.mjs";
 import { downloadAttachments, extractAttachmentUrls } from "../src/images.mjs";
 import { resolveBankPrTitle } from "../src/lanes/bank.mjs";
 import {
@@ -39,7 +39,13 @@ import {
   stripTrailingUxFooter
 } from "../src/prompts.mjs";
 import { parseSvgDimensions } from "../src/rasterize_png.mjs";
-import { mp4ObjectPath, parseRenderLoopsArgs, partitionTargets, runRenderLoops } from "../src/render_loops.mjs";
+import {
+  mp4ObjectPath,
+  parseRenderLoopsArgs,
+  partitionTargets,
+  runRenderLoops,
+  shardTargets
+} from "../src/render_loops.mjs";
 import { paramsFromEnv, parseCliArgs } from "../src/run_agent.mjs";
 import { createWorkerServer } from "../src/server.mjs";
 import { hasGeminiChatFiles, resolveSessionKey } from "../src/sessions.mjs";
@@ -1054,6 +1060,115 @@ test("runRenderLoops caches hits, updates manifest incrementally, deletes supers
   } finally {
     fs.rmSync(tmpRepo, { recursive: true, force: true });
   }
+});
+
+test("shardTargets and runRenderLoops shard targets across Cloud Run tasks", async () => {
+  const sample = ["a", "b", "c", "d", "e"];
+  assert.deepEqual(shardTargets(sample, { taskIndex: 0, taskCount: 2 }), ["a", "c", "e"]);
+  assert.deepEqual(shardTargets(sample, { taskIndex: 1, taskCount: 2 }), ["b", "d"]);
+  assert.deepEqual(shardTargets(sample, { taskIndex: 0, taskCount: 1 }), sample);
+
+  const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), "asobi-render-shard-test-"));
+  try {
+    const targetList = [
+      { kind: "sketch", slug: "01-a", key: "sketch/01-a", digest: "dig1" },
+      { kind: "sketch", slug: "02-b", key: "sketch/02-b", digest: "dig2" },
+      { kind: "sketch", slug: "03-c", key: "sketch/03-c", digest: "dig3" }
+    ];
+    const renderedKeys = [];
+    const logs = [];
+    const mockRun = async (_cmd, args) => {
+      if (args.includes("--list-json")) return JSON.stringify(targetList);
+      const targetKey = args[args.indexOf("--render") + 1];
+      renderedKeys.push(targetKey);
+      return JSON.stringify({
+        status: "skipped",
+        reason: "static",
+        kind: "sketch",
+        slug: targetKey.split("/")[1],
+        key: targetKey,
+        digest: "dig"
+      });
+    };
+
+    let manifestState = { version: 1, updated_at: null, items: {} };
+    const mockGcs = {
+      downloadJsonIfExists: async () => structuredClone(manifestState),
+      objectExists: async () => false,
+      uploadFile: async () => "",
+      uploadJson: async () => "",
+      updateJsonAtomic: async ({ mutate }) => {
+        manifestState = await mutate(structuredClone(manifestState));
+        return { updated: true, data: manifestState };
+      },
+      deleteObjectIfExists: async () => true
+    };
+
+    const summary = await runRenderLoops({
+      env: { MEDIA_BUCKET: "test-media-bucket", CLOUD_RUN_TASK_INDEX: "1", CLOUD_RUN_TASK_COUNT: "2" },
+      localRepoDir: tmpRepo,
+      run: mockRun,
+      storageFactory: () => ({}),
+      gcs: mockGcs,
+      log: (msg) => logs.push(msg)
+    });
+
+    assert.equal(summary.taskIndex, 1);
+    assert.equal(summary.taskCount, 2);
+    assert.equal(summary.assignedCount, 1);
+    assert.deepEqual(renderedKeys, ["sketch/02-b"]);
+    assert.ok(logs.some((line) => line.includes("[render-loops] task=2/2")));
+    assert.ok(logs.some((line) => line.includes("[render-loops] start sketch/02-b")));
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
+  }
+});
+
+test("updateJsonAtomic retries on 412 precondition failure and succeeds", async () => {
+  let generation = 10;
+  let stored = { version: 1, items: { existing: true } };
+  let saveAttempts = 0;
+
+  const mockStorage = {
+    bucket: () => ({
+      file: () => ({
+        getMetadata: async () => [{ generation }],
+        download: async () => [Buffer.from(JSON.stringify(stored))],
+        save: async (body, opts) => {
+          saveAttempts += 1;
+          if (saveAttempts === 1) {
+            // Simulate a concurrent writer bumping generation between read and save.
+            generation = 11;
+            stored = { version: 1, items: { existing: true, concurrent: true } };
+            const err = Object.assign(new Error("Precondition failed"), { code: 412 });
+            throw err;
+          }
+          assert.equal(opts.preconditionOpts.ifGenerationMatch, 11);
+          stored = JSON.parse(body);
+          generation += 1;
+        }
+      })
+    })
+  };
+
+  const result = await updateJsonAtomic({
+    bucketName: "test-bucket",
+    objectPath: "manifest.json",
+    storage: mockStorage,
+    mutate: (curr) => ({ ...curr, items: { ...curr.items, added: true } })
+  });
+
+  assert.equal(saveAttempts, 2);
+  assert.equal(result.updated, true);
+  assert.deepEqual(result.data.items, { existing: true, concurrent: true, added: true });
+});
+
+test("runCmdResult kills hanging child processes when timeoutMs expires", async () => {
+  const res = await runCmdResult(process.execPath, ["-e", "setTimeout(() => {}, 5000)"], {
+    timeoutMs: 80
+  });
+  assert.equal(res.code, 124);
+  assert.match(res.stderr, /timed out/i);
 });
 
 test("buildCloudRunLogUrl formats service Cloud Logging URLs, execution URLs, and job fallback", () => {

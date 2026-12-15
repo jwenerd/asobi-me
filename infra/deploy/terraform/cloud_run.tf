@@ -212,7 +212,7 @@ resource "google_cloud_run_v2_job" "render" {
   template {
     template {
       max_retries     = 0
-      timeout         = "1800s"
+      timeout         = "3600s"
       service_account = google_service_account.worker.email
 
       containers {
@@ -221,8 +221,8 @@ resource "google_cloud_run_v2_job" "render" {
 
         resources {
           limits = {
-            cpu    = "4"
-            memory = "4Gi"
+            cpu    = "8"
+            memory = "8Gi"
           }
         }
 
@@ -252,7 +252,11 @@ resource "google_cloud_run_v2_job" "render" {
         }
         env {
           name  = "CONCURRENCY"
-          value = "2"
+          value = "1"
+        }
+        env {
+          name  = "TARGET_TIMEOUT_SECONDS"
+          value = "1500"
         }
         env {
           name = "GITHUB_APP_ID"
