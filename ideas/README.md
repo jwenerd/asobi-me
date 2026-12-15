@@ -54,6 +54,7 @@ Engineering features, plugins, studio tooling, and hygiene items that unlock cre
 | [Cloud Agent Worker & Webhook Hygiene](./technical/cloud-agent-worker-hygiene.md) | Cloud Infra | Completed | Steps A, B (`infra/shared/` dedup) & C + Biome/tsc JS hygiene shipped (ready for `idea-cleanup` archive) |
 | [Fast MP4 Rasterization (`resvg` & Static Grain Overlay)](./technical/fast-mp4-rasterization.md) | Rendering & Cloud Infra | Proposed | Replace Headless Chrome frame loop with multi-core `resvg` raw RGBA pipe + 1-time `ffmpeg` static grain overlay (~10×–30× speedup) |
 | [Shared `lib/studio/` Primitives & Approved Gems](./technical/shared-primitives-and-gems.md) | Core Library | Proposed (Living) | Triggers for `geom2d`, `perlin_noise`, `vector2d` + Rule-of-Two watch list (`Camera25D`, `toroidal_wrap`, 3D projection) |
+| [Canvas Effects Ideas Backlog (`Studio::Effects`)](./technical/canvas-effects-backlog.md) | Core Library | Proposed (Living) | 25 surface/optical/print/signal effects for `Studio::Effects` (`Lenticular` shipped; Optical, Printmaking, Tactile, Lo-Fi Signal) |
 | [SVG Asset Loader & Cutout Rigging (`Studio::Svg`)](./technical/svg-asset-loader.md) | Core Library | Proposed | Import external SVG `<path>` artwork into `Asobi::Path` with auto-crop & cutout rigging (unlocks Man & Goat Wine Struggle) |
 
 ---
