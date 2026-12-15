@@ -2,6 +2,9 @@
 
 require "studio/effects/base"
 require "studio/effects/paper"
+require "studio/effects/crt"
+require "studio/effects/canvas"
+require "studio/effects/risograph"
 require "studio/effects/svg_compositor"
 
 module Studio
@@ -11,7 +14,34 @@ module Studio
       paper:          -> { paper },
       aged_paper:     -> { paper(stock: :parchment, discoloration: 0.55, crumple: 0.35, grain: 0.40) },
       crumpled_paper: -> { paper(stock: :cream, discoloration: 0.20, crumple: 0.70, grain: 0.35) },
-      newsprint:      -> { paper(stock: :newsprint, discoloration: 0.40, crumple: 0.25, grain: 0.50) }
+      newsprint:      -> { paper(stock: :newsprint, discoloration: 0.40, crumple: 0.25, grain: 0.50) },
+      crt:            -> { crt },
+      crt_amber:      lambda {
+        crt(phosphor: :amber, scanlines: 0.65, bloom: 0.55, chromatic: 0.0, hum_bar: 0.30, flicker: 0.12)
+      },
+      crt_green:      lambda {
+        crt(phosphor: :green, scanlines: 0.60, bloom: 0.65, chromatic: 0.0, hum_bar: 0.30, flicker: 0.12)
+      },
+      crt_pvm:        lambda {
+        crt(phosphor: :rgb, scanlines: 0.65, bloom: 0.35, chromatic: 0.18, hum_bar: 0.08, flicker: 0.04, vignette: 0.35)
+      },
+      canvas:         -> { canvas },
+      linen_canvas:   lambda {
+        canvas(fabric: :linen, weave: 0.65, thread_scale: 1.15, tooth: 0.50, frame: :stretcher, aging: 0.22)
+      },
+      raw_canvas:     lambda {
+        canvas(fabric: :raw, weave: 0.72, thread_scale: 1.25, tooth: 0.60, frame: :stretcher, aging: 0.45)
+      },
+      easel_canvas:   lambda {
+        canvas(fabric: :linen, weave: 0.60, thread_scale: 1.0, tooth: 0.55, frame: :easel, aging: 0.25)
+      },
+      risograph:      -> { risograph },
+      riso_zine:      lambda {
+        risograph(misregistration: 0.65, grain: 0.75, ink_bleed: 0.40, stock: :newsprint, paper_aging: 0.30, boil: 3)
+      },
+      screenprint:    lambda {
+        risograph(misregistration: 0.35, grain: 0.65, ink_bleed: 0.15, stock: :bright, paper_aging: 0.05)
+      }
     }.freeze
 
     module_function
@@ -22,6 +52,18 @@ module Studio
 
     def paper(**)
       Paper.new(**)
+    end
+
+    def crt(**)
+      Crt.new(**)
+    end
+
+    def canvas(**)
+      Canvas.new(**)
+    end
+
+    def risograph(**)
+      Risograph.new(**)
     end
 
     def resolve(spec)
