@@ -27,6 +27,7 @@ Individual standalone sketch ideas ready to flesh out into `sketches/<NN>-<slug>
 | [Tidal Night Pond](./sketches/tidal-night-pond.md) | [Ambient Botanical Landscapes](./concepts/ambient-botanical-landscapes.md) | Needs Technical Unlock *(has v1 fallback)* | [MIDI Reactivity](./technical/midi-reactivity.md) |
 | [Wind-Swept Terraced Meadow](./sketches/wind-swept-meadow.md) | [Ambient Botanical Landscapes](./concepts/ambient-botanical-landscapes.md) | Needs Technical Unlock *(has v1 fallback)* | [MIDI Reactivity](./technical/midi-reactivity.md), watches `Camera25D` |
 | [Breathing Conservatory](./sketches/breathing-conservatory.md) | [Ambient Botanical Landscapes](./concepts/ambient-botanical-landscapes.md) | Needs Technical Unlock *(has v1 fallback)* | [MIDI Reactivity](./technical/midi-reactivity.md), watches 3D foliage |
+| [Man & Goat Wine Struggle](./sketches/man-and-goat-wine-struggle.md) | Standalone | Needs Technical Unlock *(has v1 fallback)* | [SVG Asset Loader (`Studio::Svg`)](./technical/svg-asset-loader.md) |
 
 ---
 
@@ -53,6 +54,7 @@ Engineering features, plugins, studio tooling, and hygiene items that unlock cre
 | [Cloud Agent Worker & Webhook Hygiene](./technical/cloud-agent-worker-hygiene.md) | Cloud Infra | Completed | Steps A, B (`infra/shared/` dedup) & C + Biome/tsc JS hygiene shipped (ready for `idea-cleanup` archive) |
 | [Fast MP4 Rasterization (`resvg` & Static Grain Overlay)](./technical/fast-mp4-rasterization.md) | Rendering & Cloud Infra | Proposed | Replace Headless Chrome frame loop with multi-core `resvg` raw RGBA pipe + 1-time `ffmpeg` static grain overlay (~10×–30× speedup) |
 | [Shared `lib/studio/` Primitives & Approved Gems](./technical/shared-primitives-and-gems.md) | Core Library | Proposed (Living) | Triggers for `geom2d`, `perlin_noise`, `vector2d` + Rule-of-Two watch list (`Camera25D`, `toroidal_wrap`, 3D projection) |
+| [SVG Asset Loader & Cutout Rigging (`Studio::Svg`)](./technical/svg-asset-loader.md) | Core Library | Proposed | Import external SVG `<path>` artwork into `Asobi::Path` with auto-crop & cutout rigging (unlocks Man & Goat Wine Struggle) |
 
 ---
 
