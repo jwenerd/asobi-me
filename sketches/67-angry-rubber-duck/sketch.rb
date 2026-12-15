@@ -107,15 +107,15 @@ def build_water_ripples(t, anger, jitter_state)
 
   primary = Studio::Geometry.world_path(
     [[-92.0 + sway - ripple_boost * 0.4, 98.0], [116.0 + sway + ripple_boost * 0.4, 98.0]]
-  ).stroke(WATER_DARK, width: 6.0)
+  ).stroke(WATER_DARK, width: 4.8)
 
   left_dash = Studio::Geometry.world_path(
     [[-72.0 - sway, 111.0], [-14.0 - sway, 111.0]]
-  ).stroke(WATER_LIGHT, width: 5.5)
+  ).stroke(WATER_LIGHT, width: 4.2)
 
   right_dash = Studio::Geometry.world_path(
     [[14.0 - sway, 111.0], [92.0 - sway, 111.0]]
-  ).stroke(WATER_LIGHT, width: 5.5)
+  ).stroke(WATER_LIGHT, width: 4.2)
 
   Studio.compose(primary, left_dash, right_dash)
 end
@@ -157,7 +157,7 @@ def build_eye_and_brow(blink, anger)
   lid_mask = rect(22.0, 10.0).colored(DUCK_YELLOW).rotate(-22.0).move(right: eye_x + 1.0, down: eye_y + lid_drop)
   brow = Studio::Geometry.world_path(
     [[eye_x - 10.0, brow_y + 4.5], [eye_x + 11.0, brow_y - 4.0]]
-  ).stroke(EYE_CHARCOAL, width: 6.5)
+  ).stroke(EYE_CHARCOAL, width: 5.2)
 
   Studio.compose(eye, lid_mask, brow)
 end
@@ -179,7 +179,7 @@ def build_noise_lines(anger, jitter_state)
       [origin_x - 36.0 * reach, origin_y - 16.0 * reach],
       [origin_x - 56.0 * reach, origin_y - 34.0 * reach]
     ]
-  ).stroke(NOISE_CRIMSON, width: 6.5)
+  ).stroke(NOISE_CRIMSON, width: 5.2)
 
   # Middle fiery straight-spike shout ray
   ray_mid = Studio::Geometry.world_path(
@@ -187,7 +187,7 @@ def build_noise_lines(anger, jitter_state)
       [origin_x - 14.0, origin_y + 2.0],
       [origin_x - 58.0 * reach, origin_y + 4.0]
     ]
-  ).stroke(NOISE_ORANGE, width: 6.5)
+  ).stroke(NOISE_ORANGE, width: 5.2)
 
   # Lower diagonal squawk burst
   bolt_low = Studio::Geometry.world_path(
@@ -197,15 +197,15 @@ def build_noise_lines(anger, jitter_state)
       [origin_x - 36.0 * reach, origin_y + 34.0 * reach],
       [origin_x - 52.0 * reach, origin_y + 42.0 * reach]
     ]
-  ).stroke(NOISE_CRIMSON, width: 6.5)
+  ).stroke(NOISE_CRIMSON, width: 5.2)
 
   # Comic exclamation / fury spark above the shout
   spark_x = origin_x - 22.0
   spark_y = origin_y - 46.0 - (jitter_state.odd? ? 4.0 : 0.0)
   spark = Studio.compose(
     Studio::Geometry.world_path([[spark_x, spark_y - 14.0], [spark_x + 4.0, spark_y - 2.0]])
-      .stroke(NOISE_ORANGE, width: 6.5),
-    circle(4.0).colored(NOISE_CRIMSON).move(right: spark_x + 5.0, down: spark_y + 8.0)
+      .stroke(NOISE_ORANGE, width: 5.2),
+    circle(3.4).colored(NOISE_CRIMSON).move(right: spark_x + 5.0, down: spark_y + 8.0)
   )
 
   Studio.compose(bolt_top, ray_mid, bolt_low, spark)
@@ -254,9 +254,9 @@ end
 
 FINE_SAGE_CROSS_STITCH = Studio::Effects.cross_stitch(
   fabric: :sage,
-  pitch:  4.8,
-  relief: 0.56,
-  weave:  0.48,
+  pitch:  2.6,
+  relief: 0.62,
+  weave:  0.46,
   aging:  0.14,
   seed:   SEED
 )

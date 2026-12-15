@@ -12,7 +12,7 @@ A side-profile yellow rubber duck embroidered in fine, high-resolution cross-sti
 
 ## Visual Direction
 
-- **Surface / Canvas Effect**: Custom fine needlepoint `Studio::Effects.cross_stitch(fabric: :sage, pitch: 4.8, relief: 0.56, weave: 0.48, aging: 0.14)` — small `4.8px` stitches (`75 × 75` grid on `360 × 360`) on soft sage Aida cloth (`#D6DFCE`) so bright yellow and warm orange floss pop crisply.
+- **Surface / Canvas Effect**: Custom ultra-fine needlepoint `Studio::Effects.cross_stitch(fabric: :sage, pitch: 2.6, relief: 0.62, weave: 0.46, aging: 0.14)` — high-density `2.6px` stitches (`~138 × 138` grid on `360 × 360`) on soft sage Aida cloth (`#D6DFCE`) so bright yellow and warm orange floss pop crisply with fine detail.
 - **Palette**:
   - Cloth ground: Soft Sage Aida (`#D6DFCE`)
   - Duck body & head: Golden Yellow (`#FFC422`) with subtle warm ochre belly shade (`#F0AE12`)
@@ -54,3 +54,4 @@ A side-profile yellow rubber duck embroidered in fine, high-resolution cross-sti
 ## Notes & Iterations
 
 - v1: Initial build matching the left-facing yellow rubber duck reference on fine `pitch: 4.8` sage Aida cross-stitch cloth with a 3.7s calm hold (including a subtle blink) and 1.15s angry squawk outburst with open beak, furrowed brow, micro-shake, and stitched comic noise lines.
+- v2: Lowered `Studio::Effects::CrossStitch` minimum `pitch` to `1.8` with proportional small-pitch Aida weave, cell sampling, and drop-shadow scaling; upgraded `67-angry-rubber-duck` to `pitch: 2.6` (`~138 × 138` stitches, ~3.4× stitch density) and tightened brow/noise/water stroke widths for sharper detail.
