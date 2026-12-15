@@ -170,4 +170,65 @@ namespace :test do
   end
 end
 
+namespace :effects do
+  desc "Render 4-variant Paper parameter sweep SVGs and 1080x1080 PNGs for 39-paper-canvas-study"
+  task :verify_paper do
+    require "fileutils"
+    require "json"
+
+    sketch_path = File.join(Studio::SKETCHES_DIR, "39-paper-canvas-study", "sketch.rb")
+    sweep_dir = File.join(Studio::EXPORTS_DIR, "39-paper-canvas-study", "sweep")
+    FileUtils.mkdir_p(sweep_dir)
+
+    previous_live = ENV.fetch("ASOBI_LIVE", nil)
+    ENV["ASOBI_LIVE"] = "0"
+    Studio::Sketch.reset_stage!
+    reel = Asobi::Sketch.evaluate(sketch_path)
+    raise "Sketch error in #{sketch_path}: #{reel['error']}" if reel.is_a?(Hash) && reel["error"]
+
+    shown = Asobi::Sketch.shown
+    raise "Sketch #{sketch_path} did not call `show`" unless shown
+
+    stage = Studio::Sketch.last_stage
+    art = shown.thing.respond_to?(:at) ? shown.thing.at(0.0) : shown.thing
+    svg_opts = { on: shown.on, paper: shown.paper, grain: shown.grain }.compact
+    base_svg = Asobi::SVG.document(art, **svg_opts)
+
+    variants = {
+      "01-fresh"      => { discoloration: 0.0, crumple: 0.0, grain: 0.35 },
+      "02-discolored" => { discoloration: 0.85, crumple: 0.0, grain: 0.40 },
+      "03-crumpled"   => { discoloration: 0.10, crumple: 0.85, grain: 0.35 },
+      "04-combined"   => { discoloration: 0.65, crumple: 0.65, grain: 0.45 }
+    }
+
+    rasterize_jobs = variants.map do |name, params|
+      effect = Studio::Effects.paper(stock: :cream, seed: stage.seed, **params)
+      composited = Studio::Effects::SvgCompositor.apply(base_svg, effect, t: 0.0, frame: 0)
+      svg_path = File.join(sweep_dir, "#{name}.svg")
+      File.write(svg_path, composited, encoding: "UTF-8")
+
+      # Upscale root width/height attributes to 1080x1080 for crisp PNG inspection
+      hires_svg = composited.sub(/\bwidth="360"\s+height="360"/, 'width="1080" height="1080"')
+      hires_svg_path = File.join(sweep_dir, "#{name}.hires.svg")
+      File.write(hires_svg_path, hires_svg, encoding: "UTF-8")
+
+      png_path = File.join(sweep_dir, "#{name}.png")
+      { svg_path:, hires_svg_path:, png_path: }
+    end
+
+    node_script = <<~JS
+      import { rasterizeSvgToPng } from "./infra/worker/src/rasterize_png.mjs";
+      const jobs = JSON.parse(process.argv[1]);
+      for (const job of jobs) {
+        const res = await rasterizeSvgToPng({ svgPath: job.hires_svg_path, outPngPath: job.png_path, maxDim: 1080 });
+        console.log(`Rendered ${res.outPngPath} (${res.width}x${res.height})`);
+      }
+    JS
+    sh("node", "--input-type=module", "-e", node_script, JSON.generate(rasterize_jobs))
+    rasterize_jobs.each { |job| FileUtils.rm_f(job[:hires_svg_path]) }
+  ensure
+    ENV["ASOBI_LIVE"] = previous_live
+  end
+end
+
 task default: :list

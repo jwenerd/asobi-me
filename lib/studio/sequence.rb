@@ -25,10 +25,10 @@ module Studio
     # When `paper:` or `scale:` is omitted, dimensions resolve from `Stage::PRESETS[preset]`.
     # `poster:` selects the hero frame for gallery SVG thumbnails (`nil`, `t`, `:scene`, or `{ scene:, t: }`).
     def initialize(slug:, title: nil, preset: :reel, paper: nil, scale: nil, fps: 30,
-                   grain: false, seed: 42, loop: true, source_dir: nil, poster: nil)
+                   grain: false, seed: 42, canvas_effect: nil, loop: true, source_dir: nil, poster: nil)
       @slug = slug.to_s
       @title = (title || @slug.split("-").map(&:capitalize).join(" ")).to_s
-      @stage = Stage.new(preset:, paper:, scale:, fps:, grain:, seed:)
+      @stage = Stage.new(preset:, paper:, scale:, fps:, grain:, seed:, canvas_effect:)
       @loop = loop ? true : false
       @source_dir = source_dir
       @poster = poster

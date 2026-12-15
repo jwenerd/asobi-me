@@ -141,6 +141,7 @@ module Studio
         sha.update("#{PREVIEW_CACHE_VERSION}|#{sequence.slug}|#{sequence.title}|")
         sha.update("preset=#{stage.preset}|paper=#{stage.paper.join('x')}|scale=#{stage.scale}|")
         sha.update("fps=#{stage.fps}|grain=#{stage.grain}|loop=#{sequence.loop?}|")
+        sha.update("fx=#{stage.canvas_effect.cache_key}|") if stage.canvas_effect
         sha.update("poster=#{poster[:scene_entry][:name]}@#{format('%.6f', poster[:t])}\n")
 
         segment_entries.each do |seg, seg_digest, _filename|
@@ -196,7 +197,18 @@ module Studio
           paper: stage.paper,
           grain: stage.grain || nil
         }.compact
-        Asobi.art(pic).save(svg_path, **svg_opts)
+        if stage.canvas_effect
+          svg = Studio::Effects::SvgCompositor.apply(
+            Asobi::SVG.document(Asobi.art(pic), **svg_opts),
+            stage.canvas_effect,
+            view_box: stage.view_box,
+            t:        spec[:t],
+            frame:    0
+          )
+          File.write(svg_path, svg, encoding: "UTF-8")
+        else
+          Asobi.art(pic).save(svg_path, **svg_opts)
+        end
         svg_path
       end
 

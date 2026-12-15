@@ -34,9 +34,9 @@ module Studio
 
     attr_reader :preset, :paper, :width, :height, :half_w, :half_h,
                 :fps, :scale, :output_width, :output_height, :grain, :seed,
-                :view_box, :grain_svg
+                :view_box, :grain_svg, :canvas_effect
 
-    def initialize(preset: :reel, paper: nil, scale: nil, fps: 30, grain: false, seed: 42, **)
+    def initialize(preset: :reel, paper: nil, scale: nil, fps: 30, grain: false, seed: 42, canvas_effect: nil, **)
       preset_sym = preset&.to_sym
       preset_spec = preset_sym ? self.class.preset_spec(preset_sym) : nil
 
@@ -65,6 +65,7 @@ module Studio
       @output_height = (@height * @scale).round
       @grain = grain
       @seed = Integer(seed)
+      @canvas_effect = Studio::Effects.resolve(canvas_effect)
       # Centered SVG viewBox `[-half_w, -half_h, width, height]` matching asobi's `[0, 0]` origin.
       @view_box = Asobi::SVG.view(nil, paper: @paper).map { |v| Float(v).round(3) }.freeze
       # Precompute static grain overlay once per stage so frames only swap `#layer` markup.

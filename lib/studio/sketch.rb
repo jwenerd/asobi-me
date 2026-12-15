@@ -3,6 +3,16 @@
 module Studio
   # Sketch-focused stage & concise DSL for standalone `sketches/<slug>/sketch.rb` files.
   module Sketch
+    @last_stage = nil
+
+    class << self
+      attr_accessor :last_stage
+
+      def reset_stage!
+        @last_stage = nil
+      end
+    end
+
     # Immutable stage passed into `Studio.sketch` blocks, adding sketch-specific `on`
     # background and `controls` metadata on top of `Studio::Stage`.
     class Stage < Studio::Stage
@@ -12,7 +22,7 @@ module Studio
       alias clip? clip
 
       def initialize(preset: :square, paper: nil, scale: nil, fps: 30, grain: nil, seed: 42,
-                     on: :white, controls: true, clip: true)
+                     on: :white, controls: true, clip: true, canvas_effect: nil)
         # Preserve `raw_grain` (including `nil`) for `Asobi::Sketch.show`, while coercing
         # `grain` to boolean/numeric for `Studio::Stage#grain_svg` generation.
         super(
@@ -20,12 +30,13 @@ module Studio
           paper:,
           scale:,
           fps:,
-          grain:     grain || false,
+          grain:         grain || false,
           seed:,
+          canvas_effect:,
           on:,
           controls:,
           clip:,
-          raw_grain: grain
+          raw_grain:     grain
         )
       end
 
@@ -53,10 +64,11 @@ module Studio
   # By default (`clip: true`), clips the stage output to `[stage.width, stage.height]` so
   # off-stage geometry never bleeds outside the paper frame in standalone or fullscreen views.
   def sketch(preset: :square, paper: nil, scale: nil, fps: 30, on: :white, grain: nil, seed: 42,
-             controls: true, clip: true)
+             controls: true, clip: true, canvas_effect: nil)
     raise ArgumentError, "Studio.sketch requires a block" unless block_given?
 
-    stage = Sketch::Stage.new(preset:, paper:, scale:, fps:, grain:, seed:, on:, controls:, clip:)
+    stage = Sketch::Stage.new(preset:, paper:, scale:, fps:, grain:, seed:, on:, controls:, clip:, canvas_effect:)
+    Sketch.last_stage = stage
     piece = yield(stage)
     piece = piece.clipped_by(Asobi.rect(stage.width, stage.height)) if stage.clip? && piece.respond_to?(:clipped_by)
     Asobi::Sketch.show(piece, **stage.show_options)

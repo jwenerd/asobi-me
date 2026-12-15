@@ -46,12 +46,15 @@ module Studio
 
       previous_live = ENV.fetch("ASOBI_LIVE", nil)
       ENV["ASOBI_LIVE"] = "0"
+      Studio::Sketch.reset_stage!
 
       reel = Asobi::Sketch.evaluate(path)
       raise "Sketch error in #{path}: #{reel['error']}" if reel.is_a?(Hash) && reel["error"]
 
       shown = Asobi::Sketch.shown
       raise "Sketch #{path} did not call `show`" unless shown
+
+      effect = Studio::Sketch.last_stage&.canvas_effect
 
       # Clear previous primary outputs before writing fresh ones so switching
       # between static and motion sketches does not leave stale files behind.
@@ -68,19 +71,48 @@ module Studio
 
       if is_motion || is_interactive
         html_path = File.join(out_dir, "#{slug}.html")
-        Asobi::Reel.save(shown.thing, html_path, **shown.options, song: Asobi::Sketch.song)
+        if effect
+          reel_for_html = apply_effect_to_reel(reel, effect)
+          Asobi::Reel.save(reel_for_html, html_path, song: Asobi::Sketch.song)
+        else
+          Asobi::Reel.save(shown.thing, html_path, **shown.options, song: Asobi::Sketch.song)
+        end
         outputs << html_path
       end
 
       if !is_motion
         svg_path = File.join(out_dir, "#{slug}.svg")
-        shown.thing.save(svg_path, **svg_opts)
+        if effect
+          svg = Studio::Effects::SvgCompositor.apply(
+            Asobi::SVG.document(shown.thing, **svg_opts),
+            effect,
+            t:     0.0,
+            frame: 0
+          )
+          File.write(svg_path, svg, encoding: "UTF-8")
+        else
+          shown.thing.save(svg_path, **svg_opts)
+        end
         outputs << svg_path
       elsif svg_still || !at.nil?
         frame_time = at.nil? ? 0 : Float(at)
         suffix = at.nil? ? "" : "_at_#{format('%.2f', frame_time)}s"
         svg_path = File.join(out_dir, "#{slug}#{suffix}.svg")
-        shown.thing.at(frame_time).save(svg_path, **svg_opts)
+        if effect
+          every = shown.thing.respond_to?(:every) ? Float(shown.thing.every) : 0.0
+          norm_t = every.positive? ? (frame_time / every) % 1.0 : 0.0
+          fps = Integer(reel["fps"] || Studio::Sketch.last_stage&.fps || 30)
+          frame_idx = frame_time.zero? ? 0 : (frame_time * fps).round
+          svg = Studio::Effects::SvgCompositor.apply(
+            Asobi::SVG.document(shown.thing.at(frame_time), **svg_opts),
+            effect,
+            t:     norm_t,
+            frame: frame_idx
+          )
+          File.write(svg_path, svg, encoding: "UTF-8")
+        else
+          shown.thing.at(frame_time).save(svg_path, **svg_opts)
+        end
         outputs << svg_path
       end
 
@@ -191,6 +223,28 @@ module Studio
       dir = File.basename(File.dirname(path))
       base = File.basename(path, ".rb")
       base == "sketch" ? dir : base
+    end
+
+    def apply_effect_to_reel(reel, effect)
+      frames = reel.fetch("frames")
+      view = reel.fetch("view")
+      static_layer = if effect.static?
+                       effect.render(x: view[0], y: view[1], width: view[2], height: view[3], t: 0.0, frame: 0)
+                     end
+      total = [frames.size, 1].max
+
+      transformed = frames.each_with_index.map do |frag, idx|
+        Studio::Effects::SvgCompositor.apply_fragment(
+          frag,
+          effect,
+          view_box:  view,
+          t:         Float(idx) / total,
+          frame:     idx,
+          layer_set: static_layer
+        )
+      end
+
+      reel.merge("frames" => transformed)
     end
   end
 end

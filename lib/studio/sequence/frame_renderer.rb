@@ -24,15 +24,31 @@ module Studio
       # Uses `Asobi::Memo.during` to share SVG defs/filters across the segment, and
       # `Asobi::SVG.fragment` to emit inner SVG markup for fast DOM swapping on a fixed `<svg>` stage.
       def render_segment(segment, stage:)
+        effect = stage.canvas_effect
+        view_box = stage.view_box
+        static_layer = if effect&.static?
+                         effect.render(x: view_box[0], y: view_box[1], width: view_box[2], height: view_box[3],
+                                       t: 0.0, frame: 0)
+                       end
+
         frames = Asobi::Memo.during do
           count = segment.frame_count_for_render
           Array.new(count) do |idx|
             spec = Timeline.frame_spec(segment, idx)
             if segment.kind == :scene
               pic = segment.scene.render(spec[:t])
+              frag = Asobi::SVG.fragment(Asobi.art(pic))
+              frag = Studio::Effects::SvgCompositor.apply_fragment(
+                frag,
+                effect,
+                view_box:,
+                t:         spec[:t],
+                frame:     segment.start_frame + idx,
+                layer_set: static_layer
+              )
               {
                 "bg"  => segment.scene.background,
-                "svg" => Asobi::SVG.fragment(Asobi.art(pic))
+                "svg" => frag
               }
             else
               res = segment.transition.render(
@@ -43,9 +59,18 @@ module Studio
                 u:          spec[:u],
                 stage:
               )
+              frag = Asobi::SVG.fragment(Asobi.art(res.fetch(:picture)))
+              frag = Studio::Effects::SvgCompositor.apply_fragment(
+                frag,
+                effect,
+                view_box:,
+                t:         spec[:u],
+                frame:     segment.start_frame + idx,
+                layer_set: static_layer
+              )
               {
                 "bg"  => res.fetch(:background),
-                "svg" => Asobi::SVG.fragment(Asobi.art(res.fetch(:picture)))
+                "svg" => frag
               }
             end
           end
@@ -72,6 +97,7 @@ module Studio
         sha.update("#{CACHE_VERSION}|#{sequence.slug}|#{segment.id}|")
         sha.update("paper=#{sequence.stage.paper.join('x')}|scale=#{sequence.stage.scale}|")
         sha.update("fps=#{sequence.stage.fps}|grain=#{sequence.stage.grain}|seed=#{sequence.stage.seed}|")
+        sha.update("fx=#{sequence.stage.canvas_effect.cache_key}|") if sequence.stage.canvas_effect
         sha.update("frames=#{segment.frame_count_for_render}|loops=#{segment.loops}\n")
 
         if segment.kind == :bridge

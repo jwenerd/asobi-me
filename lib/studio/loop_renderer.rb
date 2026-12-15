@@ -165,12 +165,15 @@ module Studio
     def render_sketch(slug:, key:, source_path:, out_path:, digest:, repeat:, crf:, preset:)
       previous_live = ENV.fetch("ASOBI_LIVE", nil)
       ENV["ASOBI_LIVE"] = "0"
+      Studio::Sketch.reset_stage!
 
       reel = Asobi::Sketch.evaluate(source_path)
       raise "Sketch error in #{source_path}: #{reel['error']}" if reel.is_a?(Hash) && reel["error"]
 
       shown = Asobi::Sketch.shown
       raise "Sketch #{source_path} did not call `show`" unless shown
+
+      effect = Studio::Sketch.last_stage&.canvas_effect
 
       is_motion = Asobi::Reel.motion?(shown.thing)
       is_interactive = reel.is_a?(Hash) && (reel.key?("parts") || !Asobi::Sketch.song.nil?)
@@ -192,6 +195,7 @@ module Studio
       Dir.mktmpdir("asobi-loop-") do |tmp_dir|
         single_mkv = File.join(tmp_dir, "#{slug}.mkv")
         manifest_path = File.join(tmp_dir, "#{slug}.manifest.json")
+        rendered_frames = build_loop_frames(frames, background: bg, view:, effect:)
         manifest = {
           width:,
           height:,
@@ -200,7 +204,7 @@ module Studio
           # `Asobi::Sketch.evaluate` already bakes `grain:` into `reel["frames"]`;
           # passing `grainSvg` again duplicates the filter ID and crashes Chrome.
           grainSvg: "",
-          frames:   frames.map { |svg| { bg:, svg: } },
+          frames:   rendered_frames,
           outPath:  single_mkv
         }
         File.write(manifest_path, JSON.generate(manifest), encoding: "UTF-8")
@@ -273,6 +277,27 @@ module Studio
         size_bytes: File.size(expanded_out),
         mp4_path:   expanded_out
       }
+    end
+
+    def build_loop_frames(frames, background:, view:, effect:)
+      return frames.map { |svg| { bg: background, svg: } } if effect.nil?
+
+      static_layer = if effect.static?
+                       effect.render(x: view[0], y: view[1], width: view[2], height: view[3], t: 0.0, frame: 0)
+                     end
+      total = [frames.size, 1].max
+
+      frames.each_with_index.map do |svg, idx|
+        composited = Studio::Effects::SvgCompositor.apply_fragment(
+          svg,
+          effect,
+          view_box:  view,
+          t:         Float(idx) / total,
+          frame:     idx,
+          layer_set: static_layer
+        )
+        { bg: background, svg: composited }
+      end
     end
 
     def run_cmd(*cmd)
