@@ -38,16 +38,45 @@ class EffectsTest < Minitest::Test
   def test_resolve_presets_instances_and_errors
     assert_nil Studio::Effects.resolve(nil)
 
-    Studio::Effects.preset_names.each do |preset|
+    expected_classes = {
+      paper:          Studio::Effects::Paper,
+      aged_paper:     Studio::Effects::Paper,
+      crumpled_paper: Studio::Effects::Paper,
+      newsprint:      Studio::Effects::Paper,
+      crt:            Studio::Effects::Crt,
+      crt_amber:      Studio::Effects::Crt,
+      crt_green:      Studio::Effects::Crt,
+      crt_pvm:        Studio::Effects::Crt,
+      canvas:         Studio::Effects::Canvas,
+      linen_canvas:   Studio::Effects::Canvas,
+      raw_canvas:     Studio::Effects::Canvas,
+      easel_canvas:   Studio::Effects::Canvas,
+      risograph:      Studio::Effects::Risograph,
+      riso_zine:      Studio::Effects::Risograph,
+      screenprint:    Studio::Effects::Risograph
+    }
+
+    assert_equal expected_classes.keys.sort, Studio::Effects.preset_names.sort
+
+    expected_classes.each do |preset, klass|
       fx = Studio::Effects.resolve(preset)
-      assert_instance_of Studio::Effects::Paper, fx
+      assert_instance_of klass, fx
       assert_equal fx, Studio::Effects.resolve(fx)
-      assert_instance_of Studio::Effects::Paper, Studio::Effects.resolve(preset.to_s)
+      assert_instance_of klass, Studio::Effects.resolve(preset.to_s)
     end
 
     custom = Studio::Effects.paper(stock: "#abcdef", discoloration: 0.5, crumple: 0.4, grain: 0.2, seed: 99)
     assert_equal "#ABCDEF", custom.stock_hex
     assert_equal custom, Studio::Effects.resolve(custom)
+
+    custom_crt = Studio::Effects.crt(phosphor: "#ff8822")
+    assert_equal "#FF8822", custom_crt.phosphor_hex
+
+    custom_canvas = Studio::Effects.canvas(fabric: "#eeddcc")
+    assert_equal "#EEDDCC", custom_canvas.fabric_hex
+
+    custom_riso = Studio::Effects.risograph(stock: "#f0eee9")
+    assert_equal "#F0EEE9", custom_riso.stock_hex
 
     assert_raises(ArgumentError) { Studio::Effects.resolve(:unknown_effect) }
     assert_raises(ArgumentError) { Studio::Effects.resolve(123) }
@@ -57,6 +86,15 @@ class EffectsTest < Minitest::Test
     assert_raises(ArgumentError) { Studio::Effects.paper(crumple: -0.1) }
     assert_raises(ArgumentError) { Studio::Effects.paper(grain: "0.5") }
     assert_raises(ArgumentError) { Studio::Effects.paper(boil: -2) }
+    assert_raises(ArgumentError) { Studio::Effects.crt(phosphor: :blue) }
+    assert_raises(ArgumentError) { Studio::Effects.crt(scanlines: 1.2) }
+    assert_raises(ArgumentError) { Studio::Effects.crt(hum_bar: -0.2) }
+    assert_raises(ArgumentError) { Studio::Effects.canvas(fabric: :velvet) }
+    assert_raises(ArgumentError) { Studio::Effects.canvas(thread_scale: 0.2) }
+    assert_raises(ArgumentError) { Studio::Effects.canvas(frame: :gold_leaf) }
+    assert_raises(ArgumentError) { Studio::Effects.risograph(stock: :glossy) }
+    assert_raises(ArgumentError) { Studio::Effects.risograph(misregistration: 1.5) }
+    assert_raises(ArgumentError) { Studio::Effects.risograph(boil: -1) }
   end
 
   def test_noop_when_canvas_effect_is_nil
@@ -204,5 +242,96 @@ class EffectsTest < Minitest::Test
     assert_equal 10, rendered["frames"].size
     assert_includes rendered["frames"].first["svg"], 'data-asobi-fx="substrate"'
     assert_includes rendered["frames"].first["svg"], "#EAE4D7"
+  end
+
+  def test_crt_static_determinism_hum_bar_and_compositor
+    static_crt = Studio::Effects.crt(hum_bar: 0.0, flicker: 0.0, seed: 40)
+    assert static_crt.static?
+
+    hum_only_crt = Studio::Effects.crt(hum_bar: 0.3, flicker: 0.0, seed: 40)
+    flicker_only_crt = Studio::Effects.crt(hum_bar: 0.0, flicker: 0.2, seed: 40)
+    refute hum_only_crt.static?
+    refute flicker_only_crt.static?
+
+    crt = Studio::Effects.crt(phosphor: :rgb, scanlines: 0.55, bloom: 0.5, chromatic: 0.45,
+                              hum_bar: 0.35, flicker: 0.15, seed: 4001)
+    refute crt.static?
+
+    a = crt.render(x: -180, y: -180, width: 360, height: 360, t: 0.0, frame: 0)
+    b = crt.render(x: -180, y: -180, width: 360, height: 360, t: 0.0, frame: 0)
+    c = crt.render(x: -180, y: -180, width: 360, height: 360, t: 0.5, frame: 0)
+    d = crt.render(x: -180, y: -180, width: 360, height: 360, t: 0.0, frame: 1)
+
+    assert_equal a, b
+    refute_equal a.overlay_svg, c.overlay_svg
+    refute_equal a.defs_svg, d.defs_svg
+
+    art = Asobi.circle(50).colored("#5CE1E6").glowing(2)
+    doc = Asobi::SVG.document(art, on: :white, paper: [360, 360])
+    out = Studio::Effects::SvgCompositor.apply(doc, crt, t: 0.25, frame: 3)
+
+    assert_includes out, "<feGaussianBlur"
+    assert_equal 1, out.scan("<defs>").size
+    assert_includes out, 'filterUnits="userSpaceOnUse"'
+    assert_includes out, 'style="mix-blend-mode:screen;"'
+    assert_includes out, "asobi-fx-crt-beam-s4001-f3"
+    assert_includes out, "asobi-fx-crt-scanlines-s4001-f3"
+  end
+
+  def test_canvas_and_risograph_compositing_and_static_contracts
+    canvas = Studio::Effects.canvas(fabric: :linen, weave: 0.6, tooth: 0.5, frame: :easel, aging: 0.25, seed: 4101)
+    assert canvas.static?
+
+    riso_static = Studio::Effects.risograph(misregistration: 0.5, grain: 0.55, ink_bleed: 0.25, seed: 4201)
+    assert riso_static.static?
+
+    riso_boil = Studio::Effects.risograph(boil: 3, seed: 4201)
+    refute riso_boil.static?
+    assert_equal 4201, riso_boil.effective_seed(0)
+    assert_equal 4202, riso_boil.effective_seed(3)
+
+    art = Asobi.circle(50).colored("#FF48B0").glowing(2)
+    doc = Asobi::SVG.document(art, on: :white, paper: [360, 360])
+
+    out_canvas = Studio::Effects::SvgCompositor.apply(doc, canvas)
+    assert_equal 1, out_canvas.scan("<defs>").size
+    assert_includes out_canvas, 'filterUnits="userSpaceOnUse"'
+    assert_includes out_canvas, 'style="mix-blend-mode:normal;"'
+    assert_includes out_canvas, "asobi-fx-canvas-paint-s4101"
+    assert_includes out_canvas, "asobi-fx-canvas-wood-s4101"
+
+    out_riso = Studio::Effects::SvgCompositor.apply(doc, riso_static)
+    assert_equal 1, out_riso.scan("<defs>").size
+    assert_includes out_riso, 'filterUnits="userSpaceOnUse"'
+    assert_includes out_riso, 'style="mix-blend-mode:multiply;"'
+    assert_includes out_riso, "asobi-fx-riso-print-s4201"
+  end
+
+  def test_non_static_effects_render_per_frame_in_loop_and_sequence
+    crt = Studio::Effects.crt(hum_bar: 0.4, flicker: 0.1, seed: 4001)
+    loop_frames = Studio::LoopRenderer.build_loop_frames(
+      ['<circle r="20" fill="#5CE1E6"/>', '<circle r="20" fill="#5CE1E6"/>'],
+      background: "#ffffff",
+      view:       [-180, -180, 360, 360],
+      effect:     crt
+    )
+    assert_equal 2, loop_frames.size
+    refute_equal loop_frames[0][:svg], loop_frames[1][:svg]
+
+    seq_crt = Studio::Sequence.define(slug: "crt-seq", preset: :square, fps: 10, canvas_effect: :crt) do
+      scene :one, SampleScene, duration: 1.0
+    end
+    rendered_crt = Studio::Sequence::FrameRenderer.render_segment(seq_crt.compile.segments.first, stage: seq_crt.stage)
+    assert_equal 10, rendered_crt["frames"].size
+    refute_equal rendered_crt["frames"][0]["svg"], rendered_crt["frames"][5]["svg"]
+
+    seq_riso = Studio::Sequence.define(slug: "riso-seq", preset: :square, fps: 10, canvas_effect: :riso_zine) do
+      scene :one, SampleScene, duration: 1.0
+    end
+    rendered_riso = Studio::Sequence::FrameRenderer.render_segment(seq_riso.compile.segments.first,
+                                                                   stage: seq_riso.stage)
+    assert_includes rendered_riso["frames"][0]["svg"], "asobi-fx-riso-print-s1"
+    assert_includes rendered_riso["frames"][2]["svg"], "asobi-fx-riso-print-s1"
+    assert_includes rendered_riso["frames"][3]["svg"], "asobi-fx-riso-print-s2"
   end
 end

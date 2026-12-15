@@ -14,14 +14,12 @@ module Studio
         parchment: "#E8D9BC"
       }.freeze
 
-      HEX_PATTERN = /\A#[0-9a-fA-F]{6}\z/
-
       attr_reader :stock, :stock_hex, :discoloration, :crumple, :grain, :boil, :seed
 
       def initialize(stock: :cream, discoloration: 0.25, crumple: 0.30, grain: 0.35, boil: nil, seed: 1)
         super()
         @stock = stock.is_a?(Symbol) || (stock.is_a?(String) && STOCKS.key?(stock.to_sym)) ? stock.to_sym : stock.to_s
-        @stock_hex = resolve_stock_hex(stock)
+        @stock_hex = resolve_named_hex(stock, table: STOCKS, label: "paper stock")
         @discoloration = validate_unit_float(discoloration, :discoloration)
         @crumple = validate_unit_float(crumple, :crumple)
         @grain = validate_unit_float(grain, :grain)
@@ -46,9 +44,7 @@ module Studio
       def render(width:, height:, x: 0.0, y: 0.0, t: 0.0, frame: 0) # rubocop:disable Lint/UnusedMethodArgument
         vx = Float(x)
         vy = Float(y)
-        vw = Float(width)
-        vh = Float(height)
-        raise ArgumentError, "Paper render width and height must be positive" unless vw.positive? && vh.positive?
+        vw, vh = validate_dimensions!(width, height, label: "Paper")
 
         unit_scale = [vw, vh].min / 360.0
         freq_scale = [unit_scale, 0.25].max
@@ -111,42 +107,6 @@ module Studio
       end
 
       private
-
-      def resolve_stock_hex(stock)
-        if stock.is_a?(Symbol)
-          return STOCKS.fetch(stock) do
-            raise ArgumentError, "Unknown paper stock: #{stock.inspect} (known: #{STOCKS.keys.join(', ')})"
-          end
-        end
-
-        str = stock.to_s
-        return STOCKS[str.to_sym] if STOCKS.key?(str.to_sym)
-        return str.upcase if HEX_PATTERN.match?(str)
-
-        raise ArgumentError, "Invalid paper stock #{stock.inspect}: expected #{STOCKS.keys.join(', ')} or '#rrggbb'"
-      end
-
-      def validate_unit_float(value, name)
-        raise ArgumentError, "#{name} must be Numeric, got #{value.inspect}" unless value.is_a?(Numeric)
-
-        val = Float(value)
-        unless val.finite? && val >= 0.0 && val <= 1.0
-          raise ArgumentError, "#{name} must be between 0.0 and 1.0, got #{value.inspect}"
-        end
-
-        val
-      end
-
-      def validate_boil(boil)
-        return nil if boil.nil?
-
-        unless boil.is_a?(Integer)
-          raise ArgumentError, "boil must be nil or a non-negative Integer, got #{boil.inspect}"
-        end
-        raise ArgumentError, "boil must be >= 0, got #{boil.inspect}" if boil.negative?
-
-        boil.zero? ? nil : boil
-      end
 
       def build_grain_filter(id, filter_region, eff_seed, freq_scale)
         freq = 0.65 / freq_scale
