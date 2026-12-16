@@ -71,12 +71,17 @@ module Studio
 
       if is_motion || is_interactive
         html_path = File.join(out_dir, "#{slug}.html")
-        if effect
-          reel_for_html = apply_effect_to_reel(reel, effect)
-          Asobi::Reel.save(reel_for_html, html_path, song: Asobi::Sketch.song)
-        else
-          Asobi::Reel.save(shown.thing, html_path, **shown.options, song: Asobi::Sketch.song)
-        end
+        base_reel = if effect
+                      apply_effect_to_reel(reel, effect)
+                    elsif reel.is_a?(Hash) && reel.key?("frames")
+                      reel
+                    else
+                      Asobi::Reel.of(shown.thing, **shown.options, song: Asobi::Sketch.song)
+                    end
+        hoisted_reel, shared_defs = extract_shared_media_defs(base_reel)
+        html = Asobi::Reel.html(hoisted_reel, song: Asobi::Sketch.song)
+        html = inject_shared_media_defs(html, shared_defs) unless shared_defs.empty?
+        File.write(html_path, html, encoding: "UTF-8")
         outputs << html_path
       end
 
@@ -245,6 +250,43 @@ module Studio
       end
 
       reel.merge("frames" => transformed)
+    end
+
+    MAT_IMAGE_RE = %r{<image\b[^>]*\bid="(mat-img-[^"]+)"[^>]*/>}
+
+    def extract_shared_media_defs(reel)
+      return [reel, ""] unless reel.is_a?(Hash)
+
+      shared = {}
+      strip_images = lambda do |frag|
+        frag.gsub(MAT_IMAGE_RE) do |tag|
+          shared[Regexp.last_match(1)] ||= tag
+          ""
+        end
+      end
+
+      out = reel.dup
+      out["frames"] = reel["frames"].map(&strip_images) if reel["frames"].is_a?(Array)
+      if reel["parts"].is_a?(Hash)
+        out["parts"] = reel["parts"].transform_values do |part|
+          if part.is_a?(Hash) && part["frames"].is_a?(Array)
+            part.merge("frames" => part["frames"].map(&strip_images))
+          else
+            part
+          end
+        end
+      end
+      [out, shared.values.join]
+    end
+
+    def inject_shared_media_defs(html, shared_defs)
+      return html if shared_defs.empty?
+
+      vault = [
+        '<svg aria-hidden="true" width="0" height="0" ',
+        %(style="position:absolute;overflow:hidden"><defs>#{shared_defs}</defs></svg>)
+      ].join
+      html.sub("<body>", "<body>\n#{vault}")
     end
   end
 end

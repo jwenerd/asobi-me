@@ -13,28 +13,34 @@ OUTLINE_INK  = "#2A1E1A"
 CLAY_LEFT = Studio::Materials.clay(
   color:           "#C96A4B",
   seed:            101,
+  tile_size:       110.0,
+  lighting:        0.48,
   edge_roughness:  0.25,
   boil_fps:        nil,
-  grain:           0.50,
-  speckle_density: 0.40
+  intensity:       0.85,
+  speckle_density: 0.25
 )
 
 CLAY_CENTER = Studio::Materials.clay(
   color:           "#D99B38",
   seed:            202,
-  edge_roughness:  0.40,
+  tile_size:       105.0,
+  lighting:        0.50,
+  edge_roughness:  0.38,
   boil_fps:        6,
-  grain:           0.52,
-  speckle_density: 0.42
+  intensity:       0.88,
+  speckle_density: 0.28
 )
 
 CLAY_RIGHT = Studio::Materials.clay(
   color:           "#6F8F72",
   seed:            303,
+  tile_size:       115.0,
+  lighting:        0.48,
   edge_roughness:  0.30,
   boil_fps:        6,
-  grain:           0.48,
-  speckle_density: 0.38
+  intensity:       0.85,
+  speckle_density: 0.24
 )
 
 SPHERES = [
@@ -45,7 +51,6 @@ SPHERES = [
 
 def render_clay_sphere(stage, spec, t, sec)
   u = (t + spec[:phase]) % 1.0
-  # Smooth bounce arc in [0, 1] -> peak height at 0.5, contact squash near 0.0/1.0
   bounce = Math.sin(u * Math::PI)**1.35
   squash_env = Math.exp(-((u < 0.5 ? u : 1.0 - u) * 7.5)**2)
   sx = 1.0 + 0.14 * squash_env - 0.05 * bounce
@@ -70,10 +75,8 @@ def render_clay_sphere(stage, spec, t, sec)
     stroke_mode:  :separate,
     time:         sec
   )
-  highlight = ellipse(11.0, 5.5).colored("#FFF7EB").opacity(0.22)
-                .rotate(-28).move(left: 13.0, up: 14.0)
 
-  sphere = (body + highlight).scale(width: sx, height: sy).move(right: spec[:x], down: cy)
+  sphere = body.scale(width: sx, height: sy).move(right: spec[:x], down: cy)
   Studio.compose(shadow, sphere)
 end
 

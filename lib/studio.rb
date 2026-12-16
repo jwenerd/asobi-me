@@ -33,6 +33,7 @@ end
 
 require "studio/palettes"
 require "studio/fonts"
+require "studio/textures"
 require "studio/typography"
 require "studio/color"
 require "studio/ease"

@@ -38,7 +38,7 @@ module Studio
         "url(##{id})"
       end
 
-      def build_clipped_overlay(rng:, bbox:, step: 0) # rubocop:disable Lint/UnusedMethodArgument
+      def build_clipped_overlay(rng:, bbox:, step: 0, id: nil) # rubocop:disable Lint/UnusedMethodArgument
         bx, by, bw, bh = bbox
         return nil unless bw.positive? && bh.positive? && @options[:fiber_density].positive?
 

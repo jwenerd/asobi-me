@@ -61,6 +61,14 @@ module Studio
         false
       end
 
+      def edge_filter_only?
+        false
+      end
+
+      def allow_nil_color?
+        false
+      end
+
       def space
         @options[:space]
       end
@@ -123,7 +131,7 @@ module Studio
       end
 
       # Hook 4: Return procedural SVG geometry string clipped inside the shape/group (or `nil`).
-      def build_clipped_overlay(rng:, bbox:, step:) # rubocop:disable Lint/UnusedMethodArgument
+      def build_clipped_overlay(rng:, bbox:, step: 0, id: nil) # rubocop:disable Lint/UnusedMethodArgument
         nil
       end
 
@@ -176,8 +184,13 @@ module Studio
       end
 
       def validate_and_normalize(opts)
+        resolved_color = if opts[:color].nil? && allow_nil_color?
+                           nil
+                         else
+                           validate_hex(opts[:color], :color)
+                         end
         {
-          color:          validate_hex(opts[:color], :color),
+          color:          resolved_color,
           seed:           validate_integer(opts[:seed], :seed),
           space:          validate_enum(opts[:space], :space, SPACES),
           edge_roughness: validate_float_range(opts[:edge_roughness], :edge_roughness, min: 0.0, max: 1.0),

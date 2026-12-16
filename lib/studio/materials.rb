@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "studio/materials/base"
+require "studio/materials/texture"
 require "studio/materials/clay"
 require "studio/materials/snow"
 require "studio/materials/terrazzo"
@@ -13,6 +14,15 @@ module Studio
   # Per-shape and compound-group 2D surface material fills (`Studio::Materials` / `Studio::Fills`).
   module Materials
     module_function
+
+    def texture(source = nil, **options)
+      opts = source.nil? ? options : options.merge(source:)
+      Texture.new(**opts)
+    end
+
+    def image(source = nil, **)
+      texture(source, **)
+    end
 
     def clay(**)
       Clay.new(**)
@@ -69,7 +79,9 @@ module Studio
       )
     end
 
-    alias fill apply
+    def fill(art, material, **)
+      apply(art, material, **)
+    end
 
     def extract_art_style(node)
       case node

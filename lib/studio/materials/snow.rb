@@ -5,10 +5,10 @@ module Studio
     # Soft powdery packed snow with cool-tinted micro-grain and deterministic 4-point glints.
     class Snow < Base
       def build_defs(id:, step:, canvas_size:, view_box: nil) # rubocop:disable Lint/UnusedMethodArgument
-        freq = 0.18 / scale
+        freq = 0.12 / scale
         noise_seed = seed + Integer(step) * 13
         tr, tg, tb = Studio::Color.hex_to_rgb(@options[:tint]).map { |ch| ch / 255.0 }
-        alpha_scale = 0.55 * intensity
+        alpha_scale = 0.72 * intensity
         alpha_bias = -0.10 * intensity
         matrix = "0 0 0 0 #{fmt(tr)} " \
                  "0 0 0 0 #{fmt(tg)} " \
@@ -39,12 +39,12 @@ module Studio
         "url(##{id})"
       end
 
-      def build_clipped_overlay(rng:, bbox:, step: 0) # rubocop:disable Lint/UnusedMethodArgument
+      def build_clipped_overlay(rng:, bbox:, step: 0, id: nil) # rubocop:disable Lint/UnusedMethodArgument
         bx, by, bw, bh = bbox
         return nil unless bw.positive? && bh.positive? && @options[:sparkle_density].positive?
 
         area = bw * bh
-        base_count = ((area / 620.0) * @options[:sparkle_density]).round.clamp(2, 160)
+        base_count = ((area / 560.0) * @options[:sparkle_density]).round.clamp(2, 160)
         count = quality == :light ? [(base_count * 0.5).round, 1].max : base_count
 
         pos_rng = rng_for(step: 0, salt: :snow_positions)
@@ -53,22 +53,24 @@ module Studio
         Array.new(count) do |idx|
           gx = bx + pos_rng.rand * bw
           gy = by + pos_rng.rand * bh
-          base_r = (2.0 + pos_rng.rand * 2.6) * scale
+          base_r = (2.4 + pos_rng.rand * 3.0) * scale
           phase_on = boil_fps ? twinkle_rng.rand > 0.35 : true
           twinkle_boost = if boil_fps
-                            phase_on ? 1.0 : 0.42
+                            phase_on ? 1.0 : 0.38
                           else
                             1.0
                           end
-          r = base_r * (0.75 + 0.35 * twinkle_boost)
-          op = (0.40 + twinkle_rng.rand * 0.55) * twinkle_boost * (0.45 + 0.55 * intensity)
-          glint_color = idx.even? ? "#FFFFFF" : "#DDF2FF"
+          r = base_r * (0.75 + 0.40 * twinkle_boost)
+          op = (0.45 + twinkle_rng.rand * 0.55) * twinkle_boost * (0.50 + 0.50 * intensity)
+          glint_color = idx.even? ? "#FFFFFF" : "#E8F6FF"
+          halo = %(<circle cx="#{fmt(gx)}" cy="#{fmt(gy)}" r="#{fmt(r * 0.60)}" ) \
+                 "fill=\"#7BC6F2\" opacity=\"#{fmt(op * 0.48)}\"/>"
           d = "M #{fmt(gx)} #{fmt(gy - r)} " \
               "Q #{fmt(gx)} #{fmt(gy)} #{fmt(gx + r)} #{fmt(gy)} " \
               "Q #{fmt(gx)} #{fmt(gy)} #{fmt(gx)} #{fmt(gy + r)} " \
               "Q #{fmt(gx)} #{fmt(gy)} #{fmt(gx - r)} #{fmt(gy)} " \
               "Q #{fmt(gx)} #{fmt(gy)} #{fmt(gx)} #{fmt(gy - r)} Z"
-          %(<path d="#{d}" fill="#{glint_color}" opacity="#{fmt(op)}"/>)
+          %(#{halo}<path d="#{d}" fill="#{glint_color}" opacity="#{fmt(op)}"/>)
         end.join
       end
 
@@ -77,7 +79,7 @@ module Studio
       def specific_default_options
         {
           color:           "#F3F8FC",
-          tint:            "#CFE2F3",
+          tint:            "#9AC0E5",
           sparkle_density: 0.4,
           edge_roughness:  0.2
         }

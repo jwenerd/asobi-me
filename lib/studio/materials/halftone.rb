@@ -8,6 +8,10 @@ module Studio
         true
       end
 
+      def edge_filter_only?
+        true
+      end
+
       def build_defs(id:, step:, canvas_size:, view_box: nil) # rubocop:disable Lint/UnusedMethodArgument
         p = @options[:pitch] * scale
         r = p * @options[:dot_size] * 0.5

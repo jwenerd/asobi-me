@@ -5,127 +5,183 @@ require_relative "../../lib/studio"
 SEED         = 7001
 LOOP_SECONDS = 4.0
 
-TWILIGHT_SKY = "#1D2D44"
-MOON_COLOR   = "#F4ECD8"
-HILL_BACK    = "#CFE2F3"
-HILL_FRONT   = "#E5F0FA"
-STROKE_BLUE  = "#8EA8C3"
-COAL_COLOR   = "#222730"
-CARROT_COLOR = "#E76F2E"
-TWIG_COLOR   = "#5B3E2B"
-SCARF_RED    = "#D94E41"
-SCARF_CREAM  = "#F5E4B8"
+ARCTIC_SKY   = "#16263B"
+MOON_COLOR   = "#F5EEDB"
+STAR_COLOR   = "#D8ECFF"
+PINE_DARK    = "#1F3C54"
+PINE_MID     = "#2A4F6B"
+STROKE_ICE   = "#8AB2D8"
 
-SNOW_BODY = Studio::Materials.snow(
+ICE_PEAKS = Studio::Materials.texture(
+  :ice_crystal,
+  color:     "#5A88B4",
+  blend:     :overlay,
+  tile_size: 115.0,
+  intensity: 0.85,
+  seed:      705
+)
+
+FROST_MID_DRIFT = Studio::Materials.texture(
+  :frost_snow_ice,
+  color:     "#B6D4EE",
+  blend:     :soft_light,
+  tile_size: 130.0,
+  intensity: 0.82,
+  seed:      703
+)
+
+POWDER_FORE_DRIFT = Studio::Materials.texture(
+  :snow_powder,
+  color:     "#E3F0FA",
+  blend:     :multiply,
+  tile_size: 145.0,
+  intensity: 0.82,
+  seed:      704
+)
+
+POWDER_CAP = Studio::Materials.texture(
+  :snow_powder,
+  color:     "#F1F7FD",
+  blend:     :multiply,
+  tile_size: 110.0,
+  intensity: 0.72,
+  seed:      706
+)
+
+SNOW_MOUND = Studio::Materials.snow(
   color:           "#F3F8FC",
-  tint:            "#CFE2F3",
-  sparkle_density: 0.55,
+  tint:            "#95BBE2",
+  sparkle_density: 0.70,
   edge_roughness:  0.22,
   boil_fps:        4,
+  intensity:       0.88,
   seed:            701
 )
 
 SNOW_FLAKES = Studio::Materials.snow(
   color:           "#F8FBFF",
-  tint:            "#DCEBF7",
-  sparkle_density: 0.15,
+  tint:            "#9CC4EA",
+  sparkle_density: 0.25,
   edge_roughness:  0.10,
   quality:         :light,
   seed:            702
 )
 
-def build_flakes(stage, t, sec)
-  rng = stage.rng(:snowflakes)
-  Array.new(14) do |idx|
-    x0 = -165.0 + rng.rand * 330.0
-    y0 = -170.0 + rng.rand * 340.0
-    r = 3.0 + rng.rand * 3.5
-    speed_mult = 1 + (idx % 2)
-    y = ((y0 + 180.0 + t * 360.0 * speed_mult) % 360.0) - 180.0
-    x = x0 + Math.sin(Studio::Ease::TAU * (t + idx * 0.13)) * 10.0
-    stage.circle(cx: x, cy: y, r:, fill: SNOW_FLAKES, time: sec, opacity: 0.72)
+def build_stars(stage)
+  rng = stage.rng(:arctic_stars)
+  Array.new(18) do
+    sx = -165.0 + rng.rand * 330.0
+    sy = -168.0 + rng.rand * 150.0
+    sr = 0.9 + rng.rand * 1.4
+    op = 0.35 + rng.rand * 0.55
+    circle(sr).colored(STAR_COLOR).opacity(op).move(right: sx, down: sy)
   end
 end
 
-def build_snowman_details(wave_deg, scarf_flutter)
-  coal_eye_l = circle(2.8).colored(COAL_COLOR).move(left: 8.5, up: 40.0)
-  coal_eye_r = circle(2.8).colored(COAL_COLOR).move(right: 8.5, up: 40.0)
-  nose = Studio::Geometry.world_path([[1.0, -33.0], [21.0, -29.5], [1.0, -26.5]], closed: true).colored(CARROT_COLOR)
-  smile = (-2..2).map do |i|
-    ang = (90.0 + i * 18.0) * Math::PI / 180.0
-    circle(1.5).colored(COAL_COLOR).move(right: Math.cos(ang) * 9.0, down: -29.0 + Math.sin(ang) * 7.0)
+def build_pine(stage, cx, cy, scale_f, color, tilt_deg)
+  tiers = [
+    { top: -64.0, base: -22.0, half_w: 22.0 },
+    { top: -38.0, base: 14.0,  half_w: 32.0 },
+    { top: -8.0,  base: 46.0,  half_w: 42.0 }
+  ]
+  tree_parts = tiers.map do |tier|
+    pts = [
+      [0.0, tier[:top] * scale_f],
+      [tier[:half_w] * scale_f, tier[:base] * scale_f],
+      [-tier[:half_w] * scale_f, tier[:base] * scale_f]
+    ]
+    Studio::Geometry.world_path(pts, closed: true).colored(color)
   end
-  buttons = [0.0, 16.0, 32.0].map do |dy|
-    circle(2.6).colored(COAL_COLOR).move(down: dy)
+
+  cap_pts = [
+    [0.0, -64.0 * scale_f],
+    [13.0 * scale_f, -39.0 * scale_f],
+    [4.0 * scale_f, -43.0 * scale_f],
+    [-2.0 * scale_f, -37.0 * scale_f],
+    [-12.0 * scale_f, -40.0 * scale_f]
+  ]
+  cap = stage.path(points: cap_pts, closed: true, fill: POWDER_CAP)
+  trunk = rect(9.0 * scale_f, 20.0 * scale_f).colored("#162838").move(down: 54.0 * scale_f)
+
+  Studio.compose(trunk, *tree_parts, cap).rotate(tilt_deg).move(right: cx, down: cy)
+end
+
+def build_flakes(stage, t, sec)
+  rng = stage.rng(:snowflakes)
+  Array.new(16) do |idx|
+    x0 = -165.0 + rng.rand * 330.0
+    y0 = -170.0 + rng.rand * 340.0
+    r = 2.8 + rng.rand * 3.4
+    speed_mult = 1 + (idx % 2)
+    y = ((y0 + 180.0 + t * 360.0 * speed_mult) % 360.0) - 180.0
+    x = x0 + Math.sin(Studio::Ease::TAU * (t + idx * 0.13)) * 12.0
+    stage.circle(cx: x, cy: y, r:, fill: SNOW_FLAKES, time: sec, opacity: 0.78)
   end
-
-  # Left twig arm
-  arm_l = Studio::Geometry.world_path([[-28.0, 2.0], [-62.0, -14.0], [-72.0, -24.0]])
-            .outlined(TWIG_COLOR, width: 3.2)
-  # Right waving twig arm pivoted at shoulder (-1, 1)
-  arm_r = Studio::Geometry.world_path([[0.0, 0.0], [34.0, -18.0], [46.0, -32.0]])
-            .outlined(TWIG_COLOR, width: 3.2)
-            .rotate(wave_deg)
-            .move(right: 28.0, down: 2.0)
-
-  # Striped winter scarf wrapped around neck
-  scarf_band = Studio::Geometry.pill(46.0, 11.0).colored(SCARF_RED).move(down: -14.0)
-  scarf_tail = Studio::Geometry.world_path(
-    [[8.0, -14.0], [24.0 + scarf_flutter * 3.0, 14.0], [12.0 + scarf_flutter * 2.0, 17.0], [0.0, -11.0]],
-    closed: true
-  ).colored(SCARF_RED)
-  stripe_a = rect(6.0, 10.5).colored(SCARF_CREAM).move(left: 9.0, down: -14.0)
-  stripe_b = rect(6.0, 10.5).colored(SCARF_CREAM).move(right: 7.0, down: -14.0)
-
-  # Cozy knit cap
-  cap_dome = Studio::Geometry.arch(40.0, 28.0).colored(SCARF_RED).rotate(-8).move(left: 2.0, up: 63.0)
-  cap_brim = Studio::Geometry.pill(44.0, 9.0).colored(SCARF_CREAM).rotate(-8).move(left: 1.0, up: 53.0)
-  pom = circle(6.0).colored(SCARF_CREAM).move(left: 6.0, up: 79.0)
-
-  Studio.compose(
-    arm_l, arm_r, scarf_tail, scarf_band, stripe_a, stripe_b,
-    coal_eye_l, coal_eye_r, *smile, nose, *buttons, cap_dome, cap_brim, pom
-  )
 end
 
 Studio.sketch(
   preset:   :square,
-  on:       TWILIGHT_SKY,
+  on:       ARCTIC_SKY,
   seed:     SEED,
   controls: false
 ) do |stage|
-  moon = circle(22.0).colored(MOON_COLOR).move(left: 112.0, up: 114.0)
-  moon_cut = circle(19.0).colored(TWILIGHT_SKY).move(left: 103.0, up: 118.0)
+  stars = build_stars(stage)
+  moon = circle(22.0).colored(MOON_COLOR).move(left: 112.0, up: 118.0)
+  moon_cut = circle(19.0).colored(ARCTIC_SKY).move(left: 103.0, up: 122.0)
 
-  hill_back = Studio::Geometry.world_path(
-    [[-190.0, 110.0], [-70.0, 74.0], [60.0, 96.0], [190.0, 78.0], [190.0, 190.0], [-190.0, 190.0]],
+  mountain_left = stage.polygon(
+    points: [[-190.0, 76.0], [-74.0, -78.0], [52.0, 76.0]],
+    fill:   ICE_PEAKS
+  )
+  mountain_right = stage.polygon(
+    points: [[-24.0, 78.0], [88.0, -94.0], [198.0, 78.0]],
+    fill:   ICE_PEAKS
+  )
+
+  cap_left = stage.path(
+    points: [[-74.0, -78.0], [-30.0, -20.0], [-56.0, -28.0], [-76.0, -16.0], [-116.0, -22.0]],
+    closed: true,
+    fill:   POWDER_CAP
+  )
+  cap_right = stage.path(
+    points: [[88.0, -94.0], [134.0, -26.0], [108.0, -36.0], [84.0, -20.0], [44.0, -28.0]],
+    closed: true,
+    fill:   POWDER_CAP
+  )
+
+  drift_mid = stage.path(
+    points: [[-190.0, 68.0], [-65.0, 32.0], [65.0, 56.0], [190.0, 38.0], [190.0, 190.0], [-190.0, 190.0]],
     smooth: true,
-    closed: true
-  ).colored(HILL_BACK)
-  hill_front = Studio::Geometry.world_path(
-    [[-190.0, 126.0], [-30.0, 104.0], [105.0, 118.0], [190.0, 108.0], [190.0, 190.0], [-190.0, 190.0]],
+    closed: true,
+    fill:   FROST_MID_DRIFT
+  )
+
+  drift_fore = stage.path(
+    points: [[-190.0, 102.0], [-40.0, 76.0], [95.0, 96.0], [190.0, 82.0], [190.0, 190.0], [-190.0, 190.0]],
     smooth: true,
-    closed: true
-  ).colored(HILL_FRONT)
+    closed: true,
+    fill:   POWDER_FORE_DRIFT
+  )
 
   nothing.animate(every: LOOP_SECONDS) do |_pic, t|
     sec = t * LOOP_SECONDS
     theta = Studio::Ease::TAU * t
-    sway = Math.sin(theta) * 5.0
-    wave_deg = Math.sin(theta * 2.0) * 18.0 - 8.0
-    scarf_flutter = Math.sin(theta)
 
-    snowman_body = stage.with_material(SNOW_BODY, stroke_mode: :separate, time: sec) do |g|
-      g.circle(cx: 0.0, cy: 60.0, r: 46.0, stroke: STROKE_BLUE, stroke_width: 2.0)
-      g.circle(cx: 0.0, cy: 8.0,  r: 33.0, stroke: STROKE_BLUE, stroke_width: 2.0)
-      g.circle(cx: 0.0, cy: -34.0, r: 24.0, stroke: STROKE_BLUE, stroke_width: 2.0)
+    pine_a = build_pine(stage, -110.0, 58.0, 0.92, PINE_MID, Math.sin(theta) * 2.4)
+    pine_b = build_pine(stage, 114.0,  64.0, 0.80, PINE_DARK, Math.sin(theta + 1.4) * 2.6)
+
+    # Compound foreground snowbank merging overlapping snow mounds seamlessly
+    snow_bank = stage.with_material(SNOW_MOUND, stroke_mode: :separate, time: sec) do |g|
+      g.ellipse(cx: -95.0, cy: 158.0, rx: 118.0, ry: 44.0, stroke: STROKE_ICE, stroke_width: 1.6)
+      g.ellipse(cx: 10.0,  cy: 164.0, rx: 106.0, ry: 38.0, stroke: STROKE_ICE, stroke_width: 1.6)
+      g.ellipse(cx: 115.0, cy: 156.0, rx: 112.0, ry: 46.0, stroke: STROKE_ICE, stroke_width: 1.6)
     end
 
-    snowman = (snowman_body + build_snowman_details(wave_deg, scarf_flutter))
-                .rotate(sway)
-                .move(down: 26.0)
-
     flakes = build_flakes(stage, t, sec)
-    Studio.compose(moon, moon_cut, hill_back, hill_front, *flakes, snowman)
+    Studio.compose(
+      *stars, moon, moon_cut,
+      mountain_left, mountain_right, cap_left, cap_right,
+      drift_mid, pine_a, pine_b, drift_fore, snow_bank, *flakes
+    )
   end
 end

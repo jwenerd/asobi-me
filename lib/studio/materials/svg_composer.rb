@@ -443,12 +443,15 @@ module Studio
         filter_val = material.filter_attr(id: def_id)
         filter_str = filter_val ? %( filter="#{filter_val}") : ""
 
+        edge_wraps_overlay = material.edge_filter_only? && !filter_str.empty?
+        fill_filter_str = edge_wraps_overlay ? "" : filter_str
+
         fill_layer = build_fill_layer(
           items:,
           material:,
           mode:,
           base_fill:,
-          filter_str:,
+          filter_str: fill_filter_str,
           clip_id:
         )
 
@@ -463,7 +466,12 @@ module Studio
 
         stroke_layer = mode == :separate ? build_stroke_layer(items) : ""
 
-        inner = "#{fill_layer}#{overlay_layer}#{stroke_layer}"
+        surface = if edge_wraps_overlay
+                    %(<g#{filter_str}>#{fill_layer}#{overlay_layer}</g>)
+                  else
+                    "#{fill_layer}#{overlay_layer}"
+                  end
+        inner = "#{surface}#{stroke_layer}"
         if (Float(opacity) - 1.0).abs > 1e-4
           %(<g opacity="#{fmt(opacity)}">#{inner}</g>)
         else
@@ -503,7 +511,7 @@ module Studio
           world_id = "mat-world-#{def_id}"
           unless register_into.defs_by_id.key?(world_id)
             world_rng = material.rng_for(step:, salt: :world_overlay)
-            world_markup = material.build_clipped_overlay(rng: world_rng, bbox: @view_box, step:)
+            world_markup = material.build_clipped_overlay(rng: world_rng, bbox: @view_box, step:, id: def_id)
             if world_markup && !world_markup.empty?
               register_into.register_def(world_id, %(<g id="#{world_id}">#{world_markup}</g>))
             end
@@ -515,7 +523,7 @@ module Studio
 
         bbox = self.class.bbox_for(items)
         obj_rng = material.rng_for(step:, salt: :object_overlay)
-        overlay_markup = material.build_clipped_overlay(rng: obj_rng, bbox:, step:)
+        overlay_markup = material.build_clipped_overlay(rng: obj_rng, bbox:, step:, id: def_id)
         return "" if overlay_markup.nil? || overlay_markup.empty?
 
         %(<g clip-path="url(##{clip_id})">#{overlay_markup}</g>)
