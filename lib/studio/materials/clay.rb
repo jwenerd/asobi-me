@@ -39,6 +39,10 @@ module Studio
 
       private
 
+      def overlay_opacity
+        (intensity * (0.55 + 0.45 * @options[:grain])).clamp(0.0, 1.0)
+      end
+
       def edge_octaves
         3
       end

@@ -9,6 +9,7 @@ require "studio/materials/halftone"
 require "studio/materials/felt"
 require "studio/materials/node"
 require "studio/materials/svg_composer"
+require "studio/materials/hooks"
 
 module Studio
   # Per-shape and compound-group 2D surface material fills (`Studio::Materials` / `Studio::Fills`).
@@ -105,61 +106,3 @@ module Studio
 
   Fills = Materials
 end
-
-# rubocop:disable Style/OneClassPerFile
-module Asobi
-  module Art
-    # Applies a `Studio::Materials::Base` surface material to this picture.
-    def with_material(material, **)
-      Studio::Materials.apply(self, material, **)
-    end
-    alias filled_with with_material
-  end
-end
-
-# Thin hooks integrating `Studio::Materials::Node` with `Asobi::Drawing`, `Asobi::SVG`, and `Asobi.transform`.
-module Studio
-  module Materials
-    module DrawingHook
-      def draw(node, painter)
-        if node.is_a?(Studio::Materials::Node)
-          return node.to_svg_fragment if painter == Asobi::SVG::Writer
-          return super(node.items.first.art, painter) if node.items.size == 1
-
-          return super(Asobi::Many.new(node.items.map(&:art)), painter)
-        end
-
-        super
-      end
-    end
-
-    module SvgHook
-      def fragment(node)
-        svg = super
-        return svg unless svg.include?("mat-")
-
-        Studio::Materials::SvgComposer.hoist_defs(svg).freeze
-      end
-
-      def page(page)
-        svg = super
-        return svg unless svg.include?("mat-")
-
-        Studio::Materials::SvgComposer.hoist_defs(svg)
-      end
-    end
-
-    module TransformHook
-      def transform(node, matrix)
-        return node.transformed(matrix) if node.is_a?(Studio::Materials::Node) && node.material.space == :world
-
-        super
-      end
-    end
-  end
-end
-# rubocop:enable Style/OneClassPerFile
-
-Asobi::Drawing.singleton_class.prepend(Studio::Materials::DrawingHook)
-Asobi::SVG.singleton_class.prepend(Studio::Materials::SvgHook)
-Asobi.singleton_class.prepend(Studio::Materials::TransformHook)

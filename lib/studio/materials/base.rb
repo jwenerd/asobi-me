@@ -20,6 +20,7 @@ module Studio
         end
 
         @options = validate_and_normalize(merged).freeze
+        configure
         freeze
       end
 
@@ -145,6 +146,8 @@ module Studio
       end
 
       private
+
+      def configure; end
 
       def default_options
         common_default_options.merge(specific_default_options)

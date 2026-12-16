@@ -329,4 +329,68 @@ class MaterialsTest < Minitest::Test
       assert_equal 1, svg.scan("data:image/jpeg;base64,").size
     end
   end
+
+  def test_external_texture_path_content_addressed_def_id_and_cloning
+    Dir.mktmpdir do |tmpdir|
+      src = File.join(Studio::Textures::TEXTURES_DIR, "cork-fine.jpg")
+      ext_a = File.join(tmpdir, "custom-tile.jpg")
+      FileUtils.cp(src, ext_a)
+
+      mat = Studio::Materials.texture(ext_a, tile_size: 90.0, seed: 12)
+      cloned = Studio::Materials.texture(**mat.options, space: :world)
+      assert_equal ext_a, cloned.spec.path
+
+      stage = Studio::Stage.new(preset: :square, seed: 12)
+      svg = stage.circle(cx: 0, cy: 0, r: 40, fill: cloned).to_svg(paper: stage.paper)
+      assert_includes svg, "data:image/jpeg;base64,"
+
+      # Changing file bytes changes def_id (content-addressed)
+      id_before = mat.def_id(step: 0)
+      ext_b_bytes = File.binread(File.join(Studio::Textures::TEXTURES_DIR, "clay-plaster.jpg"))
+      File.binwrite(ext_a, ext_b_bytes)
+      mat_updated = Studio::Materials.texture(ext_a, tile_size: 90.0, seed: 12)
+      refute_equal id_before, mat_updated.def_id(step: 0)
+    end
+  end
+
+  def test_clay_grain_option_scales_overlay_opacity
+    stage = Studio::Stage.new(preset: :square, seed: 15)
+    low_grain = Studio::Materials.clay(color: "#C96A4B", grain: 0.0, intensity: 0.8, seed: 15)
+    high_grain = Studio::Materials.clay(color: "#C96A4B", grain: 1.0, intensity: 0.8, seed: 15)
+
+    low_svg = stage.circle(cx: 0, cy: 0, r: 50, fill: low_grain).to_svg(paper: stage.paper)
+    high_svg = stage.circle(cx: 0, cy: 0, r: 50, fill: high_grain).to_svg(paper: stage.paper)
+
+    low_op = Float(low_svg[/opacity="([^"]+)" style="mix-blend-mode:soft-light;"/, 1])
+    high_op = Float(high_svg[/opacity="([^"]+)" style="mix-blend-mode:soft-light;"/, 1])
+    assert_operator low_op, :<, high_op
+  end
+
+  def test_sequence_preview_builder_hoists_shared_texture_images
+    cork_mat = Studio::Materials.texture(:cork_fine, tile_size: 110.0, seed: 33)
+    scene_cls = Class.new(Studio::Sequence::Scene) do
+      define_method(:background) { "#EFECE6" }
+      define_method(:render) do |t|
+        stage.circle(cx: Math.sin(Studio::Ease::TAU * t) * 20.0, cy: 0.0, r: 40.0, fill: cork_mat)
+      end
+    end
+    seq = Studio::Sequence.define(
+      slug:   "99-tex-seq-hoist",
+      title:  "Texture Seq Hoist",
+      preset: :square,
+      fps:    10,
+      loop:   true
+    ) do |s|
+      s.scene :main, scene_cls, duration: 0.5
+    end
+
+    Dir.mktmpdir do |tmpdir|
+      result = Studio::Sequence::PreviewBuilder.build(seq, out_root: tmpdir, force: true)
+      preview_html = File.read(result.html_path, encoding: "UTF-8")
+      player_html = File.read(result.player_path, encoding: "UTF-8")
+      assert_equal 1, preview_html.scan("data:image/jpeg;base64,").size
+      assert_equal 1, player_html.scan("data:image/jpeg;base64,").size
+      assert_includes preview_html, 'aria-hidden="true"'
+    end
+  end
 end

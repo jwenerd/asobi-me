@@ -11,8 +11,10 @@ module Studio
       DESAT_MODES = [:auto, true, false].freeze
       TILE_REF_SIZE = 512.0
 
-      def spec
-        Studio::Textures.resolve(@options[:source])
+      attr_reader :spec
+
+      def configure
+        @spec = Studio::Textures.resolve(@options[:source])
       end
 
       def uses_pattern?
@@ -69,10 +71,9 @@ module Studio
       end
 
       def build_defs(id:, step:, canvas_size:, view_box: nil) # rubocop:disable Lint/UnusedMethodArgument
-        resolved_spec = spec
         tile = @options[:tile_size] * scale
-        img_id = Studio::Textures.asset_id(resolved_spec)
-        uri = Studio::Textures.data_uri(resolved_spec)
+        img_id = Studio::Textures.asset_id(@spec)
+        uri = Studio::Textures.data_uri(@spec)
         use_scale = tile / TILE_REF_SIZE
 
         dx = 0.0
@@ -150,7 +151,7 @@ module Studio
           css_blend = effective_blend.to_s.tr("_", "-")
           parts << [
             %(<rect x="#{fmt(bx)}" y="#{fmt(by)}" width="#{fmt(bw)}" height="#{fmt(bh)}" ),
-            %(fill="url(##{pattern_id})" opacity="#{fmt(intensity)}" style="mix-blend-mode:#{css_blend};"/>)
+            %(fill="url(##{pattern_id})" opacity="#{fmt(overlay_opacity)}" style="mix-blend-mode:#{css_blend};"/>)
           ].join
         end
 
@@ -165,6 +166,10 @@ module Studio
       end
 
       private
+
+      def overlay_opacity
+        intensity
+      end
 
       def edge_octaves
         2
@@ -183,9 +188,10 @@ module Studio
       end
 
       def normalized_options
-        resolved = Studio::Textures.resolve(@options[:source])
-        @options.merge(source: resolved.key).keys.sort.map do |k|
-          val = k == :source ? resolved.key : @options[k]
+        resolved = @spec || Studio::Textures.resolve(@options[:source])
+        img_digest = Studio::Textures.asset_id(resolved)
+        @options.keys.sort.map do |k|
+          val = k == :source ? img_digest : @options[k]
           [k, normalize_for_digest(val)]
         end
       end
@@ -201,8 +207,9 @@ module Studio
           raise ArgumentError, "Invalid desaturate: #{desat.inspect} (expected :auto, true, or false)"
         end
 
+        stored_source = Studio::Textures::CATALOG.key?(resolved.key) ? resolved.key : resolved.path
         {
-          source:     resolved.key,
+          source:     stored_source,
           blend:      validate_enum(opts[:blend], :blend, BLENDS),
           desaturate: desat,
           tile_size:  validate_positive_float(opts[:tile_size], :tile_size),

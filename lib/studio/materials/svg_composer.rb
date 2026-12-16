@@ -30,6 +30,7 @@ module Studio
       DEFS_RE = %r{<defs>(.*?)</defs>}m
       SVG_OPEN_RE = %r{\A(\s*<svg\b[^>]*>)(.*)(</svg>\s*)\z}m
       LEADING_BG_RECT_RE = %r{\A<rect\s+x="[^"]+"\s+y="[^"]+"\s+width="[^"]+"\s+height="[^"]+"\s+fill="[^"]+"\s*/>}
+      MAT_IMAGE_RE = %r{<image\b[^>]*\bid="(mat-img-[^"]+)"[^>]*/>}
 
       attr_reader :width, :height, :view_box, :time, :defs_by_id
 
@@ -120,6 +121,14 @@ module Studio
       end
 
       def self.hoist_fragment_defs(fragment)
+        if fragment.start_with?("<defs>") && !fragment.index("<defs>", 6)
+          close_idx = fragment.index("</defs>")
+          if close_idx
+            ids = fragment[6...close_idx].scan(/\bid="([^"]+)"/).flatten
+            return fragment if ids.size == ids.uniq.size
+          end
+        end
+
         raw_defs = []
         stripped = fragment.gsub(DEFS_RE) do
           raw_defs << Regexp.last_match(1)
@@ -131,6 +140,66 @@ module Studio
         return stripped if deduped.empty?
 
         "<defs>#{deduped}</defs>#{stripped}"
+      end
+
+      def self.extract_shared_media_defs(reel)
+        return [reel, ""] unless reel.is_a?(Hash)
+
+        shared = {}
+        strip_images = lambda do |frag|
+          return frag unless frag.include?("mat-img-")
+
+          frag.gsub(MAT_IMAGE_RE) do |tag|
+            shared[Regexp.last_match(1)] ||= tag
+            ""
+          end
+        end
+
+        out = reel.dup
+        out["frames"] = reel["frames"].map(&strip_images) if reel["frames"].is_a?(Array)
+        if reel["parts"].is_a?(Hash)
+          out["parts"] = reel["parts"].transform_values do |part|
+            if part.is_a?(Hash) && part["frames"].is_a?(Array)
+              part.merge("frames" => part["frames"].map(&strip_images))
+            else
+              part
+            end
+          end
+        end
+        [out, shared.values.join]
+      end
+
+      def self.extract_shared_media_from_segments(segments)
+        return [segments, ""] unless segments.is_a?(Array)
+
+        shared = {}
+        hoisted = segments.map do |seg|
+          frames = seg["frames"]
+          next seg unless frames.is_a?(Array)
+
+          new_frames = frames.map do |frame|
+            svg = frame["svg"]
+            next frame unless svg.is_a?(String) && svg.include?("mat-img-")
+
+            clean_svg = svg.gsub(MAT_IMAGE_RE) do |tag|
+              shared[Regexp.last_match(1)] ||= tag
+              ""
+            end
+            frame.merge("svg" => clean_svg)
+          end
+          seg.merge("frames" => new_frames)
+        end
+        [hoisted, shared.values.join]
+      end
+
+      def self.inject_shared_media_defs(html, shared_defs)
+        return html if shared_defs.nil? || shared_defs.empty?
+
+        vault = [
+          '<svg aria-hidden="true" width="0" height="0" ',
+          %(style="position:absolute;overflow:hidden"><defs>#{shared_defs}</defs></svg>)
+        ].join
+        html.sub("<body>", "<body>\n#{vault}")
       end
 
       def self.deduplicate_defs_elements(xml)
@@ -190,17 +259,7 @@ module Studio
       end
 
       def self.tag_end?(scanner)
-        until scanner.eos?
-          case scanner.getch
-          when '"'
-            scanner.scan(/(?:[^"\\]|\\.)*"/)
-          when "'"
-            scanner.scan(/(?:[^'\\]|\\.)*'/)
-          when ">"
-            return true
-          end
-        end
-        false
+        !scanner.skip(/(?:[^>"']|"[^"]*"|'[^']*')*>/).nil?
       end
 
       # Computes `[x, y, width, height]` for an `Asobi::Art`, raw shape Hash, or Array of items.
