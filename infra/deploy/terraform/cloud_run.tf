@@ -259,6 +259,14 @@ resource "google_cloud_run_v2_job" "render" {
           value = "1500"
         }
         env {
+          name  = "WORKER_CPU"
+          value = "8"
+        }
+        env {
+          name  = "WORKER_MEMORY"
+          value = "8Gi"
+        }
+        env {
           name = "GITHUB_APP_ID"
           value_source {
             secret_key_ref {
