@@ -5,22 +5,26 @@ require_relative "../../lib/studio"
 SEED         = 8501
 LOOP_SECONDS = 6.0
 
-CREAM_BACKING = "#F1E9D8"
-SHADOW_INK    = "#241B2D"
+CREAM_BACKING = "#FFF9EC"
+SHADOW_INK    = "#1B1033"
 
-SKY_INDIGO    = "#3D4C7A"
-SKY_PLUM      = "#7E547A"
-SKY_CORAL     = "#D46D74"
-SKY_APRICOT   = "#E8A65C"
-MOON_BUTTER   = "#F7E39C"
-CLOUD_ROSE    = "#E28D8C"
-CLOUD_PLUM    = "#95698B"
-RIDGE_FAR     = "#6B6B8D"
-RIDGE_NEAR    = "#434C6E"
-LAKE_TEAL     = "#486A84"
-LAKE_DEEP     = "#354B6B"
+SKY_INDIGO    = "#2E3BFF"
+SKY_PLUM      = "#A838C8"
+SKY_CORAL     = "#FF4D6D"
+SKY_APRICOT   = "#FFB703"
+MOON_HALO     = "#FFE066"
+MOON_BUTTER   = "#FFF7A8"
+CLOUD_PLUM    = "#FF85B3"
+CLOUD_ROSE    = "#FFF0C2"
+CLOUD_APRICOT = "#FFE66D"
+RIDGE_FAR     = "#7B2CBF"
+RIDGE_NEAR    = "#1D2D6E"
+LAKE_TEAL     = "#00B4C8"
+LAKE_DEEP     = "#0077B6"
+REFLECT_GOLD  = "#FFF275"
+REFLECT_CORAL = "#FF5E7E"
 
-def felt_mat(color, seed:, angle: 0.0, lighting: 0.22, edge_roughness: 0.34, tile_size: 96.0, intensity: 0.90)
+def felt_mat(color, seed:, angle: 0.0, lighting: 0.0, edge_roughness: 0.34, tile_size: 92.0, intensity: 0.80)
   Studio::Materials.texture(
     :wool_felt,
     color:,
@@ -34,21 +38,24 @@ def felt_mat(color, seed:, angle: 0.0, lighting: 0.22, edge_roughness: 0.34, til
   )
 end
 
-MAT_SKY_INDIGO    = felt_mat(SKY_INDIGO,  seed: 851, angle: -6.0,  lighting: 0.16, edge_roughness: 0.34)
-MAT_SKY_PLUM      = felt_mat(SKY_PLUM,    seed: 852, angle: 4.0,   lighting: 0.18, edge_roughness: 0.36)
-MAT_SKY_CORAL     = felt_mat(SKY_CORAL,   seed: 853, angle: -3.0,  lighting: 0.18, edge_roughness: 0.36)
-MAT_SKY_APRICOT   = felt_mat(SKY_APRICOT, seed: 854, angle: 7.0,   lighting: 0.18, edge_roughness: 0.34)
-MAT_MOON_HALO     = felt_mat(SKY_APRICOT, seed: 855, angle: 14.0,  lighting: 0.12, edge_roughness: 0.40, intensity: 0.85)
-MAT_MOON_BUTTER   = felt_mat(MOON_BUTTER, seed: 856, angle: -11.0, lighting: 0.26, edge_roughness: 0.30, tile_size: 86.0)
-MAT_CLOUD_PLUM    = felt_mat(CLOUD_PLUM,  seed: 857, angle: 12.0,  lighting: 0.24, edge_roughness: 0.38, tile_size: 88.0)
-MAT_CLOUD_ROSE    = felt_mat(CLOUD_ROSE,  seed: 858, angle: -10.0, lighting: 0.24, edge_roughness: 0.38, tile_size: 88.0)
-MAT_CLOUD_APRICOT = felt_mat(SKY_APRICOT, seed: 859, angle: 8.0,   lighting: 0.22, edge_roughness: 0.36, tile_size: 88.0)
-MAT_RIDGE_FAR     = felt_mat(RIDGE_FAR,   seed: 860, angle: -5.0,  lighting: 0.24, edge_roughness: 0.34)
-MAT_RIDGE_NEAR    = felt_mat(RIDGE_NEAR,  seed: 861, angle: 6.0,   lighting: 0.28, edge_roughness: 0.34)
-MAT_LAKE_TEAL     = felt_mat(LAKE_TEAL,   seed: 862, angle: -4.0,  lighting: 0.20, edge_roughness: 0.34)
-MAT_LAKE_DEEP     = felt_mat(LAKE_DEEP,   seed: 863, angle: 5.0,   lighting: 0.22, edge_roughness: 0.34)
-MAT_REFLECT_GOLD  = felt_mat(MOON_BUTTER, seed: 864, angle: -7.0,  lighting: 0.16, edge_roughness: 0.26, tile_size: 76.0)
-MAT_REFLECT_CORAL = felt_mat(SKY_CORAL,   seed: 865, angle: 9.0,   lighting: 0.16, edge_roughness: 0.26, tile_size: 76.0)
+MAT_SKY_INDIGO    = felt_mat(SKY_INDIGO,    seed: 851, angle: -6.0,  edge_roughness: 0.34)
+MAT_SKY_PLUM      = felt_mat(SKY_PLUM,      seed: 852, angle: 4.0,   edge_roughness: 0.36)
+MAT_SKY_CORAL     = felt_mat(SKY_CORAL,     seed: 853, angle: -3.0,  edge_roughness: 0.36)
+MAT_SKY_APRICOT   = felt_mat(SKY_APRICOT,   seed: 854, angle: 7.0,   edge_roughness: 0.34)
+MAT_MOON_HALO     = felt_mat(MOON_HALO,     seed: 855, angle: 14.0,  edge_roughness: 0.40, intensity: 0.72)
+MAT_MOON_BUTTER   = felt_mat(MOON_BUTTER,   seed: 856, angle: -11.0, lighting: 0.08, edge_roughness: 0.30,
+                                            tile_size: 84.0)
+MAT_CLOUD_PLUM    = felt_mat(CLOUD_PLUM,    seed: 857, angle: 12.0,  edge_roughness: 0.38, tile_size: 86.0)
+MAT_CLOUD_ROSE    = felt_mat(CLOUD_ROSE,    seed: 858, angle: -10.0, edge_roughness: 0.38, tile_size: 86.0)
+MAT_CLOUD_APRICOT = felt_mat(CLOUD_APRICOT, seed: 859, angle: 8.0,   edge_roughness: 0.36, tile_size: 86.0)
+MAT_RIDGE_FAR     = felt_mat(RIDGE_FAR,     seed: 860, angle: -5.0,  edge_roughness: 0.34)
+MAT_RIDGE_NEAR    = felt_mat(RIDGE_NEAR,    seed: 861, angle: 6.0,   edge_roughness: 0.34)
+MAT_LAKE_TEAL     = felt_mat(LAKE_TEAL,     seed: 862, angle: -4.0,  edge_roughness: 0.34)
+MAT_LAKE_DEEP     = felt_mat(LAKE_DEEP,     seed: 863, angle: 5.0,   edge_roughness: 0.34)
+MAT_REFLECT_GOLD  = felt_mat(REFLECT_GOLD,  seed: 864, angle: -7.0,  edge_roughness: 0.26, tile_size: 76.0,
+                                            intensity: 0.74)
+MAT_REFLECT_CORAL = felt_mat(REFLECT_CORAL, seed: 865, angle: 9.0, edge_roughness: 0.26, tile_size: 76.0,
+                                            intensity: 0.76)
 
 FAR_RIDGE_POINTS = [
   [-200, 60], [-200, 14], [-145, -14], [-86, 12], [-22, -24],
@@ -68,10 +75,12 @@ CLOUD_SPECS = [
 
 def build_sky_layer(stage)
   {
-    indigo:  stage.ellipse(rx: 450, ry: 132, fill: MAT_SKY_INDIGO,  opacity: 0.98),
-    plum:    layered_ellipse(stage, rx: 460, ry: 120, mat: MAT_SKY_PLUM,    op: 0.98, shadow_dy: -2.0).move(right: 12, down: -72),
+    indigo:  stage.ellipse(rx: 450, ry: 132, fill: MAT_SKY_INDIGO, opacity: 0.98),
+    plum:    layered_ellipse(stage, rx: 460, ry: 120, mat: MAT_SKY_PLUM,    op: 0.98, shadow_dy: -2.0).move(right: 12,
+                                                                                                            down: -72),
     coral:   layered_ellipse(stage, rx: 450, ry: 112, mat: MAT_SKY_CORAL,   op: 0.98, shadow_dy: -2.0),
-    apricot: layered_ellipse(stage, rx: 440, ry: 98,  mat: MAT_SKY_APRICOT, op: 0.98, shadow_dy: -2.0).move(right: 6, down: 24)
+    apricot: layered_ellipse(stage, rx: 440, ry: 98,  mat: MAT_SKY_APRICOT, op: 0.98, shadow_dy: -2.0).move(right: 6,
+                                                                                                            down: 24)
   }
 end
 
@@ -91,7 +100,9 @@ def build_cloud_cutout(stage, spec)
   ]
 
   shadow = Studio.compose(
-    *puffs.map { |px, py, pw, ph| ellipse(pw, ph).colored(SHADOW_INK).opacity(0.16).move(right: px + 1.0, down: py + 2.4) }
+    *puffs.map do |px, py, pw, ph|
+      ellipse(pw, ph).colored(SHADOW_INK).opacity(0.16).move(right: px + 1.0, down: py + 2.4)
+    end
   )
   cutout = stage.with_material(spec[:mat], opacity: spec[:op]) do |g|
     puffs.each { |px, py, pw, ph| g.ellipse(rx: pw, ry: ph, cx: px, cy: py) }
@@ -102,11 +113,11 @@ end
 
 def build_mountains(stage)
   far_shadow = Studio::Geometry.world_path(FAR_RIDGE_POINTS, smooth: true, closed: true)
-                               .colored(SHADOW_INK).opacity(0.18).move(down: -2.0)
+                 .colored(SHADOW_INK).opacity(0.18).move(down: -2.0)
   far_felt = stage.path(points: FAR_RIDGE_POINTS, smooth: true, closed: true, fill: MAT_RIDGE_FAR, opacity: 0.98)
 
   near_shadow = Studio::Geometry.world_path(NEAR_RIDGE_POINTS, smooth: true, closed: true)
-                                .colored(SHADOW_INK).opacity(0.22).move(down: -2.2)
+                  .colored(SHADOW_INK).opacity(0.22).move(down: -2.2)
   near_felt = stage.path(points: NEAR_RIDGE_POINTS, smooth: true, closed: true, fill: MAT_RIDGE_NEAR, opacity: 1.0)
 
   Studio.compose(far_shadow, far_felt, near_shadow, near_felt)
@@ -114,9 +125,9 @@ end
 
 def build_lake_base(stage)
   teal = layered_ellipse(stage, rx: 470, ry: 165, mat: MAT_LAKE_TEAL, op: 0.98, shadow_dy: -2.2, shadow_op: 0.20)
-         .move(down: 118)
+           .move(down: 118)
   deep = layered_ellipse(stage, rx: 440, ry: 126, mat: MAT_LAKE_DEEP, op: 0.98, shadow_dy: -2.0, shadow_op: 0.18)
-         .move(right: -12, down: 148)
+           .move(right: -12, down: 148)
   Studio.compose(teal, deep)
 end
 
