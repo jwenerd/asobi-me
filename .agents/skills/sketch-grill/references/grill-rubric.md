@@ -38,3 +38,4 @@ When the user uses broad aesthetic terms, offer concrete choices like:
 - **"Organic" / "alive"** -> Stratified jittered placement (`::Random.new(SEED)`), `path(..., smooth: true)`, overlapping multi-harmonic sway/pulse periods, and `grain: true`.
 - **"Cinematic" / "moody"** -> Deep `:night`/`:void` ground, 3-tier depth parallax (distant static backdrop, midground rhythm, foreground hero), and one signature once-per-loop hero moment.
 - **"Tactile" / "editorial"** -> Warm `:paper` (`#faf6ee`) ground, `SUMI_GOLD` or `BOTANICAL` palette, crisp `outlined` / `stroke` geometry, and subtle `grain: true`.
+- **Optional physical medium check** -> If a tactile, print, or retro medium genuinely serves the concept, lock the exact `Studio::Effects` preset (`canvas_effect:`) or selective `Studio::Materials` / `Studio::Textures` constructor plus any non-default parameter overrides from `.agents/skills/_shared/surfaces-and-effects.md`; otherwise leave clean vector.

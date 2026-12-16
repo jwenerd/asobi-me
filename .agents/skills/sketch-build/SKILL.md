@@ -76,6 +76,7 @@ Run browser inspection (via the `browser` subagent) **only when**:
 
 When inspecting `exports/<slug>/<slug>.html` and `.svg` / `_at_Xs.svg` keyframes against `SPEC.md`:
 - Check aspect ratio, framing & Reel safe zones (`9:16`), contrast/palette/effects, geometry/clipping, and seamless loop / hero moment timing.
+- When `SPEC.md` specifies `Studio::Effects` or `Studio::Materials`, verify effect intensity (`grain:`, `crumple:`, `scanlines:`, `misregistration:`, etc.) preserves silhouette legibility, contrast, and clean loop seams (`boil:` / `boil_fps:`); never add unrequested canvas effects if `SPEC.md` specifies clean vector.
 - If any visual defect appears, refine `sketch.rb` and repeat Step 3 (`bin/rubocop` + `bin/export`).
 
 ## Step 5 — Sync `SPEC.md` & Hand Back

@@ -23,7 +23,7 @@
 - **Palette**: <e.g., `Studio::Palettes::MIDNIGHT_NEON` or exact role-mapped `#hex` colors>
 - **Background**: <e.g., `Studio::Palettes.bg(:night)` (`#070812`) or custom `#hex`>
 - **Canvas / Paper**: `[W, H]` (<aspect ratio & framing/safe-zone notes>)
-- **Texture / Effects**: <e.g., `glowing`, `blurred`, `blended`, `shadowed`, `grain: true`>
+- **Texture / Effects**: <e.g., `none (clean vector)`, `glowing`/`blurred`/`blended`/`shadowed`/`grain: true`, optional `canvas_effect:` (`Studio::Effects` preset or parameterized call), or selective `Studio::Materials` / `Studio::Textures` fills>
 
 ## Motion / Object-to-Art Design
 - **Core primitives / Ruby classes**: <exact `asobi` shapes/combinators or custom `def to_art` classes>

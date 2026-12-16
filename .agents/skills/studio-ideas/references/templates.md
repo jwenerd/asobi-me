@@ -58,7 +58,7 @@ Use these lightweight bullet-header formats so every document in `ideas/` stays 
 
 ## Visual Notes
 
-- **Palette Direction**: <`Studio::Palettes` candidates, background mood, effects (`glowing`, `blurred`, `blended`, `grain`)>
+- **Palette Direction**: <`Studio::Palettes` candidates, background mood, effects (`glowing`, `blurred`, `blended`, `grain`), and optional `Surface / Medium` (`Studio::Effects` preset/params or `Studio::Materials` / `Studio::Textures` when appropriate; otherwise clean vector)>
 - **Format Candidates**: <e.g. `:widescreen` (`[480, 270]`), `:square` (`[360, 360]`), `:reel` (`[270, 480]`)>
 
 ## v1 Fallback (Optional Today-Ready Scope)

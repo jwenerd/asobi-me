@@ -28,10 +28,11 @@
 - **Style & Finish**: <e.g., soft storybook picture-book with warm-brown outlines, Bauhaus cut-paper, etc.>
 - **Palettes & Skies**: <per-scene 6-digit `#rrggbb` backgrounds and subject color palettes>
 - **Grain & Seed**: `grain: <false|0.025>`, `seed: <42>`
+- **Surface / Medium**: <optional — `none (clean vector)` or sequence-wide `canvas_effect:` (`Studio::Effects`)>
 - **Framing & Safe Zones**: <focal placement, margins, IG Reel top 15% / bottom 22% / lower-right rail bounds if 9:16>
 
 ## Scenes & Transitions
-1. **<SceneOne>** (`<dur>s` × `<loops>` = `<total>s` / `<frames>`f, `<#rrggbb>`) — <visual & motion beats>.
+1. **<SceneOne>** (`<dur>s` × `<loops>` = `<total>s` / `<frames>`f, `<#rrggbb>`) — <visual, optional per-scene `Studio::Materials`/`Studio::Textures` shifts, & motion beats>.
 2. → **<TransitionName>** (`<dur>s` / `<frames>`f) — <bridge behavior from Scene 1 to Scene 2>.
 3. **<SceneTwo>** (`<dur>s` × `<loops>` = `<total>s` / `<frames>`f, `<#rrggbb>`) — <visual & motion beats>.
 4. → **<ClosingTransition>** (`<dur>s` / `<frames>`f) — <seamless wrap back to Scene 1 (or omit if `loop: false`)>.

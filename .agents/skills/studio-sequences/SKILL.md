@@ -39,6 +39,7 @@ Inside any `Scene` subclass:
 - `rng(subkey = nil)` — returns a deterministic `::Random` seeded from `SHA256("#{stage.seed}:#{self.class.name}:#{subkey}")`, isolated from other scenes.
 - `grid(cols:, rows:, margin_x: 0.0, margin_y: 0.0)` and `stratified_grid(...)` — canvas-aware `Studio::Layout` shortcuts bound to stage dimensions and `rng`.
 - Shared studio modules (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Palettes`, `Studio::Fonts`, `Studio::Typography`) are loaded automatically by `lib/studio.rb`. Use `Studio::Typography` (`shape`, `text`, `glyphs`, `sample_points`) with local `assets/fonts/` (fetched via `bin/fetch-font`) for deterministic title cards and per-glyph kinetic motion.
+- **Surfaces & Effects (opt-in)**: `canvas_effect:` on `Studio::Sequence.define` is sequence-wide (automatically cached by `FrameRenderer` via `effect.cache_key`), while `Studio::Materials` / `Studio::Textures` (`stage.with_material` / `art.with_material`) can vary per scene inside `Scene#render(t)`. See `.agents/skills/_shared/surfaces-and-effects.md`.
 
 ## 3-Tier Progressive Opt-In `Scene` Contract
 
@@ -68,6 +69,7 @@ Studio::Sequence.define(
   grain:  0.03,
   seed:   42,
   loop:   true,
+  # canvas_effect: :paper, # optional sequence-wide Studio::Effects (cached via effect.cache_key)
   poster: { scene: :opening, t: 0.25 } # optional gallery thumbnail frame
 ) do
   scene :opening, OpeningScene, duration: 4.0, loops: 1

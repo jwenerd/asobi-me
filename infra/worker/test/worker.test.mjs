@@ -275,10 +275,19 @@ test("buildRepoMap, inlined static prefix, and buildResumePrompt delta skills wo
   });
   assert.match(fullPrompt, /ALREADY INLINED below/);
   assert.match(fullPrompt, /### Inlined Reference: `AGENTS\.md`/);
+  assert.match(fullPrompt, /### Inlined Reference: `\.agents\/skills\/_shared\/surfaces-and-effects\.md`/);
   assert.match(fullPrompt, /### Inlined Reference: `\.agents\/skills\/sketch-grill\/SKILL\.md`/);
   assert.doesNotMatch(fullPrompt, /### Inlined Reference: `\.agents\/skills\/studio-ideas\/SKILL\.md`/);
   assert.doesNotMatch(fullPrompt, /## Latest Trigger Message/);
   assert.ok(fullPrompt.indexOf("Inlined Studio Context") < fullPrompt.indexOf("Skills:"));
+  assert.ok(
+    fullPrompt.indexOf("### Inlined Reference: `.agents/skills/_shared/surfaces-and-effects.md`") >
+      fullPrompt.indexOf("## Inlined Studio Context")
+  );
+  assert.ok(
+    fullPrompt.indexOf("### Inlined Reference: `.agents/skills/_shared/surfaces-and-effects.md`") <
+      fullPrompt.indexOf("Skills:")
+  );
   assert.ok(fullPrompt.indexOf("Skills:") < fullPrompt.indexOf("Inlined Lane Skills"));
   assert.ok(fullPrompt.indexOf("Inlined Lane Skills") < fullPrompt.indexOf("GitHub Thread Context"));
 
