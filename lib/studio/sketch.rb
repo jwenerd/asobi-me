@@ -22,7 +22,7 @@ module Studio
       alias clip? clip
 
       def initialize(preset: :square, paper: nil, scale: nil, fps: 30, grain: nil, seed: 42,
-                     on: :white, controls: true, clip: true, canvas_effect: nil)
+                     on: :white, controls: true, clip: true, canvas_effect: nil, time: 0.0)
         # Preserve `raw_grain` (including `nil`) for `Asobi::Sketch.show`, while coercing
         # `grain` to boolean/numeric for `Studio::Stage#grain_svg` generation.
         super(
@@ -33,6 +33,7 @@ module Studio
           grain:         grain || false,
           seed:,
           canvas_effect:,
+          time:,
           on:,
           controls:,
           clip:,
