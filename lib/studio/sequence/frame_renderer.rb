@@ -136,10 +136,12 @@ module Studio
           files << file
         end
         files.concat(Dir.glob(File.join(Studio::ROOT, "lib", "studio", "typography", "*.mjs")))
-        fonts_dir = File.join(Studio::ASSETS_DIR, "fonts")
-        if Dir.exist?(fonts_dir)
+        %w[fonts textures].each do |asset_sub|
+          asset_dir = File.join(Studio::ASSETS_DIR, asset_sub)
+          next unless Dir.exist?(asset_dir)
+
           files.concat(
-            Dir.glob(File.join(fonts_dir, "**", "*")).reject do |f|
+            Dir.glob(File.join(asset_dir, "**", "*")).reject do |f|
               IGNORED_FONT_FILES.include?(File.basename(f))
             end
           )

@@ -71,12 +71,17 @@ module Studio
 
       if is_motion || is_interactive
         html_path = File.join(out_dir, "#{slug}.html")
-        if effect
-          reel_for_html = apply_effect_to_reel(reel, effect)
-          Asobi::Reel.save(reel_for_html, html_path, song: Asobi::Sketch.song)
-        else
-          Asobi::Reel.save(shown.thing, html_path, **shown.options, song: Asobi::Sketch.song)
-        end
+        base_reel = if effect
+                      apply_effect_to_reel(reel, effect)
+                    elsif reel.is_a?(Hash) && reel.key?("frames")
+                      reel
+                    else
+                      Asobi::Reel.of(shown.thing, **shown.options, song: Asobi::Sketch.song)
+                    end
+        hoisted_reel, shared_defs = Studio::Materials::SvgComposer.extract_shared_media_defs(base_reel)
+        html = Asobi::Reel.html(hoisted_reel, song: Asobi::Sketch.song)
+        html = Studio::Materials::SvgComposer.inject_shared_media_defs(html, shared_defs) unless shared_defs.empty?
+        File.write(html_path, html, encoding: "UTF-8")
         outputs << html_path
       end
 

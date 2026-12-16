@@ -49,7 +49,12 @@ module Studio
 
         vb = view_box.map { |v| Float(v) }
         layers = layer_set || effect.render(x: vb[0], y: vb[1], width: vb[2], height: vb[3], t:, frame:)
-        compose_layers(fragment_string, layers, view_box: vb, existing_defs: "")
+        existing_defs = +""
+        stripped = fragment_string.gsub(DEFS_RE) do
+          existing_defs << Regexp.last_match(1)
+          ""
+        end
+        compose_layers(stripped, layers, view_box: vb, existing_defs:)
       end
 
       def resolve_view_box(open_tag, view_box:, width:, height:)

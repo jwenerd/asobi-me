@@ -80,28 +80,30 @@ module Studio
           end
         end
 
+        hoisted_segments, shared_defs = Studio::Materials::SvgComposer.extract_shared_media_from_segments(
+          rendered_segments
+        )
+
         payload = {
           "slug"         => sequence.slug,
           "title"        => sequence.title,
           "fps"          => stage.fps,
           "total_frames" => compiled.total_frames,
-          "segments"     => rendered_segments
+          "segments"     => hoisted_segments
         }
 
         # Escape `<` so SVG payloads inside inline `<script>` JSON cannot close the tag prematurely.
         payload_json = JSON.generate(payload).gsub("<", "\\u003c")
 
-        File.write(
-          html_path,
-          render_template(sequence:, stage:, compiled:, payload_json:, mode: :studio),
-          encoding: "UTF-8"
-        )
+        studio_html = render_template(sequence:, stage:, compiled:, payload_json:, mode: :studio)
+        gallery_html = render_template(sequence:, stage:, compiled:, payload_json:, mode: :gallery)
+        unless shared_defs.empty?
+          studio_html = Studio::Materials::SvgComposer.inject_shared_media_defs(studio_html, shared_defs)
+          gallery_html = Studio::Materials::SvgComposer.inject_shared_media_defs(gallery_html, shared_defs)
+        end
 
-        File.write(
-          player_path,
-          render_template(sequence:, stage:, compiled:, payload_json:, mode: :gallery),
-          encoding: "UTF-8"
-        )
+        File.write(html_path, studio_html, encoding: "UTF-8")
+        File.write(player_path, gallery_html, encoding: "UTF-8")
 
         render_poster_svg(sequence, svg_path)
 
