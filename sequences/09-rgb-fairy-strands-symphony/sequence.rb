@@ -12,7 +12,7 @@ Studio::Sequence.define(
   paper:  [480, 300],
   scale:  4,
   fps:    30,
-  grain:  true,
+  grain:  0.012,
   seed:   1225,
   loop:   true,
   poster: { scene: :crescendo_curtain_drop, t: 0.65 }

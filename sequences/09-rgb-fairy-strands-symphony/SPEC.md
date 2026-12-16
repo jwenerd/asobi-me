@@ -22,7 +22,7 @@ Eleven slender vertical strands of fixed red, green, and blue pinpoint fairy lig
   - Blue LED: core `#2e9aff`, hot pinpoint `#e0f2ff`, optical bloom `#147bff`
   - Unlit LED bead: `#171f33` (`1.4`px radius at `0.42` opacity)
   - Hanging wire: `#1c2640` (`0.85`px stroke at `0.60` opacity)
-- **Grain & Seed**: `grain: true`, `seed: 1225`
+- **Grain & Seed**: `grain: 0.012`, `seed: 1225`
 - **Surface / Medium**: `none (clean vector)` with tight per-channel feathered optical bloom (`3.5`–`5.5`px radius, `0.08`–`0.15` max opacity, `.blurred(2.2)`) and `0.7`px white-hot center pinpoints when `b > 0.6`
 - **Framing & Grid**: 11 gently draped vertical strands (`x = -190..+190` at `38`px pitch, leaving `50`px balanced side margins inside `[480, 300]`) × 10 LEDs per strand (`y = -126..+126` at `28`px vertical pitch; `110` fixed dots total), centered on strand 6 (`x = 0`) for symmetrical bursts.
 
@@ -69,3 +69,4 @@ Eleven slender vertical strands of fixed red, green, and blue pinpoint fairy lig
 
 ## Notes & Iterations
 - v1: Built `09-rgb-fairy-strands-symphony` on a custom `16:10` stage (`[480, 300]` → `1920×1200` at `30` fps, `90.0s` / `2,700` frames, `loop: true`) with 11 motionless draped strands × 10 RGB pinpoint LEDs (`110` dots) across 10 varied scenes (`SlowWake`, `WaterfallCascade`, `RgbChannelJump`, `FireflyDusk`, `MarqueeSweep`, `StrobeMatrix`, `DiamondRipples`, `HyperRain`, `RgbPhaseDrift`, `CrescendoCurtainDrop`) and custom `LightBridge` (`:blend` and `:blackout`) transitions. Verified cleanly via `bundle exec bin/export 09-rgb-fairy-strands-symphony`.
+- v2: Reduced `grain` from `true` (default `0.06`) to `0.012` for a much cleaner midnight backdrop with only subtle anti-banding texture.
