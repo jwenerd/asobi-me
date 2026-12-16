@@ -267,6 +267,10 @@ resource "google_cloud_run_v2_job" "render" {
           value = "8Gi"
         }
         env {
+          name  = "RASTERIZER_WORKERS"
+          value = "6"
+        }
+        env {
           name = "GITHUB_APP_ID"
           value_source {
             secret_key_ref {
