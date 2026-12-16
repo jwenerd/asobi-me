@@ -19,6 +19,7 @@ description: Write creative coding sketches, generative SVG art, and pure-functi
   - `art.save("out.svg")` exports static SVG (or `motion.save("out.html")` for standalone looping HTML).
   - `art.to_svg` returns SVG markup as a String.
   - Sketches evaluated interactively end with `show art, on: :black, grain: true`.
+  - **Studio Surfaces & Effects (opt-in)**: `Studio.sketch(..., canvas_effect: :preset)` / `stage`, `stage.with_material(mat)` / `art.with_material(mat)` (`Studio::Materials`), and `Studio::Textures` keys are documented in `.agents/skills/_shared/surfaces-and-effects.md` (inspect `lib/studio/effects/*.rb` / `lib/studio/materials/*.rb` only for edge-case params).
 
 ## Critical Rules & Gotchas
 

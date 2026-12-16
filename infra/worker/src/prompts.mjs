@@ -285,7 +285,7 @@ function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranch
     return [
       "## Task: Concept Brainstorming & Grilling (Read-Only Repo)",
       "- Do NOT create or modify repository files on a concept turn; only read additional files if truly needed.",
-      "- Follow the inlined grill/idea skill to shape a clear creative direction (concept, palette, motion/structure, format: sketch vs sequence).",
+      "- Follow the inlined grill/idea skill to shape a clear creative direction (concept, palette, motion/structure, format: sketch vs sequence; surfaces/effects are optional and only pitched when creatively fitting).",
       "- Ask at most 2–3 sharp, high-leverage clarifying questions (with a recommended answer for each) so the user can reply quickly.",
       buildOptionRule
     ].join("\n");
@@ -370,7 +370,7 @@ export function buildAgentPrompt({
 }) {
   const skills = resolveSkillPaths({ mode, skillName, buildTarget, triggerBody, existingBranchFiles, issue });
   const sortedSkills = [...skills].sort();
-  const inlinedAgents = inlineMarkdownFiles(repoDir, ["AGENTS.md"]);
+  const inlinedAgents = inlineMarkdownFiles(repoDir, ["AGENTS.md", ".agents/skills/_shared/surfaces-and-effects.md"]);
   const inlinedSkills = inlineMarkdownFiles(repoDir, sortedSkills);
   const hasInlinedDocs = inlinedAgents.inlinedPaths.length > 0 || inlinedSkills.inlinedPaths.length > 0;
   const repoMap = buildRepoMap(repoDir);
@@ -380,7 +380,7 @@ export function buildAgentPrompt({
   const imageSection = buildImageSection(attachmentPaths);
 
   const skillReadRule = hasInlinedDocs
-    ? "- `AGENTS.md` and the required skill file(s) are ALREADY INLINED below — do NOT spend tool calls re-reading them unless you need an additional unlisted file."
+    ? "- `AGENTS.md`, the shared surfaces/effects reference, and the required skill file(s) are ALREADY INLINED below — do NOT spend tool calls re-reading them unless you need an additional unlisted file."
     : "- Always read `AGENTS.md` and the listed `.agents/skills/*/SKILL.md` file(s) before acting.";
 
   const headlessOverrides = [
@@ -463,7 +463,7 @@ export function buildResumePrompt({
 
   const prompt = [
     "# Asobi Cloud Creative Agent — Resumed Session Turn",
-    "You are resuming our existing conversation for this Issue/PR. Do NOT re-read `AGENTS.md` or skills already loaded earlier in this session.",
+    "You are resuming our existing conversation for this Issue/PR. Do NOT re-read `AGENTS.md`, shared references, or skills already loaded earlier in this session.",
     inlinedDelta.text ? `## Newly Loaded Skills for This Phase\n\n${inlinedDelta.text}` : "",
     repoMap,
     taskInstructions,

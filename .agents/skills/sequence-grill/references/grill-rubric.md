@@ -61,3 +61,4 @@ Use this rubric during `sequence-grill` to propose stage formats, transition arc
 - **"Cute / storybook / cozy"** -> Rounded shapes (flat lineless or thin warm-brown `.stroke("#4a3728", width:)`), pastel skies, rosy cheeks + tiny curved smiles, and `:out_back` character pop-ups.
 - **"Punchy / snappy"** -> Tight `2.5s–3.5s` chapters (`loops: 1`), `0.5s–0.7s` bridges, and clear one-beat-per-scene choreography.
 - **"Seamless / fluid"** -> Continuous sway/orbit phase across bridges and OKLab color ramps instead of raw RGB fades.
+- **Optional Surface / Medium** -> Default to clean vector; if a tactile/print/retro medium fits, lock at most one sequence-wide `canvas_effect:` (`Studio::Effects`) and note any per-scene `Studio::Materials` / `Studio::Textures` shifts (see `.agents/skills/_shared/surfaces-and-effects.md`).

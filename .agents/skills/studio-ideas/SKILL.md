@@ -40,8 +40,9 @@ Before pitching ideas or writing files, silently inspect:
 
 ### Mode 1 — Co-Creative Brainstorming & Concept Capture (`ideas/concepts/`)
 1. Riff with the user on mood, visual metaphors, motion timescales, palette/lighting sensibilities, and optional audio/interactive mappings.
-2. Ask light, open-ended questions (1–2 at a time) only while narrowing the creative territory; once the user says "save/capture this", write `ideas/concepts/<slug>.md` using [references/templates.md](./references/templates.md).
-3. Cross-link any existing studio sketches/sequences that share DNA, plus any `ideas/technical/` proposals that deepen the concept.
+2. Treat clean vector as default; if a physical medium strengthens a concept, pitch an exact `Studio::Effects` preset (+ params) or selective `Studio::Materials`/`Studio::Textures` from `.agents/skills/_shared/surfaces-and-effects.md` (for sequences, per-scene material shifts are encouraged).
+3. Ask light, open-ended questions (1–2 at a time) only while narrowing the creative territory; once the user says "save/capture this", write `ideas/concepts/<slug>.md` using [references/templates.md](./references/templates.md).
+4. Cross-link any existing studio sketches/sequences that share DNA, plus any `ideas/technical/` proposals that deepen the concept.
 
 ### Mode 2 — Spinning Out Sketch & Sequence Seeds (`ideas/sketches/` & `ideas/sequences/`)
 1. Keep seeds **vision-first**: focus on the scene, focal point, motion/reactivity feel, and palette vibe — **do not** write low-level Ruby build plans, exact frame math, or boilerplate `SPEC.md` fields yet (that belongs in `sketch-grill` / `sequence-grill`).

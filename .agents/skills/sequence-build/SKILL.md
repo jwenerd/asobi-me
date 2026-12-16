@@ -87,6 +87,7 @@ Run browser inspection (via the `browser` subagent) **only when**:
 When inspecting `exports/sequences/<slug>/preview.html` and `preview.svg` against `SPEC.md`:
 - **Jump directly to target frames** using URL params (`preview.html?frame=N&paused=1` or `#frame=N`) or the studio footer's `#frameInput` ("Go to frame") box instead of clicking Prev/Next repeatedly.
 - Check key scene frames, transition midpoints (`u ≈ 0.5`), Reel safe zones (`:reel`), contrast/palette, anchored `world_path` geometry, and loop seams.
+- When `SPEC.md` specifies `Studio::Effects` or `Studio::Materials`, verify effect intensity (`grain:`, `crumple:`, `scanlines:`, `misregistration:`, etc.) preserves silhouette legibility, contrast, and clean loop seams (`boil:` / `boil_fps:`); never add unrequested canvas effects if `SPEC.md` specifies clean vector.
 - If a visual defect appears, refine the Ruby files and re-run Step 3 (`bin/rubocop` + `bin/export <slug>`).
 
 ## Step 5 — Post-Approval MP4 Render & Site Verification
