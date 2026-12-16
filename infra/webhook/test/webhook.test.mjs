@@ -129,6 +129,19 @@ test("routeGitHubEvent routes Concept issues, /build upgrades, PR replies, locks
   assert.equal(fastBuildComment.modelOverride, "fast");
   assert.equal(fastBuildComment.branch, "agent/issue-95");
 
+  const trailingBuildComment = routeGitHubEvent({
+    eventName: "issue_comment",
+    payload: {
+      action: "created",
+      issue: { number: 132, labels: [{ name: "agent:concept" }] },
+      comment: { id: 104, body: "completely still\n\n/build" }
+    }
+  });
+  assert.equal(trailingBuildComment.action, "dispatch");
+  assert.equal(trailingBuildComment.jobType, "build");
+  assert.equal(trailingBuildComment.command, "build");
+  assert.equal(trailingBuildComment.branch, "agent/issue-132");
+
   const openedFastBuildIssue = routeGitHubEvent({
     eventName: "issues",
     payload: {
