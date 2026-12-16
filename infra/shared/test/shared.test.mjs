@@ -95,6 +95,77 @@ test("parseSlashCommands extracts modifiers, primary commands, and trailing pros
   });
 });
 
+test("parseSlashCommands matches standalone commands anywhere outside code, comments, and quotes", () => {
+  const trailingBuild = parseSlashCommands("completely still\n\n/build");
+  assert.deepEqual(trailingBuild, {
+    command: "build",
+    buildTarget: null,
+    bankKind: null,
+    skillName: null,
+    modelOverride: null,
+    resetSession: false,
+    promptText: "completely still"
+  });
+
+  const middleBuild = parseSlashCommands("completely still\n/build\nkeep bg dark");
+  assert.deepEqual(middleBuild, {
+    command: "build",
+    buildTarget: null,
+    bankKind: null,
+    skillName: null,
+    modelOverride: null,
+    resetSession: false,
+    promptText: "completely still\nkeep bg dark"
+  });
+
+  const splitModifiers = parseSlashCommands("/fast\ncompletely still\n/build sketch");
+  assert.deepEqual(splitModifiers, {
+    command: "build",
+    buildTarget: "sketch",
+    bankKind: null,
+    skillName: null,
+    modelOverride: "fast",
+    resetSession: false,
+    promptText: "completely still"
+  });
+
+  const inlineAfterProse = parseSlashCommands("completely still\n/build use square preset");
+  assert.deepEqual(inlineAfterProse, {
+    command: "build",
+    buildTarget: null,
+    bankKind: null,
+    skillName: null,
+    modelOverride: null,
+    resetSession: false,
+    promptText: "completely still\nuse square preset"
+  });
+
+  const midSentence = parseSlashCommands("don't /build yet");
+  assert.equal(midSentence.command, null);
+  assert.equal(midSentence.promptText, "don't /build yet");
+
+  const blockquote = parseSlashCommands("> /build\nLooks good");
+  assert.equal(blockquote.command, null);
+  assert.equal(blockquote.promptText, "> /build\nLooks good");
+
+  const backtickFence = parseSlashCommands("Example:\n```\n/build\n```\nnot yet");
+  assert.equal(backtickFence.command, null);
+  assert.equal(backtickFence.promptText, "Example:\n```\n/build\n```\nnot yet");
+
+  const tildeFence = parseSlashCommands("Example:\n~~~\n/fast\n/build\n~~~\nnot yet");
+  assert.equal(tildeFence.command, null);
+  assert.equal(tildeFence.modelOverride, null);
+  assert.equal(tildeFence.promptText, "Example:\n~~~\n/fast\n/build\n~~~\nnot yet");
+
+  const htmlComments = parseSlashCommands("<!-- /build -->\n<!--\n/build\n-->\njust notes");
+  assert.equal(htmlComments.command, null);
+  assert.equal(htmlComments.promptText, "<!-- /build -->\n<!--\n/build\n-->\njust notes");
+
+  const unknownPath = parseSlashCommands("/tmp/output\ncheck this");
+  assert.equal(unknownPath.command, null);
+  assert.equal(unknownPath.promptText, "/tmp/output\ncheck this");
+});
+
 test("formatInitialStatusComment starts with STATUS_COMMENT_PREFIX", () => {
   const md = formatInitialStatusComment({ label: "build_sketch", jobType: "build" });
   assert.ok(md.startsWith(STATUS_COMMENT_PREFIX));
