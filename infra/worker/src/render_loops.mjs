@@ -25,6 +25,63 @@ export function mp4ObjectPath({ kind, slug, digest }) {
   return `mp4/${kind}/${slug}/${digest}.mp4`;
 }
 
+export function metaObjectPath({ kind, slug, digest }) {
+  return `mp4/${kind}/${slug}/${digest}.meta.json`;
+}
+
+export function metaPathForMp4Path(objectPath) {
+  if (!objectPath?.endsWith(".mp4")) return null;
+  return objectPath.replace(/\.mp4$/, ".meta.json");
+}
+
+/**
+ * @param {{
+ *   target: { kind: string, slug: string, digest: string },
+ *   result: Record<string, any>,
+ *   objectPath: string,
+ *   renderSeconds: number,
+ *   crf: number,
+ *   preset?: string,
+ *   renderedAt: string,
+ *   env?: Record<string, string | undefined>
+ * }} params
+ * @returns {Record<string, any>}
+ */
+export function buildRenderMetadata({ target, result, objectPath, renderSeconds, crf, preset, renderedAt, env = {} }) {
+  /** @type {Record<string, any>} */
+  const meta = {
+    kind: target.kind,
+    slug: target.slug,
+    digest: result.digest ?? target.digest,
+    object_path: objectPath,
+    render_seconds: renderSeconds,
+    width: result.width,
+    height: result.height,
+    fps: result.fps,
+    ...(result.frame_count != null ? { frame_count: result.frame_count } : {}),
+    duration: result.duration,
+    loops: result.loops,
+    crf: result.crf ?? crf,
+    ...((result.preset ?? preset) ? { preset: result.preset ?? preset } : {}),
+    size_bytes: result.size_bytes,
+    rendered_at: renderedAt
+  };
+
+  if (env.CLOUD_RUN_EXECUTION) {
+    const taskIndex = Number.parseInt(String(env.CLOUD_RUN_TASK_INDEX ?? "0"), 10) || 0;
+    const taskCount = Math.max(1, Number.parseInt(String(env.CLOUD_RUN_TASK_COUNT ?? "1"), 10) || 1);
+    meta.worker = {
+      execution_name: env.CLOUD_RUN_EXECUTION,
+      task_index: taskIndex,
+      task_count: taskCount,
+      ...(env.WORKER_CPU ? { cpu: env.WORKER_CPU } : {}),
+      ...(env.WORKER_MEMORY ? { memory: env.WORKER_MEMORY } : {})
+    };
+  }
+
+  return meta;
+}
+
 export function parseTargetFilter(rawFilter) {
   if (!rawFilter || !String(rawFilter).trim()) return null;
   const set = new Set(
@@ -339,10 +396,16 @@ export async function runRenderLoops({
             throw new Error(`Unexpected render status for ${target.key}: ${result.status}`);
           }
 
+          const digest = result.digest ?? target.digest;
           const objectPath = mp4ObjectPath({
             kind: target.kind,
             slug: target.slug,
-            digest: result.digest ?? target.digest
+            digest
+          });
+          const sidecarPath = metaObjectPath({
+            kind: target.kind,
+            slug: target.slug,
+            digest
           });
           const url = await gcs.uploadFile({
             bucketName,
@@ -354,33 +417,66 @@ export async function runRenderLoops({
             storage
           });
 
-          const prevObjectPath = manifest.items[target.key]?.object_path;
+          const renderSeconds = Number(((Date.now() - startedAt) / 1000).toFixed(1));
+          const renderedAt = new Date().toISOString();
+          const sidecarData = buildRenderMetadata({
+            target,
+            result,
+            objectPath,
+            renderSeconds,
+            crf,
+            preset: env.RENDER_PRESET || "medium",
+            renderedAt,
+            env
+          });
+          await gcs.uploadJson({
+            bucketName,
+            objectPath: sidecarPath,
+            data: sidecarData,
+            cacheControl: "public, max-age=31536000, immutable",
+            storage
+          });
+
+          const prevItem = manifest.items[target.key];
+          const prevObjectPath = prevItem?.object_path;
+          const prevMetaPath = prevItem?.meta_object_path || metaPathForMp4Path(prevObjectPath);
           await enqueueManifestUpdate((m) => {
             m.items[target.key] = {
               status: "ready",
               kind: target.kind,
               slug: target.slug,
-              digest: result.digest ?? target.digest,
+              digest,
               url: url || publicGcsUrl(bucketName, objectPath),
               object_path: objectPath,
+              meta_object_path: sidecarPath,
               width: result.width,
               height: result.height,
               fps: result.fps,
               duration: result.duration,
               loops: result.loops,
               size_bytes: result.size_bytes,
-              rendered_at: new Date().toISOString()
+              render_seconds: renderSeconds,
+              rendered_at: renderedAt
             };
           });
 
           if (prevObjectPath && prevObjectPath !== objectPath) {
             await gcs.deleteObjectIfExists({ bucketName, objectPath: prevObjectPath, storage });
           }
+          if (prevMetaPath && prevMetaPath !== sidecarPath) {
+            await gcs.deleteObjectIfExists({ bucketName, objectPath: prevMetaPath, storage });
+          }
 
-          const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+          const elapsedSec = renderSeconds.toFixed(1);
           const sizeMb = (result.size_bytes / (1024 * 1024)).toFixed(2);
           log(`[render-loops] ready ${target.key} elapsed=${elapsedSec}s size=${sizeMb}MB`);
-          rendered.push({ key: target.key, objectPath, size_bytes: result.size_bytes });
+          rendered.push({
+            key: target.key,
+            objectPath,
+            metaObjectPath: sidecarPath,
+            render_seconds: renderSeconds,
+            size_bytes: result.size_bytes
+          });
         } catch (err) {
           const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
           log(`[render-loops] error ${target.key} elapsed=${elapsedSec}s: ${err.message}`);
@@ -401,9 +497,14 @@ export async function runRenderLoops({
       const validKeys = new Set(allTargets.map((t) => t.key));
       const staleKeys = Object.keys(manifest.items).filter((k) => !validKeys.has(k));
       for (const staleKey of staleKeys) {
-        const oldObj = manifest.items[staleKey]?.object_path;
+        const oldItem = manifest.items[staleKey];
+        const oldObj = oldItem?.object_path;
+        const oldMeta = oldItem?.meta_object_path || metaPathForMp4Path(oldObj);
         if (oldObj) {
           await gcs.deleteObjectIfExists({ bucketName, objectPath: oldObj, storage });
+        }
+        if (oldMeta) {
+          await gcs.deleteObjectIfExists({ bucketName, objectPath: oldMeta, storage });
         }
         pruned.push(staleKey);
       }

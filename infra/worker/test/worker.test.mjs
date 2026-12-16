@@ -40,6 +40,9 @@ import {
 } from "../src/prompts.mjs";
 import { parseSvgDimensions } from "../src/rasterize_png.mjs";
 import {
+  buildRenderMetadata,
+  metaObjectPath,
+  metaPathForMp4Path,
   mp4ObjectPath,
   parseRenderLoopsArgs,
   partitionTargets,
@@ -1011,8 +1014,11 @@ test("runRenderLoops caches hits, updates manifest incrementally, deletes supers
         width: 1080,
         height: 1920,
         fps: 30,
+        frame_count: 120,
         duration: 8.0,
         loops: 2,
+        crf: 18,
+        preset: "medium",
         size_bytes: 14
       });
     };
@@ -1025,7 +1031,11 @@ test("runRenderLoops caches hits, updates manifest incrementally, deletes supers
         objects.set(objectPath, fs.readFileSync(localPath));
         return `https://storage.googleapis.com/${bucketName}/${objectPath}`;
       },
-      uploadJson: async ({ data }) => {
+      uploadJson: async ({ objectPath, data }) => {
+        if (objectPath && objectPath !== "manifest.json") {
+          objects.set(objectPath, Buffer.from(JSON.stringify(data)));
+          return `https://storage.googleapis.com/test-media-bucket/${objectPath}`;
+        }
         currentManifest = structuredClone(data);
         manifestWrites.push(structuredClone(data));
       },
@@ -1050,11 +1060,29 @@ test("runRenderLoops caches hits, updates manifest incrementally, deletes supers
     assert.equal(summary.skippedCount, 1);
     assert.equal(summary.prunedCount, 1);
     assert.deepEqual(renderedKeys, ["sketch/02-updated", "sketch/03-interactive"]);
-    assert.ok(objects.has(mp4ObjectPath({ kind: "sketch", slug: "02-updated", digest: "new2" })));
+    const newMp4Obj = mp4ObjectPath({ kind: "sketch", slug: "02-updated", digest: "new2" });
+    const newMetaObj = metaObjectPath({ kind: "sketch", slug: "02-updated", digest: "new2" });
+    assert.ok(objects.has(newMp4Obj));
+    assert.ok(objects.has(newMetaObj));
+    const sidecar = JSON.parse(objects.get(newMetaObj).toString("utf8"));
+    assert.equal(sidecar.kind, "sketch");
+    assert.equal(sidecar.slug, "02-updated");
+    assert.equal(sidecar.digest, "new2");
+    assert.equal(sidecar.object_path, newMp4Obj);
+    assert.equal(sidecar.frame_count, 120);
+    assert.equal(sidecar.crf, 18);
+    assert.equal(sidecar.preset, "medium");
+    assert.equal(typeof sidecar.render_seconds, "number");
+    assert.equal(sidecar.worker, undefined);
+
     assert.ok(deletedPaths.includes(oldChangedObj));
+    assert.ok(deletedPaths.includes(metaPathForMp4Path(oldChangedObj)));
     assert.ok(deletedPaths.includes(staleObj));
+    assert.ok(deletedPaths.includes(metaPathForMp4Path(staleObj)));
     assert.equal(currentManifest.items["sketch/99-deleted"], undefined);
     assert.equal(currentManifest.items["sketch/02-updated"].status, "ready");
+    assert.equal(currentManifest.items["sketch/02-updated"].meta_object_path, newMetaObj);
+    assert.equal(typeof currentManifest.items["sketch/02-updated"].render_seconds, "number");
     assert.equal(currentManifest.items["sketch/03-interactive"].status, "skipped");
     assert.ok(manifestWrites.length >= 2);
   } finally {
@@ -1161,6 +1189,52 @@ test("updateJsonAtomic retries on 412 precondition failure and succeeds", async 
   assert.equal(saveAttempts, 2);
   assert.equal(result.updated, true);
   assert.deepEqual(result.data.items, { existing: true, concurrent: true, added: true });
+});
+
+test("buildRenderMetadata includes Cloud Run worker context only when CLOUD_RUN_EXECUTION is set", () => {
+  const baseArgs = {
+    target: { kind: "sketch", slug: "68-duck", digest: "abc123" },
+    result: {
+      digest: "abc123",
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      frame_count: 180,
+      duration: 12.0,
+      loops: 2,
+      crf: 18,
+      preset: "medium",
+      size_bytes: 1313890
+    },
+    objectPath: "mp4/sketch/68-duck/abc123.mp4",
+    renderSeconds: 192.8,
+    crf: 18,
+    preset: "medium",
+    renderedAt: "2026-12-16T00:23:49.841Z"
+  };
+
+  const localMeta = buildRenderMetadata({ ...baseArgs, env: {} });
+  assert.equal(localMeta.worker, undefined);
+  assert.equal(localMeta.render_seconds, 192.8);
+  assert.equal(localMeta.frame_count, 180);
+
+  const cloudMeta = buildRenderMetadata({
+    ...baseArgs,
+    env: {
+      CLOUD_RUN_EXECUTION: "asobi-render-job-cxgvv",
+      CLOUD_RUN_TASK_INDEX: "2",
+      CLOUD_RUN_TASK_COUNT: "8",
+      WORKER_CPU: "8",
+      WORKER_MEMORY: "8Gi"
+    }
+  });
+  assert.deepEqual(cloudMeta.worker, {
+    execution_name: "asobi-render-job-cxgvv",
+    task_index: 2,
+    task_count: 8,
+    cpu: "8",
+    memory: "8Gi"
+  });
 });
 
 test("runCmdResult kills hanging child processes when timeoutMs expires", async () => {

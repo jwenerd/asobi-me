@@ -230,18 +230,21 @@ module Studio
       end
 
       {
-        status:     "rendered",
-        kind:       "sketch",
+        status:      "rendered",
+        kind:        "sketch",
         slug:,
         key:,
         digest:,
         width:,
         height:,
         fps:,
-        duration:   (Float(frames.size) / fps * repeat).round(2),
-        loops:      repeat,
-        size_bytes: File.size(expanded_out),
-        mp4_path:   expanded_out
+        frame_count: frames.size,
+        duration:    (Float(frames.size) / fps * repeat).round(2),
+        loops:       repeat,
+        crf:,
+        preset:      preset.to_s,
+        size_bytes:  File.size(expanded_out),
+        mp4_path:    expanded_out
       }
     ensure
       ENV["ASOBI_LIVE"] = previous_live
@@ -264,18 +267,21 @@ module Studio
       end
 
       {
-        status:     "rendered",
-        kind:       "sequence",
+        status: "rendered",
+        kind: "sequence",
         slug:,
-        key:        "sequence/#{slug}",
+        key: "sequence/#{slug}",
         digest:,
-        width:      sequence.stage.output_width,
-        height:     sequence.stage.output_height,
-        fps:        sequence.stage.fps,
-        duration:   result.total_duration.round(2),
-        loops:      repeat,
+        width: sequence.stage.output_width,
+        height: sequence.stage.output_height,
+        fps: sequence.stage.fps,
+        frame_count: result.total_frames,
+        duration: result.total_duration.round(2),
+        loops: repeat,
+        crf:,
+        preset: preset.to_s,
         size_bytes: File.size(expanded_out),
-        mp4_path:   expanded_out
+        mp4_path: expanded_out
       }
     end
 
