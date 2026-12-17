@@ -20,7 +20,7 @@ A sly, dark, cartoonish Krampus bust portrait styled as a vintage Krampuslauf ri
   - Krampuslauf crimson: `#C9382B` (tongue, rim-light, collar trim)
   - Tarnished brass & glowing amber eyes: `#F2B438` / `#D69128` / `#8C5916`
   - Aged bone horns & fangs: `#DFD1B5` / `#F3EAD6` / `#9E8D70`
-- **Canvas Effect**: `Studio::Effects.risograph(misregistration: 0.48, grain: 0.62, ink_bleed: 0.28, stock: :newsprint, paper_aging: 0.34, boil: 3, seed: 8601)` for authentic vintage print tooth, slight CMY plate shift, and subtle 10 fps stop-motion ink boil.
+- **Canvas Effect**: `Studio::Effects.risograph(misregistration: 0.48, grain: 0.14, ink_bleed: 0.28, stock: :newsprint, paper_aging: 0.34, boil: 3, seed: 8601)` for subtle vintage print tooth, slight CMY plate shift, and 10 fps stop-motion ink boil.
 
 ## Motion / Object-to-Art Design
 
@@ -56,3 +56,4 @@ A sly, dark, cartoonish Krampus bust portrait styled as a vintage Krampuslauf ri
 ## Notes & Iterations
 
 - v1: Initial 9:16 vintage Krampuslauf risograph print loop — minimal dark-ink background with aged newsprint margin, spiral horns, glowing half-lidded amber eyes, sly side-eye, curled crimson tongue flick, and rattling brass bell.
+- v2: Lowered risograph `grain` from `0.62` to `0.14` for cleaner, crisper spot-ink coverage while retaining subtle paper tooth and misregistration.

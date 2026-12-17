@@ -43,7 +43,7 @@ SPECK_DATA = begin
       sway:    rng.rand(3.0..7.0),
       phase:   rng.rand(0.0..Studio::Ease::TAU),
       speed:   i.even? ? 1 : 2,
-      color:   i == 2 || i == 5 ? BRASS_HI : BONE_BRIGHT,
+      color:   [2, 5].include?(i) ? BRASS_HI : BONE_BRIGHT,
       opacity: rng.rand(0.28..0.52)
     }
   end
@@ -77,8 +77,8 @@ SHOULDER_RIM_POINTS = Studio::Geometry.cubic_bezier(
 
 STATIC_SHOULDERS = begin
   body = Studio::Geometry.world_path(SHOULDER_POINTS, smooth: false, closed: true)
-                         .colored(FUR_DARK)
-                         .outlined(INK_BLACK, width: 3.4)
+           .colored(FUR_DARK)
+           .outlined(INK_BLACK, width: 3.4)
   chest_fur = Studio::Geometry.world_path(
     [
       [-56.0, 118.0], [-36.0, 146.0], [-20.0, 128.0], [0.0, 154.0],
@@ -116,8 +116,8 @@ def build_horn(side)
     caps:     :end
   )
   horn_fill = Studio::Geometry.world_path(horn_pts, smooth: false, closed: true)
-                              .colored(BONE_MAIN)
-                              .outlined(INK_BLACK, width: 3.0)
+                .colored(BONE_MAIN)
+                .outlined(INK_BLACK, width: 3.0)
 
   # Inner shadow ribbon along the underside of the horn
   inner_pts = Studio::Geometry.tapered_ribbon(
@@ -126,8 +126,8 @@ def build_horn(side)
     end_hw:   1.5
   )
   horn_shade = Studio::Geometry.world_path(inner_pts, smooth: false, closed: true)
-                               .colored(BONE_SHADE)
-                               .opacity(0.45)
+                 .colored(BONE_SHADE)
+                 .opacity(0.45)
 
   # Curved horn ridge bands
   ridges = [4, 8, 12, 16, 20, 24].map do |idx|
@@ -171,11 +171,11 @@ def build_ear(side, twitch_deg: 0.0)
   in_pts = twitch_deg.zero? ? inner_pts : Studio::Geometry.rotate_points(inner_pts, twitch_deg, pivot:)
 
   outer = Studio::Geometry.world_path(pts, smooth: false, closed: true)
-                          .colored(FUR_MID)
-                          .outlined(INK_BLACK, width: 3.0)
+            .colored(FUR_MID)
+            .outlined(INK_BLACK, width: 3.0)
   inner = Studio::Geometry.world_path(in_pts, smooth: false, closed: true)
-                          .colored(CRIMSON_DEEP)
-                          .opacity(0.85)
+            .colored(CRIMSON_DEEP)
+            .opacity(0.85)
   Studio.compose(outer, inner)
 end
 
@@ -206,8 +206,8 @@ HEAD_RIM_POINTS = Studio::Geometry.cubic_bezier(
 
 STATIC_HEAD_BASE = begin
   head = Studio::Geometry.world_path(HEAD_POINTS, smooth: false, closed: true)
-                         .colored(FUR_MID)
-                         .outlined(INK_BLACK, width: 3.4)
+           .colored(FUR_MID)
+           .outlined(INK_BLACK, width: 3.4)
 
   # Subtle forehead tuft & snout bridge shading
   forehead_tuft = Studio::Geometry.world_path(
@@ -253,7 +253,7 @@ def build_single_eye(side, gaze_x, gaze_y, blink, sly_squint)
   open_h = Studio::Ease.lerp(10.5, 1.4, blink)
   sclera = ellipse(15.5, open_h).colored(AMBER_GLOW).rotate(s * -14.0).move(right: cx, down: cy + 1.0)
   amber_rim = ellipse(14.5, [open_h * 0.72, 1.0].max).colored(AMBER_DEEP).opacity(0.45)
-                                                     .rotate(s * -14.0).move(right: cx, down: cy + 2.5)
+                .rotate(s * -14.0).move(right: cx, down: cy + 2.5)
 
   # Slit dark pupil + crisp specular glint (hidden when mostly closed)
   pupil = if blink < 0.72
@@ -275,8 +275,8 @@ def build_single_eye(side, gaze_x, gaze_y, blink, sly_squint)
     [cx - s * 18.0, cy - 0.5 + lid_drop]
   ]
   eyelid = Studio::Geometry.world_path(lid_pts, smooth: false, closed: true)
-                           .colored(FUR_MID)
-                           .outlined(INK_BLACK, width: 2.2)
+             .colored(FUR_MID)
+             .outlined(INK_BLACK, width: 2.2)
 
   # Expressive angled cartoon brow ridge (left brow arched slightly higher for sly asymmetry)
   brow_lift = side.negative? ? -2.2 * sly_squint : 1.8 * sly_squint
@@ -288,7 +288,7 @@ def build_single_eye(side, gaze_x, gaze_y, blink, sly_squint)
     [cx - s * 14.0, cy - 5.0 + brow_lift]
   ]
   brow = Studio::Geometry.world_path(brow_pts, smooth: false, closed: true)
-                         .colored(INK_BLACK)
+           .colored(INK_BLACK)
 
   Studio.compose(socket, sclera, amber_rim, pupil, eyelid, brow)
 end
@@ -305,8 +305,8 @@ def build_mouth_and_tongue(tongue_out, t)
     steps_per_segment: 8
   )
   mouth_cav = Studio::Geometry.world_path(mouth_pts, smooth: false, closed: true)
-                              .colored(MOUTH_DARK)
-                              .outlined(INK_BLACK, width: 2.8)
+                .colored(MOUTH_DARK)
+                .outlined(INK_BLACK, width: 2.8)
 
   # Sharp cartoon bone fangs
   fang_l = Studio::Geometry.world_path(
@@ -341,8 +341,8 @@ def build_mouth_and_tongue(tongue_out, t)
                caps:     :end
              )
              body = Studio::Geometry.world_path(ribbon, smooth: false, closed: true)
-                                    .colored(CRIMSON)
-                                    .outlined(INK_BLACK, width: 2.4)
+                      .colored(CRIMSON)
+                      .outlined(INK_BLACK, width: 2.4)
              center_line = Studio::Geometry.world_path(spine[2..10]).stroke(CRIMSON_HI, width: 1.8).opacity(0.8)
              Studio.compose(body, center_line)
            else
@@ -359,8 +359,8 @@ def build_collar_and_bell(bell_deg, jingle_alpha)
     [48.0, 114.0], [22.0, 128.0], [-22.0, 128.0], [-48.0, 114.0]
   ]
   collar = Studio::Geometry.world_path(collar_pts, smooth: false, closed: true)
-                           .colored(CRIMSON_DEEP)
-                           .outlined(INK_BLACK, width: 3.0)
+             .colored(CRIMSON_DEEP)
+             .outlined(INK_BLACK, width: 3.0)
   collar_trim = Studio::Geometry.world_path(
     [[-44.0, 107.0], [-20.0, 120.0], [20.0, 120.0], [44.0, 107.0]]
   ).stroke(CRIMSON, width: 2.2).opacity(0.85)
@@ -466,7 +466,7 @@ Studio.sketch(
   controls:      false,
   canvas_effect: Studio::Effects.risograph(
     misregistration: 0.48,
-    grain:           0.62,
+    grain:           0.14,
     ink_bleed:       0.28,
     stock:           :newsprint,
     paper_aging:     0.34,
