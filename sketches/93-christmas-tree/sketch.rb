@@ -3,7 +3,7 @@
 require_relative "../../lib/studio"
 
 # 93 Christmas Tree — Golden-age New Yorker & Hirschfeld ink-and-wash editorial caricature
-# A jaunty evergreen with classic Venetian crimson & warm-brass bulbs and a sparkling topper star.
+# A jaunty evergreen built from varied-width brush & dip-pen strokes with classic bulbs and a sparkling star.
 
 SEED         = 9301
 LOOP_SECONDS = 8.0
@@ -88,111 +88,26 @@ class TannenbaumTitle
   end
 end
 
-# Jaunty five-tier ink-and-wash evergreen with sketched cross-stand, needle ticks, and garlands.
+# Painterly ink-and-wash evergreen composed entirely of varied-size and shaded brush & pen strokes.
 class EvergreenBody
   include Asobi::Art
 
-  TIERS = [
-    {
-      fill: SLATE_DEEP,
-      hi_fill: SLATE_LIGHT,
-      pts: [
-        [-24.0, 44.0], [-52.0, 62.0], [-84.0, 82.0], [-64.0, 86.0],
-        [-70.0, 96.0], [-36.0, 92.0], [-14.0, 100.0], [10.0, 94.0],
-        [34.0, 99.0], [64.0, 92.0], [56.0, 84.0], [82.0, 78.0],
-        [48.0, 58.0], [22.0, 42.0]
-      ],
-      hi_pts: [
-        [6.0, 46.0], [22.0, 44.0], [48.0, 60.0], [76.0, 77.0],
-        [52.0, 83.0], [58.0, 90.0], [32.0, 95.0], [12.0, 90.0]
-      ],
-      needles: [
-        [[-72.0, 81.0], [-83.0, 77.0]], [[-58.0, 91.0], [-68.0, 98.0]],
-        [[-22.0, 95.0], [-26.0, 102.0]], [[20.0, 95.0], [25.0, 102.0]],
-        [[64.0, 86.0], [75.0, 89.0]], [[68.0, 76.0], [80.0, 72.0]],
-        [[-38.0, 68.0], [-50.0, 65.0]], [[36.0, 66.0], [49.0, 63.0]]
-      ]
-    },
-    {
-      fill: SLATE_LIGHT,
-      hi_fill: CRISP_WHITE,
-      pts: [
-        [-20.0, 8.0], [-44.0, 26.0], [-70.0, 46.0], [-50.0, 50.0],
-        [-56.0, 60.0], [-26.0, 56.0], [-4.0, 64.0], [18.0, 58.0],
-        [46.0, 62.0], [42.0, 52.0], [68.0, 44.0], [40.0, 24.0],
-        [18.0, 6.0]
-      ],
-      hi_pts: [
-        [8.0, 10.0], [18.0, 8.0], [40.0, 26.0], [62.0, 43.0],
-        [40.0, 50.0], [42.0, 58.0], [18.0, 54.0]
-      ],
-      needles: [
-        [[-58.0, 46.0], [-69.0, 41.0]], [[-42.0, 56.0], [-50.0, 62.0]],
-        [[-8.0, 60.0], [-10.0, 67.0]], [[34.0, 58.0], [42.0, 64.0]],
-        [[56.0, 44.0], [67.0, 40.0]], [[-30.0, 34.0], [-40.0, 31.0]],
-        [[28.0, 32.0], [38.0, 29.0]]
-      ]
-    },
-    {
-      fill: SLATE_DEEP,
-      hi_fill: SLATE_LIGHT,
-      pts: [
-        [-16.0, -26.0], [-36.0, -8.0], [-56.0, 12.0], [-38.0, 16.0],
-        [-42.0, 26.0], [-16.0, 22.0], [4.0, 29.0], [26.0, 23.0],
-        [44.0, 26.0], [36.0, 16.0], [54.0, 10.0], [32.0, -10.0],
-        [15.0, -28.0]
-      ],
-      hi_pts: [
-        [6.0, -24.0], [15.0, -26.0], [32.0, -8.0], [49.0, 9.0],
-        [33.0, 15.0], [38.0, 23.0], [18.0, 20.0]
-      ],
-      needles: [
-        [[-46.0, 12.0], [-56.0, 8.0]], [[-30.0, 22.0], [-37.0, 28.0]],
-        [[8.0, 25.0], [11.0, 31.0]], [[44.0, 12.0], [54.0, 8.0]],
-        [[-22.0, 0.0], [-32.0, -3.0]], [[22.0, -2.0], [32.0, -5.0]]
-      ]
-    },
-    {
-      fill: SLATE_LIGHT,
-      hi_fill: CRISP_WHITE,
-      pts: [
-        [-11.0, -58.0], [-26.0, -40.0], [-40.0, -22.0], [-24.0, -18.0],
-        [-28.0, -10.0], [-6.0, -14.0], [12.0, -8.0], [32.0, -12.0],
-        [24.0, -20.0], [40.0, -24.0], [24.0, -42.0], [12.0, -60.0]
-      ],
-      hi_pts: [
-        [4.0, -56.0], [12.0, -58.0], [24.0, -40.0], [35.0, -24.0],
-        [22.0, -19.0], [26.0, -13.0], [10.0, -12.0]
-      ],
-      needles: [
-        [[-31.0, -22.0], [-40.0, -26.0]], [[-16.0, -12.0], [-21.0, -6.0]],
-        [[28.0, -23.0], [38.0, -27.0]], [[18.0, -36.0], [26.0, -39.0]],
-        [[-16.0, -36.0], [-24.0, -39.0]]
-      ]
-    },
-    {
-      fill: SLATE_DEEP,
-      hi_fill: SLATE_LIGHT,
-      pts: [
-        [2.0, -95.0], [-6.0, -76.0], [-23.0, -54.0], [-12.0, -50.0],
-        [-15.0, -43.0], [2.0, -47.0], [18.0, -44.0], [14.0, -52.0],
-        [25.0, -56.0], [10.0, -76.0]
-      ],
-      hi_pts: [
-        [2.0, -90.0], [10.0, -74.0], [21.0, -56.0], [11.0, -51.0],
-        [14.0, -46.0], [3.0, -49.0]
-      ],
-      needles: [
-        [[-16.0, -54.0], [-23.0, -57.0]], [[18.0, -56.0], [25.0, -59.0]],
-        [[-4.0, -72.0], [-11.0, -75.0]], [[9.0, -74.0], [16.0, -77.0]]
-      ]
-    }
+  # Six tiered bough bands (top to bottom) defining the jaunty Hirschfeld silhouette.
+  # Each tier generates broad translucent wash strokes, mid-weight shaded brush sweeps,
+  # and crisp fine dip-pen needle flicks—leaving cream paper breathing through the foliage.
+  BOUGH_TIERS = [
+    { y: -76.0, cx: 1.5,  span: 22.0, drop: 14.0, wash_n: 2, pen_n: 3, needle_n: 5 },
+    { y: -48.0, cx: 0.5,  span: 39.0, drop: 18.0, wash_n: 3, pen_n: 5, needle_n: 7 },
+    { y: -18.0, cx: -0.5, span: 54.0, drop: 21.0, wash_n: 4, pen_n: 6, needle_n: 8 },
+    { y: 14.0,  cx: -1.0, span: 68.0, drop: 24.0, wash_n: 4, pen_n: 6, needle_n: 9 },
+    { y: 46.0,  cx: 0.0,  span: 80.0, drop: 26.0, wash_n: 5, pen_n: 7, needle_n: 10 },
+    { y: 76.0,  cx: 0.5,  span: 88.0, drop: 24.0, wash_n: 5, pen_n: 7, needle_n: 10 }
   ].freeze
 
   GARLANDS = [
-    [[-34.0, -22.0], [-12.0, -8.0], [14.0, -10.0], [34.0, -24.0]],
-    [[-48.0, 12.0], [-18.0, 30.0], [18.0, 28.0], [48.0, 10.0]],
-    [[-62.0, 48.0], [-22.0, 70.0], [22.0, 68.0], [60.0, 45.0]]
+    [[-34.0, -24.0], [-10.0, -9.0], [16.0, -11.0], [35.0, -25.0]],
+    [[-50.0, 12.0], [-18.0, 31.0], [18.0, 29.0], [49.0, 9.0]],
+    [[-65.0, 48.0], [-22.0, 71.0], [22.0, 69.0], [63.0, 45.0]]
   ].freeze
 
   def initialize(seed:)
@@ -201,137 +116,197 @@ class EvergreenBody
 
   def to_art
     Studio.compose(
-      build_wash_bleed,
+      build_broad_wash_strokes,
       build_trunk_and_stand,
-      build_tiers,
+      build_mid_brush_strokes,
+      build_pen_needles_and_contours,
       build_garlands
     )
   end
 
   private
 
-  def build_wash_bleed
-    puddle_a = Studio::Geometry.world_path(
-      [
-        [-58.0, 56.0], [-74.0, 88.0], [-24.0, 102.0], [36.0, 98.0],
-        [72.0, 82.0], [52.0, 42.0], [24.0, -18.0], [-22.0, -14.0]
-      ],
-      smooth: true,
-      closed: true
-    ).colored(SLATE_LIGHT).opacity(0.22)
+  # Broad, airy ink-wash brush sweeps (loaded wet brush) giving translucent tonal volume.
+  def build_broad_wash_strokes
+    BOUGH_TIERS.each_with_index.map do |tier, idx|
+      Array.new(tier[:wash_n]) do |k|
+        frac = tier[:wash_n] == 1 ? 0.0 : ((k.to_f / (tier[:wash_n] - 1)) * 2.0) - 1.0
+        side = frac.negative? ? -1.0 : 1.0
+        reach = tier[:span] * (0.55 + (0.45 * frac.abs)) * @rng.rand(0.88..1.08)
+        y0 = tier[:y] + @rng.rand(-5.0..4.0)
+        y_end = y0 + (tier[:drop] * (0.65 + (0.35 * frac.abs))) + @rng.rand(-3.5..3.5)
 
-    puddle_b = Studio::Geometry.world_path(
-      [
-        [-28.0, -52.0], [-42.0, -16.0], [2.0, -4.0], [38.0, -20.0],
-        [20.0, -60.0], [2.0, -88.0]
-      ],
-      smooth: true,
-      closed: true
-    ).colored(SLATE_DEEP).opacity(0.14)
+        p0 = [tier[:cx] + (frac * 8.0), y0]
+        p1 = [tier[:cx] + (side * reach * 0.42), y0 + (tier[:drop] * 0.45)]
+        p2 = [tier[:cx] + (side * reach * 0.82), y_end + 3.5]
+        p3 = [tier[:cx] + (side * reach), y_end - @rng.rand(2.0..6.5)]
 
-    puddle_a + puddle_b
-  end
+        pts = Studio::Geometry.cubic_bezier(p0, p1, p2, p3, steps: 6)
+        # Shadow side (left) leans deeper slate; sunlit right side leans lighter wash
+        color = frac < 0.15 ? SLATE_DEEP : SLATE_LIGHT
+        alpha = frac < 0.15 ? @rng.rand(0.28..0.44) : @rng.rand(0.26..0.42)
+        hw_base = (3.8 + (idx * 0.6)) * @rng.rand(0.82..1.18)
 
-  def build_trunk_and_stand
-    # Short hand-inked trunk emerging beneath the lowest boughs
-    trunk_shape = Studio::Geometry.world_path(
-      [[-8.0, 90.0], [-10.0, 122.0], [10.0, 122.0], [8.0, 90.0]],
-      smooth: false,
-      closed: true
-    )
-    trunk_hi = Studio::Geometry.world_path(
-      [[1.0, 92.0], [2.0, 120.0], [8.0, 120.0], [6.5, 92.0]],
-      smooth: false,
-      closed: true
-    ).colored(SLATE_LIGHT).opacity(0.75)
-
-    bark_ticks = [-4.5, -1.0, 3.0].map do |bx|
-      Studio::Geometry.world_path(
-        [[bx, 96.0], [bx - 0.5, 114.0]],
-        smooth: false,
-        closed: false
-      ).stroke(INDIA_INK, width: 0.9).opacity(0.7)
-    end.sum(Asobi.nothing)
-
-    trunk = Studio.compose(
-      trunk_shape.colored(SLATE_DEEP),
-      trunk_hi,
-      bark_ticks,
-      trunk_shape.outlined(INDIA_INK, width: 1.6)
-    )
-
-    # Compact sketched wooden cross-stand floating cleanly with no floor line
-    back_bar = Studio::Geometry.world_path(
-      [[-24.0, 115.0], [24.0, 115.0], [28.0, 120.0], [-28.0, 120.0]],
-      smooth: false,
-      closed: true
-    )
-    front_leg_l = Studio::Geometry.world_path(
-      [[-9.0, 117.0], [-28.0, 126.0], [-25.0, 130.0], [-4.0, 122.0]],
-      smooth: false,
-      closed: true
-    )
-    front_leg_r = Studio::Geometry.world_path(
-      [[9.0, 117.0], [28.0, 126.0], [25.0, 130.0], [4.0, 122.0]],
-      smooth: false,
-      closed: true
-    )
-    center_block = Studio::Geometry.world_path(
-      [[-11.0, 114.0], [11.0, 114.0], [12.0, 123.0], [-12.0, 123.0]],
-      smooth: false,
-      closed: true
-    )
-
-    stand = Studio.compose(
-      TreeArt.fill_and_ink(back_bar, fill: SLATE_DEEP, width: 1.4),
-      TreeArt.fill_and_ink(front_leg_l, fill: SLATE_LIGHT, width: 1.45),
-      TreeArt.fill_and_ink(front_leg_r, fill: SLATE_LIGHT, width: 1.45),
-      TreeArt.fill_and_ink(center_block, fill: CRISP_WHITE, width: 1.5),
-      Studio::Geometry.world_path([[-8.0, 118.5], [8.0, 118.5]], smooth: false, closed: false)
-        .stroke(INDIA_INK, width: 0.9).opacity(0.65)
-    )
-
-    trunk + stand
-  end
-
-  def build_tiers
-    TIERS.map do |tier|
-      body = Studio::Geometry.world_path(tier[:pts], smooth: false, closed: true)
-      hi = Studio::Geometry.world_path(tier[:hi_pts], smooth: true, closed: true)
-             .colored(tier[:hi_fill])
-             .opacity(tier[:hi_fill] == CRISP_WHITE ? 0.34 : 0.62)
-
-      needles = tier[:needles].map do |p0, p1|
-        jitter = @rng.rand(-0.8..0.8)
-        end_pt = [p1[0] + jitter, p1[1] + (jitter * 0.5)]
-        Studio::Geometry.world_path([p0, end_pt], smooth: false, closed: false)
-          .stroke(INDIA_INK, width: 1.15)
+        TreeArt.ribbon_path(
+          pts,
+          start_hw:  hw_base * 0.72,
+          end_hw:    @rng.rand(0.7..1.4),
+          root_hw:   hw_base * 1.15,
+          root_span: 0.38,
+          caps:      :end
+        ).colored(color).opacity(alpha)
       end.sum(Asobi.nothing)
-
-      # Loose calligraphic branch-underside shadow ticks
-      hatch = build_tier_hatching(tier[:pts])
-
-      Studio.compose(
-        body.colored(tier[:fill]),
-        hi,
-        hatch,
-        body.outlined(INDIA_INK, width: 1.65),
-        needles
-      )
     end.sum(Asobi.nothing)
   end
 
-  def build_tier_hatching(pts)
-    mid_idx = pts.length / 2
-    anchor = pts[mid_idx]
-    Array.new(3) do |k|
-      ox = (k - 1) * 7.5
-      p0 = [anchor[0] + ox - 4.0, anchor[1] - 11.0]
-      p1 = [anchor[0] + ox + 1.0, anchor[1] - 4.5]
-      Studio::Geometry.world_path([p0, p1], smooth: false, closed: false)
-        .stroke(INDIA_INK, width: 0.85)
-        .opacity(0.45)
+  # Expressive medium-weight dry-brush & calligraphy bough strokes in mixed slate and ink.
+  def build_mid_brush_strokes
+    BOUGH_TIERS.each_with_index.map do |tier, idx|
+      Array.new(tier[:pen_n]) do |k|
+        frac = ((k.to_f / (tier[:pen_n] - 1)) * 2.0) - 1.0
+        jitter_x = @rng.rand(-4.5..4.5)
+        y0 = tier[:y] + @rng.rand(-4.5..5.5)
+        reach_x = (frac * tier[:span] * @rng.rand(0.86..1.08)) + jitter_x
+        drop_y = tier[:drop] * (0.55 + (0.48 * frac.abs)) * @rng.rand(0.85..1.15)
+        flick_up = @rng.rand(3.0..8.0) * (0.4 + (0.6 * frac.abs))
+
+        p0 = [tier[:cx] + (frac * 6.0), y0]
+        p1 = [tier[:cx] + (reach_x * 0.38), y0 + (drop_y * 0.52)]
+        p2 = [tier[:cx] + (reach_x * 0.78), y0 + drop_y + 2.5]
+        p3 = [tier[:cx] + reach_x, y0 + drop_y - flick_up]
+
+        pts = Studio::Geometry.cubic_bezier(p0, p1, p2, p3, steps: 6)
+
+        # Alternate shades: deeper India ink accents on underside/left, rich slate washes elsewhere
+        tone = pick_stroke_tone(frac, k)
+        hw = (1.2 + (idx * 0.16)) * @rng.rand(0.72..1.32)
+
+        TreeArt.ribbon_path(
+          pts,
+          start_hw:  hw * 0.9,
+          end_hw:    0.18,
+          root_hw:   hw * 1.25,
+          root_span: 0.34,
+          caps:      :end
+        ).colored(tone[:color]).opacity(tone[:opacity])
+      end.sum(Asobi.nothing)
     end.sum(Asobi.nothing)
+  end
+
+  def pick_stroke_tone(frac, index)
+    if (frac < -0.15 && index.even?) || (index % 3).zero?
+      { color: INDIA_INK, opacity: @rng.rand(0.76..0.94) }
+    elsif frac < 0.25
+      { color: SLATE_DEEP, opacity: @rng.rand(0.62..0.84) }
+    else
+      { color: SLATE_LIGHT, opacity: @rng.rand(0.58..0.80) }
+    end
+  end
+
+  # Crisp fine dip-pen needle flicks, spire leader, and signature Hirschfeld calligraphic swoops.
+  def build_pen_needles_and_contours
+    # Jaunty S-curve spire & inner trunk peeks
+    spire_pts = Studio::Geometry.cubic_bezier(
+      [2.0, -94.0], [1.0, -68.0], [-1.0, -42.0], [0.5, -18.0],
+      steps: 10
+    )
+    spire = TreeArt.ribbon_path(
+      spire_pts,
+      start_hw: 0.35, end_hw: 1.4, root_hw: 1.0, root_span: 0.6, caps: :both
+    ).colored(INDIA_INK).opacity(0.88)
+
+    # Fine needle flicks radiating along each bough tier
+    needles = BOUGH_TIERS.map do |tier|
+      Array.new(tier[:needle_n]) do |k|
+        frac = ((k.to_f / (tier[:needle_n] - 1)) * 2.0) - 1.0
+        bx = tier[:cx] + (frac * tier[:span] * @rng.rand(0.28..0.98))
+        by = tier[:y] + (tier[:drop] * (0.35 + (0.62 * frac.abs))) + @rng.rand(-5.0..6.0)
+        len = @rng.rand(6.0..13.5)
+        base_ang = frac.negative? ? @rng.rand(135.0..205.0) : @rng.rand(-25.0..45.0)
+        base_ang = @rng.rand(65.0..115.0) if frac.abs < 0.18
+        p1 = Studio::Geometry.polar_point(len, base_ang, origin: [bx, by])
+
+        color = k.even? ? INDIA_INK : SLATE_DEEP
+        width = @rng.rand(0.65..1.25)
+        alpha = frac < 0.1 ? @rng.rand(0.68..0.92) : @rng.rand(0.45..0.78)
+
+        Studio::Geometry.world_path([[bx, by], p1], smooth: false, closed: false)
+          .stroke(color, width:)
+          .opacity(alpha)
+      end.sum(Asobi.nothing)
+    end.sum(Asobi.nothing)
+
+    # Signature sweeping Hirschfeld ink contour strokes framing the silhouette
+    contour_specs = [
+      [[2.0, -92.0], [-16.0, -64.0], [-36.0, -32.0], [-56.0, 2.0]],
+      [[-32.0, 6.0], [-56.0, 32.0], [-74.0, 62.0], [-88.0, 86.0]],
+      [[3.0, -90.0], [18.0, -62.0], [38.0, -30.0], [54.0, 2.0]],
+      [[34.0, 8.0], [56.0, 34.0], [74.0, 60.0], [87.0, 83.0]]
+    ]
+    contours = contour_specs.map do |ctrl|
+      pts = Studio::Geometry.cubic_bezier(*ctrl, steps: 14)
+      TreeArt.ribbon_path(
+        pts,
+        start_hw: 0.32, end_hw: 0.45, root_hw: 1.35, root_span: 0.48, caps: :both
+      ).colored(INDIA_INK).opacity(0.86)
+    end.sum(Asobi.nothing)
+
+    Studio.compose(spire, needles, contours)
+  end
+
+  # Airy sketched trunk and floating wooden cross-stand in matching brush & pen strokes (no floor line).
+  def build_trunk_and_stand
+    # Soft vertical wash strokes for the short trunk
+    trunk_wash_l = TreeArt.ribbon_path(
+      [[-4.0, 86.0], [-5.0, 104.0], [-5.5, 121.0]],
+      start_hw: 3.2, end_hw: 4.2, root_hw: 3.8, root_span: 0.5, caps: :both
+    ).colored(SLATE_DEEP).opacity(0.42)
+
+    trunk_wash_r = TreeArt.ribbon_path(
+      [[3.5, 88.0], [4.5, 105.0], [4.5, 120.0]],
+      start_hw: 2.4, end_hw: 3.0, root_hw: 2.8, root_span: 0.5, caps: :both
+    ).colored(SLATE_LIGHT).opacity(0.38)
+
+    # Crisp dip-pen trunk contours & bark hatching
+    trunk_strokes = [
+      [[-7.5, 88.0], [-8.5, 106.0], [-9.5, 121.0]],
+      [[7.5, 88.0], [8.0, 105.0], [9.0, 121.0]],
+      [[-3.5, 94.0], [-4.0, 113.0]],
+      [[0.5, 96.0], [0.0, 115.0]],
+      [[4.0, 95.0], [4.5, 112.0]]
+    ].each_with_index.map do |pts, idx|
+      Studio::Geometry.world_path(pts, smooth: true, closed: false)
+        .stroke(INDIA_INK, width: idx < 2 ? 1.55 : 0.9)
+        .opacity(idx < 2 ? 0.92 : 0.65)
+    end.sum(Asobi.nothing)
+
+    # Compact sketched wooden cross-stand: wash strokes + crisp pen lines, floating with no floor line
+    stand_washes = [
+      { pts: [[-26.0, 118.0], [0.0, 117.0], [26.0, 118.0]], hw: 2.4, color: SLATE_DEEP, alpha: 0.34 },
+      { pts: [[-6.0, 118.0], [-18.0, 124.0], [-27.0, 128.0]], hw: 2.2, color: SLATE_LIGHT, alpha: 0.42 },
+      { pts: [[6.0, 118.0], [18.0, 124.0], [27.0, 128.0]], hw: 2.2, color: SLATE_LIGHT, alpha: 0.42 }
+    ].map do |w|
+      TreeArt.ribbon_path(
+        w[:pts],
+        start_hw: w[:hw], end_hw: w[:hw] * 0.75, root_hw: w[:hw], root_span: 0.5, caps: :both
+      ).colored(w[:color]).opacity(w[:alpha])
+    end.sum(Asobi.nothing)
+
+    stand_pens = [
+      [[-27.0, 116.5], [27.0, 116.5]],
+      [[-25.0, 120.0], [25.0, 120.0]],
+      [[-8.0, 117.5], [-28.0, 126.5]],
+      [[-4.0, 121.5], [-24.5, 130.0]],
+      [[8.0, 117.5], [28.0, 126.5]],
+      [[4.0, 121.5], [24.5, 130.0]],
+      [[-10.5, 114.5], [10.5, 114.5], [11.0, 122.0], [-11.0, 122.0], [-10.5, 114.5]]
+    ].each_with_index.map do |pts, idx|
+      Studio::Geometry.world_path(pts, smooth: false, closed: false)
+        .stroke(INDIA_INK, width: idx == 6 ? 1.35 : 1.2)
+        .opacity(0.88)
+    end.sum(Asobi.nothing)
+
+    Studio.compose(trunk_wash_l, trunk_wash_r, trunk_strokes, stand_washes, stand_pens)
   end
 
   def build_garlands
@@ -339,12 +314,12 @@ class EvergreenBody
       pts = Studio::Geometry.cubic_bezier(*ctrl, steps: 16)
       TreeArt.ribbon_path(
         pts,
-        start_hw: 0.35,
-        end_hw: 0.35,
-        root_hw: 0.72,
+        start_hw: 0.28,
+        end_hw: 0.28,
+        root_hw: 0.65,
         root_span: 0.5,
         caps: :both
-      ).colored(INDIA_INK).opacity(0.58)
+      ).colored(INDIA_INK).opacity(0.48)
     end.sum(Asobi.nothing)
   end
 end

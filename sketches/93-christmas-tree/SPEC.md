@@ -7,7 +7,7 @@
 - **Canvas / Paper**: `[270, 480]`
 
 ## Concept
-A jaunty holiday evergreen rendered in golden-age *New Yorker* and Al Hirschfeld ink-and-wash editorial caricature on warm cream magazine stock. Framed beneath an Art Deco `Poiret One` `"TANNENBAUM"` masthead and sweeping calligraphic flourish, five feathery slate-wash bough tiers lean into an expressive S-curve above a compact sketched wooden cross-stand—floating cleanly with no floor line. Seven classic round glass bulbs in Venetian crimson and warm brass swing gently beneath the upturned boughs while a hand-inked brass star at the crown twinkles with a delicate multi-sparkle animation across a seamless 8-second loop.
+A jaunty holiday evergreen rendered in golden-age *New Yorker* and Al Hirschfeld ink-and-wash editorial caricature on warm cream magazine stock. Framed beneath an Art Deco `Poiret One` `"TANNENBAUM"` masthead and sweeping calligraphic flourish, six airy tiers of varied-width translucent slate-wash brushstrokes, calligraphic pen sweeps, and fine dip-pen needle flicks let the warm cream paper breathe through the foliage above a sketched wooden cross-stand—floating cleanly with no floor line. Seven classic round glass bulbs in Venetian crimson and warm brass swing gently beneath the upturned boughs while a hand-inked brass star at the crown twinkles with a delicate multi-sparkle animation across a seamless 8-second loop.
 
 ## Visual Direction
 - **Palette**: Monochrome ink-and-wash with Venetian crimson and warm-brass holiday accents:
@@ -59,3 +59,4 @@ A jaunty holiday evergreen rendered in golden-age *New Yorker* and Al Hirschfeld
 
 ## Notes & Iterations
 - v1: Built `93-christmas-tree` in golden-age *New Yorker* / Al Hirschfeld ink-and-wash editorial style on `[270, 480]` cream paper stock with `Poiret One` `"TANNENBAUM"` masthead, jaunty 5-tier evergreen on a floating sketched cross-stand (no floor line), 7 Venetian crimson and warm-brass glass bulbs with phase-lagged swings, and a warm-brass topper star with a delicate sparkle animation across an 8-second seamless loop.
+- v2: Replaced solid-filled evergreen tier polygons and solid trunk/stand fills with airy, layered brush and dip-pen strokes across 6 bough tiers—combining broad translucent slate-wash sweeps, medium-weight shaded calligraphy strokes, fine dip-pen needle flicks, and sweeping Hirschfeld contour ribbons so the warm cream paper breathes through the tree.
