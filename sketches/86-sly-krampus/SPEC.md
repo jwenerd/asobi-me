@@ -13,14 +13,14 @@ A sly, dark, cartoonish Krampus bust portrait styled as a vintage Krampuslauf ri
 ## Visual Direction
 
 - **Composition & Safe Zones**: 9:16 Reel (`[270, 480]`, coordinates `x: -135..135`, `y: -240..240`). A dark ink print plate (`246×456`) leaves a crisp 12 px vintage newsprint margin with a subtle inner hairline frame. All hero silhouette elements (spiral horn tips to collar bell) stay comfortably inside `x: -115..115`, `y: -200..185`.
-- **Minimal Background**: Solid soot-ink print plate (`#171822`), a single subtle crimson-plum silhouette halo behind the head (`#6E1F24`), and 7 sparse drifting winter ash/snow specks.
+- **Minimal Background**: Lighter slate-indigo print plate (`#46485E`), a single subtle crimson-plum silhouette halo behind the head (`#6E1F24`), and 7 sparse drifting winter ash/snow specks.
 - **Palette (Vintage Krampuslauf Spot Inks)**:
-  - Soot-ink plate: `#171822`
+  - Slate-indigo plate: `#46485E`
   - Fur charcoal / shadow: `#2A2531` / `#1D1922` / `#100E14`
   - Krampuslauf crimson: `#C9382B` (tongue, rim-light, collar trim)
   - Tarnished brass & glowing amber eyes: `#F2B438` / `#D69128` / `#8C5916`
   - Aged bone horns & fangs: `#DFD1B5` / `#F3EAD6` / `#9E8D70`
-- **Canvas Effect**: `Studio::Effects.risograph(misregistration: 0.48, grain: 0.14, ink_bleed: 0.28, stock: :newsprint, paper_aging: 0.34, boil: 3, seed: 8601)` for subtle vintage print tooth, slight CMY plate shift, and 10 fps stop-motion ink boil.
+- **Canvas Effect**: `Studio::Effects.risograph(misregistration: 0.65, grain: 0.28, ink_bleed: 0.45, stock: :newsprint, paper_aging: 0.34, boil: 7, seed: 8601)` for harsher vintage print tooth, plate shift, and 10 fps stop-motion ink boil.
 
 ## Motion / Object-to-Art Design
 
@@ -35,7 +35,7 @@ A sly, dark, cartoonish Krampus bust portrait styled as a vintage Krampuslauf ri
 ## Build Plan & Verification
 
 1. **Layer Stack (back to front)**:
-   - Vintage ink print plate (`#171822`) + subtle inner hairline border
+   - Vintage slate-indigo print plate (`#46485E`) + subtle inner hairline border
    - Subtle crimson-plum halo + 7 seamlessly wrapping snow/ash specks
    - Hunched furry shoulders & mantle (`sample_closed_beziers`) with crimson rim-light
    - Sweeping spiral ram horns (`Studio::Geometry.tapered_ribbon` + curved ridge bands)
@@ -57,3 +57,6 @@ A sly, dark, cartoonish Krampus bust portrait styled as a vintage Krampuslauf ri
 
 - v1: Initial 9:16 vintage Krampuslauf risograph print loop — minimal dark-ink background with aged newsprint margin, spiral horns, glowing half-lidded amber eyes, sly side-eye, curled crimson tongue flick, and rattling brass bell.
 - v2: Lowered risograph `grain` from `0.62` to `0.14` for cleaner, crisper spot-ink coverage while retaining subtle paper tooth and misregistration.
+- v3: Lightened `INK_PLATE` from `#171822` to `#46485E` so Krampus's dark fur silhouette and ink outlines separate clearly from the background.
+- v4: Fixed `.colored(...).outlined(...)` (which strips fill to `none` in `asobi`) to `.colored(...).stroke(...)` across shoulders, horns, ears, head, mouth, fangs, tongue, collar, and bell, and removed the top/side box strokes on the eyelids and forehead tuft.
+- v5: Replaced smooth Bézier silhouettes with jagged, angular woodcut contours (spiky shoulder mantle, sharp cheek-fur & goatee spikes, notched horns, angular ears/brows/mouth, heavier ink strokes) and dialed up risograph `boil` (`7`), `ink_bleed` (`0.45`), and `grain` (`0.28`).

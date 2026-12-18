@@ -7,7 +7,7 @@ LOOP_SECONDS = 6.0
 FPS          = 30
 
 # Vintage Krampuslauf spot-ink palette
-INK_PLATE    = "#171822"
+INK_PLATE    = "#46485E"
 INK_BLACK    = "#0E0D13"
 FUR_DARK     = "#1D1922"
 FUR_MID      = "#2B2532"
@@ -58,35 +58,35 @@ STATIC_BACKDROP = begin
   Studio.compose(plate, halo_outer, halo_inner, hairline)
 end
 
-# Hunched cartoon shoulders & shaggy fur mantle.
-SHOULDER_POINTS = sample_closed_beziers(
-  [
-    [[-102.0, 178.0], [-108.0, 128.0], [-82.0, 92.0], [-42.0, 82.0]],
-    [[-42.0, 82.0], [-14.0, 76.0], [14.0, 76.0], [42.0, 82.0]],
-    [[42.0, 82.0], [84.0, 92.0], [108.0, 128.0], [102.0, 178.0]],
-    [[102.0, 178.0], [74.0, 166.0], [46.0, 186.0], [18.0, 172.0]],
-    [[18.0, 172.0], [-2.0, 190.0], [-24.0, 188.0], [-44.0, 172.0]],
-    [[-44.0, 172.0], [-68.0, 184.0], [-86.0, 168.0], [-102.0, 178.0]]
-  ],
-  steps_per_segment: 10
-).freeze
+# Hunched jagged shoulders & spiky fur mantle.
+SHOULDER_POINTS = [
+  [-104.0, 178.0], [-112.0, 152.0], [-98.0, 146.0], [-108.0, 120.0],
+  [-88.0, 108.0], [-92.0, 92.0], [-66.0, 90.0], [-42.0, 80.0],
+  [0.0, 74.0], [42.0, 80.0], [66.0, 90.0], [92.0, 92.0],
+  [88.0, 108.0], [108.0, 120.0], [98.0, 146.0], [112.0, 152.0],
+  [104.0, 178.0], [82.0, 162.0], [66.0, 184.0], [44.0, 168.0],
+  [24.0, 188.0], [8.0, 170.0], [-4.0, 194.0], [-22.0, 170.0],
+  [-44.0, 186.0], [-66.0, 166.0], [-84.0, 182.0]
+].freeze
 
-SHOULDER_RIM_POINTS = Studio::Geometry.cubic_bezier(
-  [-96.0, 164.0], [-100.0, 126.0], [-78.0, 96.0], [-42.0, 86.0], steps: 14
-).freeze
+SHOULDER_RIM_POINTS = [
+  [-96.0, 164.0], [-106.0, 150.0], [-92.0, 144.0], [-102.0, 122.0],
+  [-82.0, 110.0], [-86.0, 94.0], [-44.0, 84.0]
+].freeze
 
 STATIC_SHOULDERS = begin
   body = Studio::Geometry.world_path(SHOULDER_POINTS, smooth: false, closed: true)
            .colored(FUR_DARK)
-           .outlined(INK_BLACK, width: 3.4)
+           .stroke(INK_BLACK, width: 4.0)
   chest_fur = Studio::Geometry.world_path(
     [
-      [-56.0, 118.0], [-36.0, 146.0], [-20.0, 128.0], [0.0, 154.0],
-      [22.0, 128.0], [38.0, 146.0], [56.0, 118.0], [40.0, 102.0], [-40.0, 102.0]
+      [-60.0, 114.0], [-42.0, 148.0], [-26.0, 124.0], [-12.0, 156.0],
+      [0.0, 132.0], [14.0, 158.0], [28.0, 124.0], [44.0, 148.0],
+      [60.0, 114.0], [40.0, 100.0], [-40.0, 100.0]
     ],
     smooth: false, closed: true
-  ).colored(FUR_MID).opacity(0.65)
-  rim = Studio::Geometry.world_path(SHOULDER_RIM_POINTS).stroke(CRIMSON, width: 2.6).opacity(0.75)
+  ).colored(FUR_MID).opacity(0.75)
+  rim = Studio::Geometry.world_path(SHOULDER_RIM_POINTS).stroke(CRIMSON, width: 2.8).opacity(0.85)
   Studio.compose(body, chest_fur, rim)
 end
 
@@ -98,39 +98,43 @@ def build_horn(side)
     [s * 76.0, -96.0],
     [s * 108.0, -142.0],
     [s * 82.0, -184.0],
-    steps: 16
+    steps: 8
   )
   spine_curl = Studio::Geometry.cubic_bezier(
     [s * 82.0, -184.0],
     [s * 62.0, -210.0],
     [s * 22.0, -196.0],
     [s * 34.0, -162.0],
-    steps: 14
+    steps: 7
   )
   spine = spine_lower + spine_curl[1..]
 
   horn_pts = Studio::Geometry.tapered_ribbon(
     spine,
-    start_hw: 17.5,
-    end_hw:   2.6,
+    start_hw: 18.0,
+    end_hw:   2.2,
     caps:     :end
-  )
+  ).each_with_index.map do |pt, idx|
+    # Subtle woodcut chisel-notch jitter along the horn contour
+    jitter = idx.even? ? 1.8 : -1.4
+    [pt[0] + (s * jitter), pt[1] - jitter]
+  end
   horn_fill = Studio::Geometry.world_path(horn_pts, smooth: false, closed: true)
                 .colored(BONE_MAIN)
-                .outlined(INK_BLACK, width: 3.0)
+                .stroke(INK_BLACK, width: 3.6)
 
   # Inner shadow ribbon along the underside of the horn
   inner_pts = Studio::Geometry.tapered_ribbon(
-    spine[0..20],
-    start_hw: 7.5,
+    spine[0..10],
+    start_hw: 8.0,
     end_hw:   1.5
   )
   horn_shade = Studio::Geometry.world_path(inner_pts, smooth: false, closed: true)
                  .colored(BONE_SHADE)
-                 .opacity(0.45)
+                 .opacity(0.55)
 
-  # Curved horn ridge bands
-  ridges = [4, 8, 12, 16, 20, 24].map do |idx|
+  # Harsh angular horn ridge slashes
+  ridges = [2, 4, 6, 8, 10, 12].map do |idx|
     pt = spine[idx]
     prev_pt = spine[[idx - 1, 0].max]
     next_pt = spine[[idx + 1, spine.length - 1].min]
@@ -140,10 +144,10 @@ def build_horn(side)
     nx = -ty / len
     ny = tx / len
     frac = idx.to_f / (spine.length - 1)
-    hw = Studio::Ease.lerp(15.0, 4.5, frac)
+    hw = Studio::Ease.lerp(16.0, 4.8, frac)
     Studio::Geometry.world_path(
       [[pt[0] - nx * hw, pt[1] - ny * hw], [pt[0] + nx * hw, pt[1] + ny * hw]]
-    ).stroke(INK_BLACK, width: 2.2).opacity(0.75)
+    ).stroke(INK_BLACK, width: 2.8).opacity(0.85)
   end
 
   Studio.compose(horn_fill, horn_shade, *ridges)
@@ -151,20 +155,17 @@ end
 
 STATIC_HORNS = Studio.compose(build_horn(-1), build_horn(1))
 
-# Builds a pointed tufted goat ear (`side` = -1 left, +1 right), pivoted at its root.
+# Builds a sharp, jagged goat ear (`side` = -1 left, +1 right), pivoted at its root.
 def build_ear(side, twitch_deg: 0.0)
   s = Float(side)
   pivot = [s * 54.0, -40.0]
-  raw_pts = sample_closed_beziers(
-    [
-      [[s * 52.0, -48.0], [s * 84.0, -56.0], [s * 108.0, -34.0], [s * 102.0, -10.0]],
-      [[s * 102.0, -10.0], [s * 86.0, -18.0], [s * 74.0, -16.0], [s * 54.0, -24.0]],
-      [[s * 54.0, -24.0], [s * 50.0, -32.0], [s * 50.0, -40.0], [s * 52.0, -48.0]]
-    ],
-    steps_per_segment: 8
-  )
+  raw_pts = [
+    [s * 52.0, -48.0], [s * 76.0, -56.0], [s * 86.0, -46.0],
+    [s * 112.0, -40.0], [s * 96.0, -24.0], [s * 106.0, -8.0],
+    [s * 82.0, -16.0], [s * 72.0, -10.0], [s * 54.0, -24.0]
+  ]
   inner_pts = [
-    [s * 60.0, -38.0], [s * 88.0, -36.0], [s * 94.0, -20.0], [s * 66.0, -28.0]
+    [s * 60.0, -38.0], [s * 96.0, -36.0], [s * 92.0, -18.0], [s * 66.0, -28.0]
   ]
 
   pts = twitch_deg.zero? ? raw_pts : Studio::Geometry.rotate_points(raw_pts, twitch_deg, pivot:)
@@ -172,48 +173,40 @@ def build_ear(side, twitch_deg: 0.0)
 
   outer = Studio::Geometry.world_path(pts, smooth: false, closed: true)
             .colored(FUR_MID)
-            .outlined(INK_BLACK, width: 3.0)
+            .stroke(INK_BLACK, width: 3.6)
   inner = Studio::Geometry.world_path(in_pts, smooth: false, closed: true)
             .colored(CRIMSON_DEEP)
-            .opacity(0.85)
+            .opacity(0.9)
   Studio.compose(outer, inner)
 end
 
-# Sculpted cartoon Krampus head with shaggy cheek tufts and pointed goatee.
-HEAD_POINTS = sample_closed_beziers(
-  [
-    # Forehead & crown
-    [[-46.0, -68.0], [-22.0, -86.0], [22.0, -86.0], [46.0, -68.0]],
-    # Right temple to shaggy cheek tuft
-    [[46.0, -68.0], [64.0, -52.0], [72.0, -20.0], [68.0, 6.0]],
-    [[68.0, 6.0], [78.0, 14.0], [72.0, 28.0], [54.0, 32.0]],
-    # Right jaw tapering into chin & goatee
-    [[54.0, 32.0], [48.0, 52.0], [32.0, 68.0], [14.0, 78.0]],
-    # Pointed shaggy goatee beard
-    [[14.0, 78.0], [20.0, 96.0], [8.0, 108.0], [0.0, 116.0]],
-    [[0.0, 116.0], [-10.0, 106.0], [-20.0, 94.0], [-14.0, 78.0]],
-    # Left jaw to shaggy cheek tuft
-    [[-14.0, 78.0], [-32.0, 68.0], [-48.0, 52.0], [-54.0, 32.0]],
-    [[-54.0, 32.0], [-72.0, 28.0], [-78.0, 14.0], [-68.0, 6.0]],
-    [[-68.0, 6.0], [-72.0, -20.0], [-64.0, -52.0], [-46.0, -68.0]]
-  ],
-  steps_per_segment: 9
-).freeze
+# Jagged, angular Krampus head with spiky cheek tufts and sharp goatee.
+HEAD_POINTS = [
+  [-48.0, -68.0], [-24.0, -84.0], [0.0, -86.0], [24.0, -84.0], [48.0, -68.0],
+  [64.0, -54.0], [74.0, -26.0], [66.0, -10.0], [82.0, 2.0], [68.0, 12.0],
+  [80.0, 26.0], [56.0, 32.0], [62.0, 44.0], [44.0, 52.0], [32.0, 72.0],
+  [16.0, 78.0], [22.0, 96.0], [10.0, 92.0], [0.0, 120.0], [-10.0, 92.0],
+  [-22.0, 96.0], [-16.0, 78.0], [-32.0, 72.0], [-44.0, 52.0], [-62.0, 44.0],
+  [-56.0, 32.0], [-80.0, 26.0], [-68.0, 12.0], [-82.0, 2.0], [-66.0, -10.0],
+  [-74.0, -26.0], [-64.0, -54.0]
+].freeze
 
-HEAD_RIM_POINTS = Studio::Geometry.cubic_bezier(
-  [-46.0, -64.0], [-64.0, -44.0], [-68.0, -12.0], [-62.0, 10.0], steps: 12
-).freeze
+HEAD_RIM_POINTS = [
+  [-46.0, -64.0], [-60.0, -50.0], [-70.0, -26.0], [-62.0, -10.0],
+  [-76.0, 2.0], [-64.0, 12.0]
+].freeze
 
 STATIC_HEAD_BASE = begin
   head = Studio::Geometry.world_path(HEAD_POINTS, smooth: false, closed: true)
            .colored(FUR_MID)
-           .outlined(INK_BLACK, width: 3.4)
+           .stroke(INK_BLACK, width: 4.0)
 
-  # Subtle forehead tuft & snout bridge shading
-  forehead_tuft = Studio::Geometry.world_path(
-    [[-16.0, -78.0], [-4.0, -94.0], [2.0, -82.0], [14.0, -92.0], [18.0, -74.0]],
-    smooth: false, closed: true
-  ).colored(FUR_MID).outlined(INK_BLACK, width: 2.6)
+  # Sharp spiky forehead tuft & angular snout bridge shading
+  tuft_pts = [[-20.0, -76.0], [-8.0, -98.0], [0.0, -82.0], [8.0, -100.0], [14.0, -82.0], [22.0, -92.0], [20.0, -72.0]]
+  forehead_tuft = Studio.compose(
+    Studio::Geometry.world_path(tuft_pts, smooth: false, closed: true).colored(FUR_MID),
+    Studio::Geometry.world_path(tuft_pts, smooth: false, closed: false).stroke(INK_BLACK, width: 3.0)
+  )
 
   cheek_shade = Studio::Geometry.world_path(
     [[-50.0, 16.0], [-26.0, 56.0], [0.0, 72.0], [26.0, 56.0], [50.0, 16.0], [34.0, 44.0], [0.0, 56.0], [-34.0, 44.0]],
@@ -274,18 +267,22 @@ def build_single_eye(side, gaze_x, gaze_y, blink, sly_squint)
     [cx + s * 18.0, cy - 3.5 + lid_drop],
     [cx - s * 18.0, cy - 0.5 + lid_drop]
   ]
-  eyelid = Studio::Geometry.world_path(lid_pts, smooth: false, closed: true)
-             .colored(FUR_MID)
-             .outlined(INK_BLACK, width: 2.2)
+  eyelid_fill = Studio::Geometry.world_path(lid_pts, smooth: false, closed: true)
+                  .colored(FUR_MID)
+  eyelid_line = Studio::Geometry.world_path(
+    [lid_pts[3], lid_pts[2]], smooth: false, closed: false
+  ).stroke(INK_BLACK, width: 2.8)
+  eyelid = Studio.compose(eyelid_fill, eyelid_line)
 
-  # Expressive angled cartoon brow ridge (left brow arched slightly higher for sly asymmetry)
+  # Sharp, jagged cartoon brow ridge (left brow arched slightly higher for sly asymmetry)
   brow_lift = side.negative? ? -2.2 * sly_squint : 1.8 * sly_squint
   brow_pts = [
-    [cx - s * 18.0, cy - 10.0 + brow_lift],
-    [cx + s * 2.0, cy - 18.0 + brow_lift],
-    [cx + s * 22.0, cy - 14.0 + brow_lift * 0.5],
-    [cx + s * 16.0, cy - 8.5 + brow_lift * 0.5],
-    [cx - s * 14.0, cy - 5.0 + brow_lift]
+    [cx - s * 20.0, cy - 8.0 + brow_lift],
+    [cx - s * 8.0, cy - 15.0 + brow_lift],
+    [cx + s * 2.0, cy - 22.0 + brow_lift],
+    [cx + s * 24.0, cy - 14.0 + brow_lift * 0.5],
+    [cx + s * 16.0, cy - 7.5 + brow_lift * 0.5],
+    [cx - s * 14.0, cy - 4.0 + brow_lift]
   ]
   brow = Studio::Geometry.world_path(brow_pts, smooth: false, closed: true)
            .colored(INK_BLACK)
@@ -295,41 +292,37 @@ end
 
 # Lopsided fangy smirk + animated curled cartoon crimson tongue.
 def build_mouth_and_tongue(tongue_out, t)
-  # Wide lopsided mischievous grin cavity
-  mouth_pts = sample_closed_beziers(
-    [
-      [[-32.0, 26.0], [-14.0, 34.0], [16.0, 32.0], [36.0, 18.0]],
-      [[36.0, 18.0], [28.0, 42.0], [4.0, 48.0], [-20.0, 42.0]],
-      [[-20.0, 42.0], [-28.0, 38.0], [-34.0, 32.0], [-32.0, 26.0]]
-    ],
-    steps_per_segment: 8
-  )
+  # Wide angular jagged grin cavity
+  mouth_pts = [
+    [-34.0, 24.0], [-14.0, 32.0], [16.0, 30.0], [38.0, 16.0],
+    [30.0, 38.0], [12.0, 48.0], [-18.0, 44.0], [-30.0, 36.0]
+  ]
   mouth_cav = Studio::Geometry.world_path(mouth_pts, smooth: false, closed: true)
                 .colored(MOUTH_DARK)
-                .outlined(INK_BLACK, width: 2.8)
+                .stroke(INK_BLACK, width: 3.2)
 
   # Sharp cartoon bone fangs
   fang_l = Studio::Geometry.world_path(
-    [[-22.0, 29.5], [-16.5, 42.5], [-11.5, 31.0]], smooth: false, closed: true
-  ).colored(BONE_BRIGHT).outlined(INK_BLACK, width: 1.6)
+    [[-22.0, 28.5], [-16.5, 44.5], [-11.0, 30.5]], smooth: false, closed: true
+  ).colored(BONE_BRIGHT).stroke(INK_BLACK, width: 2.0)
 
   fang_r = Studio::Geometry.world_path(
-    [[14.0, 28.5], [20.5, 42.0], [25.0, 25.0]], smooth: false, closed: true
-  ).colored(BONE_BRIGHT).outlined(INK_BLACK, width: 1.6)
+    [[14.0, 27.5], [20.5, 44.0], [25.5, 24.0]], smooth: false, closed: true
+  ).colored(BONE_BRIGHT).stroke(INK_BLACK, width: 2.0)
 
   fang_bottom = Studio::Geometry.world_path(
-    [[-4.0, 44.5], [1.5, 34.5], [6.5, 44.0]], smooth: false, closed: true
-  ).colored(BONE_BRIGHT).outlined(INK_BLACK, width: 1.5)
+    [[-4.5, 45.0], [1.5, 33.0], [7.0, 44.5]], smooth: false, closed: true
+  ).colored(BONE_BRIGHT).stroke(INK_BLACK, width: 1.8)
 
-  # Sly smirk corner crease lines
-  crease_l = Studio::Geometry.world_path([[-36.0, 22.0], [-31.0, 28.0]]).stroke(INK_BLACK, width: 2.2)
-  crease_r = Studio::Geometry.world_path([[34.0, 14.0], [39.0, 21.0]]).stroke(INK_BLACK, width: 2.2)
+  # Harsh smirk corner crease slashes
+  crease_l = Studio::Geometry.world_path([[-39.0, 20.0], [-31.0, 27.0]]).stroke(INK_BLACK, width: 2.6)
+  crease_r = Studio::Geometry.world_path([[35.0, 12.0], [42.0, 20.0]]).stroke(INK_BLACK, width: 2.6)
 
   # Animated curled cartoon tongue unfurling from right side of smirk
   tongue = if tongue_out > 0.02
              wag = Math.sin(Studio::Ease::TAU * t * 5.0) * 6.0 * tongue_out
              len = tongue_out
-             p0 = [12.0, 34.0]
+             p0 = [12.0, 36.0]
              p1 = [18.0 + 12.0 * len, 46.0 + 16.0 * len]
              p2 = [26.0 + 20.0 * len + wag, 64.0 + 22.0 * len]
              p3 = [12.0 + 18.0 * len + wag * 1.3, 56.0 + 34.0 * len]
@@ -342,14 +335,14 @@ def build_mouth_and_tongue(tongue_out, t)
              )
              body = Studio::Geometry.world_path(ribbon, smooth: false, closed: true)
                       .colored(CRIMSON)
-                      .outlined(INK_BLACK, width: 2.4)
+                      .stroke(INK_BLACK, width: 2.4)
              center_line = Studio::Geometry.world_path(spine[2..10]).stroke(CRIMSON_HI, width: 1.8).opacity(0.8)
              Studio.compose(body, center_line)
            else
              Asobi.nothing
            end
 
-  Studio.compose(mouth_cav, fang_l, fang_r, fang_bottom, crease_l, crease_r, tongue)
+  Studio.compose(mouth_cav, fang_bottom, tongue, fang_l, fang_r, crease_l, crease_r)
 end
 
 # Heavy iron/crimson collar and swinging tarnished brass Krampus bell.
@@ -360,7 +353,7 @@ def build_collar_and_bell(bell_deg, jingle_alpha)
   ]
   collar = Studio::Geometry.world_path(collar_pts, smooth: false, closed: true)
              .colored(CRIMSON_DEEP)
-             .outlined(INK_BLACK, width: 3.0)
+             .stroke(INK_BLACK, width: 3.4)
   collar_trim = Studio::Geometry.world_path(
     [[-44.0, 107.0], [-20.0, 120.0], [20.0, 120.0], [44.0, 107.0]]
   ).stroke(CRIMSON, width: 2.2).opacity(0.85)
@@ -375,7 +368,7 @@ def build_collar_and_bell(bell_deg, jingle_alpha)
 
   bell_local = Studio.compose(
     ring(6.5, 2.6).colored(BRASS_SHADE).move(down: 4.0),
-    circle(20.0).colored(BRASS_MAIN).outlined(INK_BLACK, width: 3.0).move(down: 22.0),
+    circle(20.0).colored(BRASS_MAIN).stroke(INK_BLACK, width: 3.0).move(down: 22.0),
     bell_shade,
     bell_hi,
     # Classic sleigh-bell keyhole slit
@@ -465,12 +458,12 @@ Studio.sketch(
   seed:          SEED,
   controls:      false,
   canvas_effect: Studio::Effects.risograph(
-    misregistration: 0.48,
-    grain:           0.14,
-    ink_bleed:       0.28,
+    misregistration: 0.65,
+    grain:           0.28,
+    ink_bleed:       0.45,
     stock:           :newsprint,
     paper_aging:     0.34,
-    boil:            3,
+    boil:            7,
     seed:            SEED
   )
 ) do |_stage|
