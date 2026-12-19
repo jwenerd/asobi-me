@@ -6,7 +6,7 @@
 - **Status**: Active
 
 ## Concept
-The third piece in the cabin-morning risograph zine triptych alongside `ceramic-coffee-mug` and `102-small-potted-fern`. Framed in a three-quarter hero view on warm newsprint stock, a classic rounded ceramic teapot — speckled cream upper dome, wavy burnt-sienna glaze break, forest-green lower belly, domed lid with a round knob, curved S-spout on the left, and hollow 3/4 ear handle on the right — rests directly on a halftone tabletop with delicate ribbons of steam curling upward from the spout tip into the sunlit portrait space.
+The third piece in the cabin-morning risograph zine triptych alongside `104-ceramic-coffee-mug` and `102-small-potted-fern`. Framed in a three-quarter hero view on warm newsprint stock, a classic rounded ceramic teapot — speckled cream upper dome, wavy burnt-sienna glaze break, forest-green lower belly, domed lid with a round knob, curved S-spout on the left, and hollow 3/4 ear handle on the right — rests directly on a halftone tabletop with delicate ribbons of steam curling upward from the spout tip into the sunlit portrait space.
 
 ## Visual Direction
 - **Palette**: Exact earthy cabin-morning risograph ink palette matching the series — forest green (`#214E3D` / `#16362A` / `#3F6F5B`), burnt sienna (`#B9522B` / `#8A3416` / `#D47A53`), espresso (`#2C241E`), and warm cream highlights (`#F6F0E2`) on newsprint stock (`#EFE7D6`).
@@ -55,7 +55,7 @@ The third piece in the cabin-morning risograph zine triptych alongside `ceramic-
 - [ ] Recorded video -> MP4 / GIF (`bin/convert-video <file.webm> --mp4 --gif`)
 
 ## Notes & Iterations
-- Spec created via `grill-me` as the third piece in the cabin-morning risograph zine triptych alongside `ceramic-coffee-mug` and `102-small-potted-fern`.
+- Spec created via `grill-me` as the third piece in the cabin-morning risograph zine triptych alongside `104-ceramic-coffee-mug` and `102-small-potted-fern`.
 - v1: Built `:reel` (`270×480`) risograph zine poster matching the cabin-morning triptych — plump rounded dipped stoneware teapot resting directly on the halftone tabletop (curved 3/4 raw-clay foot ring + contact shadow), curved left S-spout with oval beveled opening, true hollow 3/4 ear handle with wall attachment fillets, domed ceramic lid with round burnt-sienna knob, four curling steam ribbons rising from the spout tip (+ subtle lid wisp), and clustered sunlit dust motes on an `8.0s` seamless loop. Passed `bin/rubocop` (0 offenses) and `bin/export` (`--at 2` and primary).
 - v2: Anchored the spout steam ribbons directly at the oval opening with an angled leftward puff (`spout_kick:`), seated the delicate lid wisp cleanly at the right lid rim groove, aligned the spout's burnt-sienna glaze dip at `y = 77` with the belly dip line, deepened the lid groove shadow (`lid_ao`), and softened/clustered dust motes gracefully around the rising steam beam.
 - v3: Removed occluded back arcs from `neck_rim`, `lid_groove`, and `knob_collar` (drawing visible front-facing arcs only) and split the dome outline behind the knob so `Studio::Effects.risograph` multiply blending never X-rays hidden lines through the cream lid or knob.

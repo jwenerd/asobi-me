@@ -6,10 +6,10 @@
 - **Status**: Active
 
 ## Concept
-A quiet cabin-morning botanical still life printed like an indie risograph zine on warm newsprint stock, designed as a companion piece to `ceramic-coffee-mug`. Set in a three-quarter hero view on a halftone tabletop, a matching dipped stoneware planter (speckled cream upper band, wavy forest-green lower glaze, and raw burnt-sienna foot seated on a shallow drip saucer) cradles airy Boston-style fern fronds that arch gracefully upward into the sunlit portrait frame, swaying in a soft morning breeze.
+A quiet cabin-morning botanical still life printed like an indie risograph zine on warm newsprint stock, designed as a companion piece to `104-ceramic-coffee-mug`. Set in a three-quarter hero view on a halftone tabletop, a matching dipped stoneware planter (speckled cream upper band, wavy forest-green lower glaze, and raw burnt-sienna foot seated on a shallow drip saucer) cradles airy Boston-style fern fronds that arch gracefully upward into the sunlit portrait frame, swaying in a soft morning breeze.
 
 ## Visual Direction
-- **Palette**: Same earthy cabin-morning risograph ink palette as `ceramic-coffee-mug` — forest green (`#214E3D` / `#16362A` / `#3F6F5B`), burnt sienna (`#B9522B` / `#8A3416` / `#D47A53`), espresso soil (`#2C241E`), and warm cream highlights (`#F6F0E2`) on newsprint stock (`#EFE7D6`).
+- **Palette**: Same earthy cabin-morning risograph ink palette as `104-ceramic-coffee-mug` — forest green (`#214E3D` / `#16362A` / `#3F6F5B`), burnt sienna (`#B9522B` / `#8A3416` / `#D47A53`), espresso soil (`#2C241E`), and warm cream highlights (`#F6F0E2`) on newsprint stock (`#EFE7D6`).
 - **Background**: `Studio::Effects.risograph` with `stock: :newsprint` (`#EFE7D6`)
 - **Canvas / Paper**: `[270, 480]` (`:reel`, 4× = `1080×1920`)
 - **Texture / Effects**: `Studio::Effects.risograph(misregistration: 0.45, grain: 0.65, ink_bleed: 0.30, stock: :newsprint, paper_aging: 0.26, boil: 3)` plus selective `Studio::Materials.halftone` shading on the tabletop, diagonal window beams, cast shadow, and right shadow side of the dipped glaze.
@@ -42,7 +42,7 @@ A quiet cabin-morning botanical still life printed like an indie risograph zine 
 - **Frame budget**: `8.0 * 30 = 240` frames (`<= 900` frames).
 - **Visual QA checkpoints**:
   - Keyframe inspection: `bin/export 102-small-potted-fern --at 2 --force` and primary `bin/export 102-small-potted-fern --force`
-  - Framing & safe zones: fronds stay cleanly inside the `248×458` poster border; balanced vertical silhouette matching `ceramic-coffee-mug`
+  - Framing & safe zones: fronds stay cleanly inside the `248×458` poster border; balanced vertical silhouette matching `104-ceramic-coffee-mug`
   - Contrast & effects: crisp ink legibility across the overlapping fronds and speckled cream pot; halftone shadow strictly inside the right border
   - Loop seam: periodic `Studio::Ease::TAU * t` phase wraps cleanly between `t = 1` and `t = 0`
 
@@ -52,5 +52,5 @@ A quiet cabin-morning botanical still life printed like an indie risograph zine 
 - [ ] Recorded video -> MP4 / GIF (`bin/convert-video <file.webm> --mp4 --gif`)
 
 ## Notes & Iterations
-- Spec created via `sketch-grill` as a companion piece to `sketches/ceramic-coffee-mug/`.
+- Spec created via `sketch-grill` as a companion piece to `sketches/104-ceramic-coffee-mug/`.
 - v1: Built companion `:reel` (`270×480`) risograph zine poster in the exact forest-green / burnt-sienna / espresso / cream palette on `:newsprint` stock with matching dipped stoneware planter, curved 3/4 foot ring seated in a drip saucer, potting soil pebbles, 7 arching Boston-style fern fronds (3 muted back + 4 crisp front) with paired tapered leaflets swaying on an `8.0s` seamless morning-breeze loop, halftone tabletop/cast shadow, dappled fern shadow accents, and clustered sunlit dust motes.
