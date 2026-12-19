@@ -5,7 +5,7 @@ require_relative "../../lib/studio"
 SEED         = 1943
 LOOP_SECONDS = 8.0
 
-# Earthy cabin-morning risograph ink palette (matching ceramic-coffee-mug)
+# Earthy cabin-morning risograph ink palette (matching 104-ceramic-coffee-mug)
 INK_PAPER       = "#EFE7D6"
 INK_CREAM       = "#F6F0E2"
 INK_GREEN       = "#214E3D"
@@ -203,7 +203,7 @@ def build_pot_body(rng)
     41.5, 11.2, center: [POT_CX, base_top_y], start_deg: 180, end_deg: 0, steps: 22
   )
 
-  # Smooth cubic-bezier lower belly transitions matching ceramic-coffee-mug
+  # Smooth cubic-bezier lower belly transitions matching 104-ceramic-coffee-mug
   left_curve = (0..10).map do |i|
     Studio::Geometry.cubic_point(
       [POT_CX - 57.0, 82.0],

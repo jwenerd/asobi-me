@@ -1,6 +1,7 @@
-# Ceramic Coffee Mug
+# 104 — Ceramic Coffee Mug
 
-- **Slug**: `ceramic-coffee-mug`
+- **Slug**: `104-ceramic-coffee-mug`
+- **Collections**: Editorial, Culinary
 - **Created**: 2026-12-19
 - **Status**: Active
 
@@ -36,8 +37,8 @@ A cozy cabin-morning still life printed like an indie risograph zine on warm new
 - **Visual QA checkpoints**: framing/margins, palette contrast, loop seam, and `--at 2` keyframe export.
 
 ## Export Targets
-- [x] Standalone HTML (`bin/export ceramic-coffee-mug`)
-- [x] Static SVG keyframe (`bin/export ceramic-coffee-mug --at 2`)
+- [x] Standalone HTML (`bin/export 104-ceramic-coffee-mug`)
+- [x] Static SVG keyframe (`bin/export 104-ceramic-coffee-mug --at 2`)
 - [ ] Recorded video -> MP4 / GIF (`bin/convert-video <file.webm> --mp4 --gif`)
 
 ## Notes & Iterations

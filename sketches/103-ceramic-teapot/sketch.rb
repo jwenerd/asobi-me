@@ -5,7 +5,7 @@ require_relative "../../lib/studio"
 SEED         = 1944
 LOOP_SECONDS = 8.0
 
-# Earthy cabin-morning risograph ink palette (matching ceramic-coffee-mug & 102-small-potted-fern)
+# Earthy cabin-morning risograph ink palette (matching 104-ceramic-coffee-mug & 102-small-potted-fern)
 INK_PAPER       = "#EFE7D6"
 INK_CREAM       = "#F6F0E2"
 INK_GREEN       = "#214E3D"
@@ -149,7 +149,7 @@ def build_cast_shadow(t)
 end
 
 def build_handle
-  # Slightly-above 3/4 ear profile matching ceramic-coffee-mug (100% hollow loop)
+  # Slightly-above 3/4 ear profile matching 104-ceramic-coffee-mug (100% hollow loop)
   midline = (0..20).map do |i|
     Studio::Geometry.cubic_point(
       [POT_CX + 46.0, 52.0],
