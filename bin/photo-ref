@@ -1,0 +1,91 @@
+#!/usr/bin/env node
+// Photo-to-Sketch measurement & onion-skin alignment CLI (drives local headless Chrome).
+
+import path from "node:path";
+import { analyzePhoto, comparePhotoSvg } from "../lib/studio/photo_ref.mjs";
+
+function printHelp() {
+  console.log(`Usage:
+  bin/photo-ref analyze <photo> --out <dir> [--paper 480,270] [--scale 4] [--grid 40] [--subgrid 10] [--samples <json>]
+  bin/photo-ref compare <photo> <svg> --out <dir> [--tag massing] [--paper 480,270] [--scale 4] [--opacity 0.5]`);
+}
+
+function parseArgs(argv) {
+  const positionals = [];
+  const flags = {};
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "-h" || arg === "--help") {
+      flags.help = true;
+    } else if (arg.startsWith("--")) {
+      const key = arg.slice(2);
+      const val = argv[i + 1];
+      if (val === undefined || val.startsWith("--")) {
+        throw new Error(`Missing value for flag --${key}`);
+      }
+      flags[key] = val;
+      i++;
+    } else {
+      positionals.push(arg);
+    }
+  }
+  return { positionals, flags };
+}
+
+function parsePaper(str) {
+  if (!str) return [480, 270];
+  const parts = str.split(",").map((p) => Number(p.trim()));
+  if (parts.length !== 2 || parts.some((n) => !Number.isFinite(n) || n <= 0)) {
+    throw new Error(`Invalid --paper value "${str}". Expected W,H (e.g. 480,270).`);
+  }
+  return /** @type {[number, number]} */ (parts);
+}
+
+async function main() {
+  const { positionals, flags } = parseArgs(process.argv.slice(2));
+  if (flags.help || positionals.length === 0) {
+    printHelp();
+    process.exit(flags.help ? 0 : 1);
+  }
+
+  const command = positionals[0];
+  const outDir = flags.out ? path.resolve(flags.out) : null;
+  if (!outDir) {
+    throw new Error("Missing required --out <dir> flag.");
+  }
+  const paper = parsePaper(flags.paper);
+  const scale = flags.scale ? Number(flags.scale) : 4;
+
+  if (command === "analyze") {
+    const photoPath = positionals[1];
+    if (!photoPath) throw new Error("analyze requires <photo>.");
+    const grid = flags.grid ? Number(flags.grid) : 40;
+    const subgrid = flags.subgrid ? Number(flags.subgrid) : 10;
+    const samplesPath = flags.samples || null;
+
+    const result = await analyzePhoto({ photoPath, outDir, paper, scale, grid, subgrid, samplesPath });
+    console.log(`Analyzed ${photoPath} (${result.meta.source.join("x")} -> ${result.meta.output.join("x")}):`);
+    for (const [key, p] of Object.entries(result.files)) {
+      console.log(`  ${key}: ${p}`);
+    }
+  } else if (command === "compare") {
+    const photoPath = positionals[1];
+    const svgPath = positionals[2];
+    if (!photoPath || !svgPath) throw new Error("compare requires <photo> <svg>.");
+    const tag = flags.tag || "check";
+    const opacity = flags.opacity ? Number(flags.opacity) : 0.5;
+
+    const result = await comparePhotoSvg({ photoPath, svgPath, outDir, tag, paper, scale, opacity });
+    console.log(`Compared ${svgPath} against ${photoPath} (tag=${tag}, opacity=${opacity}):`);
+    for (const [key, p] of Object.entries(result.files)) {
+      console.log(`  ${key}: ${p}`);
+    }
+  } else {
+    throw new Error(`Unknown command: ${command}`);
+  }
+}
+
+main().catch((err) => {
+  console.error(err.message || err);
+  process.exit(1);
+});

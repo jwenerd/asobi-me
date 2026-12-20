@@ -11,7 +11,8 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 1. Read `.agents/skills/asobi/SKILL.md` for the full 78-word `asobi` API vocabulary and critical gotchas.
 2. When ideating, planning, or writing a new spec from a rough or detailed idea, use `.agents/skills/sketch-grill/SKILL.md` to produce `sketches/<NN>-<slug>/SPEC.md`.
 3. When building `sketch.rb` from `SPEC.md` or iterating (`v2`/`v3`) on an existing sketch, use `.agents/skills/sketch-build/SKILL.md` (lint, headless export, opt-in browser visual QA, and `SPEC.md` sync).
-4. Follow the studio structure and conventions documented in `PROJECT_SPEC.md`.
+4. When adapting a real photograph into a realistic vector drawing or subtle ambient loop, use `.agents/skills/photo-to-sketch/SKILL.md` (with `bin/photo-ref` for gridded coordinate analysis, notan/edge studies, empirical palette sampling, and onion-skin SVG alignment).
+5. Follow the studio structure and conventions documented in `PROJECT_SPEC.md`.
 
 ## Before Writing or Editing Sequences
 1. Read `.agents/skills/studio-sequences/SKILL.md` for the `Studio::Sequence` contracts (`Stage`, 3-tier `Scene`, `Element`, `Ease`, `Timeline`, and built-in transitions).
@@ -35,6 +36,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Build sequence HTML preview (headless-safe): `bin/preview-sequence <slug> --no-open` (supports `--force`)
 - Render sequence MP4 video: `bin/render-sequence <slug>` (supports `--force`, `--repeat N`, `--out PATH`; requires Node `>= 22`, Google Chrome/Chromium or `CHROME_BIN`, and `ffmpeg`)
 - Fetch a Google Font (`.ttf`) into `assets/fonts/`: `bin/fetch-font "<Family>" [--weight 400..900] [--italic] [--list]`
+- Analyze photo / compare SVG alignment: `bin/photo-ref analyze <photo> --out <dir> [--paper W,H] [--scale S] [--samples <json>]` | `bin/photo-ref compare <photo> <svg> --out <dir> [--tag NAME]`
 - List sequences: `bundle exec rake sequences`
 - Run studio test suites: `bundle exec rake test` (or `ruby test/sequence_test.rb && ruby test/sketch_stage_test.rb`)
 
