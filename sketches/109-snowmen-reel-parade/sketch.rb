@@ -43,7 +43,7 @@ module SnowmenReelParade
     { name: :pink_blue,    hat: "#e59cb9", band: "#2860aa", hero: :high_kick }
   ].freeze
 
-  # Classic 5-stage Grateful Dead Marching Bears strut cycle (from 109-marching-snowmen-strut).
+  # Classic 5-stage Grateful Dead Marching Bears strut cycle (from 108-marching-snowmen-strut).
   STRUT_POSES = [
     {
       hop: -8.5, sx: 0.99, sy: 1.01,

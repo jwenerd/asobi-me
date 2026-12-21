@@ -1,6 +1,6 @@
-# Marching Snowmen
+# 107 — Marching Snowmen
 
-- **Slug**: `108-marching-snowmen`
+- **Slug**: `107-marching-snowmen`
 - **Collections**: `Illustration`, `Characters`, `Holiday`
 - **Created**: 2026-12-20
 - **Status**: Active
@@ -51,9 +51,9 @@ A clean-vector animated homage to the Grateful Dead Marching Bears reimagined as
   - `t = 4.5s` (hat settled back down, wave continues)
 
 ## Export Targets
-- [x] Standalone HTML (`bin/export 108-marching-snowmen`)
-- [x] Static SVG keyframe (`bin/export 108-marching-snowmen --at 0`)
-- [x] Hero hat-tip keyframe (`bin/export 108-marching-snowmen --at 3`)
+- [x] Standalone HTML (`bin/export 107-marching-snowmen`)
+- [x] Static SVG keyframe (`bin/export 107-marching-snowmen --at 0`)
+- [x] Hero hat-tip keyframe (`bin/export 107-marching-snowmen --at 3`)
 
 ## Notes & Iterations
 - Initial scaffold created from GitHub issue #157 locked direction and reference SVG (`604×230`).

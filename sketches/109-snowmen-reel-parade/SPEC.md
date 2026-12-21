@@ -1,12 +1,12 @@
-# 110 — Snowmen Reel Parade
+# 109 — Snowmen Reel Parade
 
-- **Slug**: `110-snowmen-reel-parade`
+- **Slug**: `109-snowmen-reel-parade`
 - **Collections**: Illustration, Characters, Holiday
 - **Created**: 2026-12-20
 - **Status**: Active
 
 ## Concept
-A vertical `9:16` Instagram Reel conveyor-belt parade featuring the five Grateful Dead Marching Bears-inspired snowmen from `108-marching-snowmen` and `109-marching-snowmen-strut`. Scaled up ~2× to command the narrow portrait frame with generous Reel safe-zone margins, each snowman struts in from the left using `109`'s v3 refined hand-inked style, holds center stage to deliver its own signature hero moment (double wave, double hip-kick shimmy, IK hat-tip "hello", deep forward bow, and high-kick bear apex), and marches seamlessly off the right edge as the next colorway enters over a softly shifting OKLab sage-teal backdrop.
+A vertical `9:16` Instagram Reel conveyor-belt parade featuring the five Grateful Dead Marching Bears-inspired snowmen from `107-marching-snowmen` and `108-marching-snowmen-strut`. Scaled up ~2× to command the narrow portrait frame with generous Reel safe-zone margins, each snowman struts in from the left using `108`'s v3 refined hand-inked style, holds center stage to deliver its own signature hero moment (double wave, double hip-kick shimmy, IK hat-tip "hello", deep forward bow, and high-kick bear apex), and marches seamlessly off the right edge as the next colorway enters over a softly shifting OKLab sage-teal backdrop.
 
 ## Visual Direction
 - **Palette** (preserved from the issue #157 reference SVG, plus subtle OKLab backdrop tints per solo):
@@ -24,13 +24,13 @@ A vertical `9:16` Instagram Reel conveyor-belt parade featuring the five Gratefu
     5. **Pink** hat (`#e59cb9`) · **Blue** collar/band (`#2860aa`) — backdrop `#a6aeb5` (dusty sage-lavender)
 - **Background**: Full-bleed OKLab-interpolated backdrop (`Studio::Color.lerp` / `sample`) cycling seamlessly through the 5 muted sage tones across the 16-second loop — zero hard cuts.
 - **Canvas / Paper**: `[270, 480]` (`9:16` Instagram Reel portrait; 4× = `1080×1920`). Ground line anchored around `y = +82` (~67% down from the top edge) so the bottom ~25% stays clear for Reel captions/audio bars and the lifted hat-tip sits comfortably inside the upper-middle safe zone.
-- **Texture / Effects**: `109`'s v3 refined hand-inked style — subtle vertex line boil (`amp: 0.28` outer, `0.26` snowballs, `0.24` collar, `0.22` hat) stepped at ~6 fps (`hold_frames: 5`, deterministic across `480` frames), asymmetric whipping collars layered **behind** rounded chins, and outward-popping landing snow puffs.
+- **Texture / Effects**: `108`'s v3 refined hand-inked style — subtle vertex line boil (`amp: 0.28` outer, `0.26` snowballs, `0.24` collar, `0.22` hat) stepped at ~6 fps (`hold_frames: 5`, deterministic across `480` frames), asymmetric whipping collars layered **behind** rounded chins, and outward-popping landing snow puffs.
 
 ## Motion / Object-to-Art Design
 - **Core primitives / Ruby classes**:
   - `Studio.sketch(preset: :reel, paper: [270, 480], on: "#a0b4b2", seed: 110)`
   - `Studio::Color.sample` / `lerp` (`space: :oklab`) for full-bleed seamless backdrop crossfades
-  - Periodic 5-stage `STRUT_POSES` table + `boil_points` + analytic two-bone IK helper adapted from `109-marching-snowmen-strut`
+  - Periodic 5-stage `STRUT_POSES` table + `boil_points` + analytic two-bone IK helper adapted from `108-marching-snowmen-strut`
   - `Studio::Ease.window` / `lerp_angle` for smooth conveyor deceleration/acceleration and each snowman's signature hero moment envelope
 - **Layers / Systems**:
   - **Dynamic full-bleed backdrop**: seamless OKLab sage-hue rect filling `[270, 480]` behind the entire world
@@ -56,7 +56,7 @@ A vertical `9:16` Instagram Reel conveyor-belt parade featuring the five Gratefu
   3. Ground contact shadows + downbeat landing snow puffs
   4. Active conveyor snowman(men) rendered at `~2.0×` scale (back arm → bottom snowball → torso → whipping collar → head & shifting face → delayed-bounce hat → front arm)
   5. Sparse looping foreground snow specks
-- **Architecture & determinism**: `::Random.new(110)` for snow particles; `hold_frames: 5` stepped boil (`480 / 5 = 96` ticks, `96 % 4 == 0` for exact seamless loop wrap); zero `rand`/`srand`; leaves `108-marching-snowmen/` and `109-marching-snowmen-strut/` completely untouched.
+- **Architecture & determinism**: `::Random.new(110)` for snow particles; `hold_frames: 5` stepped boil (`480 / 5 = 96` ticks, `96 % 4 == 0` for exact seamless loop wrap); zero `rand`/`srand`; leaves `107-marching-snowmen/` and `108-marching-snowmen-strut/` completely untouched.
 - **Frame budget**: `16.0 * 30 = 480` frames (well under 900-frame limit).
 - **Visual QA checkpoints**:
   - Keyframe inspection at each of the 5 center hero peaks:
@@ -70,11 +70,11 @@ A vertical `9:16` Instagram Reel conveyor-belt parade featuring the five Gratefu
   - Collar-behind-head seating & line-boil balance across all 5 scaled-up solos
 
 ## Export Targets
-- [x] Standalone HTML (`bin/export 110-snowmen-reel-parade`)
-- [x] Static SVG keyframe (`bin/export 110-snowmen-reel-parade --at 8.0`)
+- [x] Standalone HTML (`bin/export 109-snowmen-reel-parade`)
+- [x] Static SVG keyframe (`bin/export 109-snowmen-reel-parade --at 8.0`)
 - [ ] Optional MP4/GIF recording (`bin/convert-video <file.webm> --mp4 --gif`)
 
 ## Notes & Iterations
-- Spec created via `sketch-grill` as a brand new `9:16` Reel conveyor parade sketch (leaving `108-marching-snowmen/` and `109-marching-snowmen-strut/` unaltered), reusing `109`'s v3 refined hand-inked style, subtle ~6 fps line boil, collar-behind-head layering, and landing snow puffs with 5 unique center-stage hero moments and seamless OKLab backdrop shifts.
+- Spec created via `sketch-grill` as a brand new `9:16` Reel conveyor parade sketch (leaving `107-marching-snowmen/` and `108-marching-snowmen-strut/` unaltered), reusing `108`'s v3 refined hand-inked style, subtle ~6 fps line boil, collar-behind-head layering, and landing snow puffs with 5 unique center-stage hero moments and seamless OKLab backdrop shifts.
 - **v1**: Implemented `sketch.rb` with `16.0s` (480 frames @ 30 fps) seamless conveyor parade on `[270, 480]`, `1.92×` solo scale, OKLab-interpolated sage backdrops, 5-stage bear strut, subtle ~6 fps boil (`hold_frames: 5`, `amp: 0.28`), and 5 signature hero beats (`:double_wave`, `:hip_kick`, `:hat_tip`, `:bow`, `:high_kick`). Passed RuboCop and rasterized all 5 hero peaks + `3.20s` handoff frame.
 - **v2**: Visual QA caught adjacent `1.92×` snowmen overlapping across center during the `3.20s` handoff — tightened `SLOT_HALF_SPAN` (`0.145 → 0.118`) and bumped `OFFSCREEN_X` (`235 → 248`) so the outgoing snowman clears cleanly to the right as the incoming snowman peeks in from the left. Re-verified `3.20s` rasterization and refreshed primary export.
