@@ -69,6 +69,8 @@ asobi-me/
 │       ├── ease.rb            # Studio::Ease (easing curves, lerp_angle, periodic_pulse, window, stepped_state)
 │       ├── geometry.rb        # Studio::Geometry (world_path, capsules/ribbons, arcs, polar/rotate, Beziers, path commands)
 │       ├── layout.rb          # Studio::Layout (positions, grid, stratified_grid, min_distance_sample)
+│       ├── voxel.rb           # Studio::Voxel 3D orthographic/perspective voxel & solid engine
+│       ├── voxel/             # Camera, FaceProjector, Scene (AABB sort, pixel_art, single-path strokes)
 │       ├── stage.rb           # Shared immutable Studio::Stage base class & format presets
 │       ├── sketch.rb          # Studio::Sketch::Stage & Studio.sketch DSL wrapper
 │       ├── exporter.rb        # Headless Asobi::Sketch evaluator & SHA256-cached exporter
@@ -111,7 +113,7 @@ asobi-me/
 0. **Explore & Seed (`studio-ideas`, optional)** — Riff on broad creative worlds (`ideas/concepts/`), spin out future sketch or sequence seeds (`ideas/sketches/`, `ideas/sequences/`), and capture enabling studio capabilities (`ideas/technical/`). When a technical proposal ships, run `idea-cleanup` to promote lasting rules here, move the finished proposal into `ideas/archive/`, and flip waiting seeds to `Ready to Grill`.
 1. **Spec (`sketch-grill` / `sequence-grill` or manual)** — Invoke `sketch-grill` (or `sequence-grill`) to turn a fresh spark or an `ideas/` seed into a build-ready `sketches/<NN>-<slug>/SPEC.md` (or `sequences/<NN>-<slug>/SPEC.md`), or scaffold manually via `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic]` (`bundle exec rake "new[<slug>,<type>,<preset>]"`). Fill out `SPEC.md` with the concept, mood/palette, motion/reactivity rules, build plan, and target outputs.
 2. **Build & Live Code (`sketch-build` + `bin/live`)** — Hand off `SPEC.md` to the `sketch-build` skill (which writes/iterates `sketch.rb`, passes `bin/rubocop` and `bin/export`, runs browser visual QA, and syncs `SPEC.md`), or run `bin/live <slug>` to save edits to `sketches/<slug>/sketch.rb` with instant browser reload without resetting motion phase or restarting audio.
-3. **Extract Reusable Primitives (Rule of Two)** — Reuse existing helpers in `lib/studio/` (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Palettes`, and `Stage` shortcuts) before adding local helpers. When a general math, color, curve, or layout primitive appears in a second sketch/sequence (with no sketch-specific constants or subject-specific artwork), propose promoting it into `lib/studio/` at hand-back for user approval.
+3. **Extract Reusable Primitives (Rule of Two)** — Reuse existing helpers in `lib/studio/` (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Voxel`, `Studio::Palettes`, and `Stage` shortcuts) before adding local helpers. When a general math, color, curve, or layout primitive appears in a second sketch/sequence (with no sketch-specific constants or subject-specific artwork), propose promoting it into `lib/studio/` at hand-back for user approval.
 4. **Export (Cached)** — Run `bin/export <slug>` (or `bin/export` for all sketches) to produce:
    - `.svg` for static art (and keyframe `.svg` snapshots of motions via `--at <seconds>`),
    - standalone `.html` for looping/interactive/audio-carrying motions.

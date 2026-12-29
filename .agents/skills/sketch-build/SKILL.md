@@ -19,7 +19,7 @@ Implement or iterate on `sketches/<slug>/sketch.rb` from `sketches/<slug>/SPEC.m
 
 ## Step 1 — Pre-Flight & Contract Check
 
-1. Read `sketches/<slug>/SPEC.md`, `.agents/skills/asobi/SKILL.md`, and check the Shared Primitives Catalog in `AGENTS.md` (`lib/studio/palettes.rb`, `fonts.rb`, `typography.rb`, `ease.rb`, `color.rb`, `geometry.rb`, `layout.rb`, `Studio.compose`) plus the current `sketch.rb` if iterating or the parent sketch if `SPEC.md` branches from another piece.
+1. Read `sketches/<slug>/SPEC.md`, `.agents/skills/asobi/SKILL.md`, and check the Shared Primitives Catalog in `AGENTS.md` (`lib/studio/palettes.rb`, `fonts.rb`, `typography.rb`, `ease.rb`, `color.rb`, `geometry.rb`, `layout.rb`, `voxel.rb`, `Studio.compose`) plus the current `sketch.rb` if iterating or the parent sketch if `SPEC.md` branches from another piece.
 2. Validate feasibility and fetch any missing assets before writing code:
    - **Fonts**: If `SPEC.md` specifies a font role or Google Font family/weight not yet present in `assets/fonts/`, download its static `.ttf` from Google Fonts via `bin/fetch-font "<Family>" --weight <W>` (and verify with `bin/fetch-font --list`) so it commits with the piece and renders 100% offline.
    - Frame budget: `duration * 30 <= 900` frames for a single `Asobi::Reel`.
@@ -42,6 +42,7 @@ Follow all studio Ruby conventions and custom `Studio/*` RuboCop cops (`.rubocop
   - *Timing windows & stepped cadence*: use `Studio::Ease.window` for rise-hold-fall beats (blinks, pop-ins, pauses), `:in_out_sine` for soft sine easing, and `Ease.frame_index` / `stepped_state` for quantized harsh-noise or 10 fps line-boil tables.
   - *Arcs, paths & limbs*: use `Geometry.arc_points` for open arcs, `Geometry.ellipse_points` for closed polygons (avoids duplicate seam vertices), `Geometry.cubic_point` / `cubic_tangent` for travel along a Bézier, `Geometry.tapered_capsule` or `tapered_ribbon(..., caps: :end | :both)` for rounded limbs/arms, and `Geometry.sample_path_commands` for SVG/Asobi command arrays.
   - *Palette blending*: use `Studio::Color.lerp_palette` when interpolating Hash or Array palettes.
+  - *3D / Voxels*: use `Studio::Voxel` (`camera`, `tones` / `Studio::Color.ramp`, `scene`, `set`/`voxel`, `box`, `slab`, `pillar`, `wedge`, `prism`, `quad`, `box_decal`, `face_projector`, `billboard`, `ground_shadow`, `pixel_art`, `with_offset`, `merge`) for isometric/perspective dioramas, variable-size solids, and extruded pixel art instead of hand-rolling 3D projection or sorting.
 - **Path anchoring**: `Asobi.path` auto-centers at `[0, 0]`; position paths explicitly with `.move(...)`.
 - **Typography**: Use `Studio::Typography` (`shape`, `text`, `glyphs`, `sample_points`) with local `assets/fonts/` (`font: :cute` or any fetched family/stem) so styled or animated letters convert into deterministic `Asobi::Path` outlines and `(cx, cy)`-centered `local_art` rather than relying on system fonts or external URLs.
 - **Formatting**: double-quoted strings, Ruby 3.4 shorthand hash syntax (`key:`), max 120 characters per line.
