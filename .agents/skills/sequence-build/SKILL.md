@@ -18,7 +18,7 @@ Implement or iterate on `sequences/<slug>/` from `sequences/<slug>/SPEC.md`, ver
 
 ## Step 1 — Pre-Flight & Contract Check
 
-1. Read `sequences/<slug>/SPEC.md`, `.agents/skills/studio-sequences/SKILL.md`, `.agents/skills/asobi/SKILL.md`, and the Shared Primitives Catalog in `AGENTS.md` (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Palettes`, `Studio::Fonts`, `Studio::Typography`), plus existing sequence files if iterating.
+1. Read `sequences/<slug>/SPEC.md`, `.agents/skills/studio-sequences/SKILL.md`, `.agents/skills/asobi/SKILL.md`, and the Shared Primitives Catalog in `AGENTS.md` (`Studio.compose`, `Studio::Ease`, `Studio::Color`, `Studio::Geometry`, `Studio::Layout`, `Studio::Voxel`, `Studio::Palettes`, `Studio::Fonts`, `Studio::Typography`), plus existing sequence files if iterating.
 2. Validate feasibility and fetch any missing assets before writing code:
    - **Fonts**: If `SPEC.md` specifies a font role or Google Font family/weight not yet in `assets/fonts/`, download its static `.ttf` via `bin/fetch-font "<Family>" --weight <W>` so it commits with the sequence and renders identically in `preview.html` and Headless Chrome MP4s.
    - Stage preset (`:reel`, `:widescreen`, `:square`, `:landscape`, `:classic`) or explicit `preset: nil, paper: [w, h], scale: s` matches `SPEC.md`.
@@ -56,6 +56,7 @@ Follow all studio Ruby conventions, `Studio::Sequence` contracts, and `.rubocop.
     - Use `Studio::Color.lerp_palette` inside custom transition bridges to blend shared-world palette Hashes or Arrays in OKLab space.
     - Use `Studio::Ease.lerp_angle` for shortest-arc angle morphs, `Ease.window` for rise-hold-fall gestures (blinks, pop-ins), `:in_out_sine` for soft sine curves, and `Ease.frame_index` / `stepped_state` for quantized boil/noise tables.
     - Use `Studio::Geometry` (`deg_to_rad`, `polar_point`, `rotate_point`, `rotate_points`, `arc_points`, `ellipse_points`, `cubic_point`, `cubic_tangent`, `tapered_capsule`, `tapered_ribbon(..., caps:)`, `sample_path_commands`) instead of reinventing point loops or manual end-cap circles.
+    - Use `Studio::Voxel` for 3D orthographic/perspective voxel grids, variable-size solids (`box`, `slab`, `pillar`, `wedge`, `prism`), `face_projector`, `billboard`, `pixel_art` extrusions, and exact AABB topological occlusion sorting.
 - **Formatting**: Double-quoted strings (`"`), Ruby 3.4 shorthand hash syntax (`key:`), max 120 characters per line.
 
 ## Step 3 — Lint, Test & Headless Export

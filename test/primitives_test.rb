@@ -281,6 +281,10 @@ class PrimitivesTest < Minitest::Test
       lib/studio/ease.rb
       lib/studio/geometry.rb
       lib/studio/layout.rb
+      lib/studio/voxel.rb
+      lib/studio/voxel/camera.rb
+      lib/studio/voxel/face_projector.rb
+      lib/studio/voxel/scene.rb
       lib/studio/palettes.rb
       lib/studio/stage.rb
     ].each do |expected|
