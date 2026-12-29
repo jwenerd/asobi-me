@@ -208,13 +208,13 @@ module GardenLeekParallax
         [-38.0, 16.0, 0.96], [108.0, 18.0, 0.88], [158.0, 12.0, 1.12], [222.0, 21.0, 0.94]
       ].map do |cx, cy, sc|
         mound = Studio.compose(
-          Asobi.ellipse(38.0, 24.0).colored(TREE_SHADE).move(right: cx + 4.0, down: cy + 2.0),
-          Asobi.circle(13.0).colored(TREE_FAR).move(right: cx - 10.0, down: cy + 1.0),
-          Asobi.ellipse(26.0, 28.0).colored(TREE_FAR).move(right: cx, down: cy - 3.0),
-          Asobi.circle(11.0).colored(TREE_FAR).move(right: cx + 11.0, down: cy + 2.0),
-          Asobi.ellipse(16.0, 12.0).colored(HILL_LIT).opacity(0.85).move(right: cx - 5.0, down: cy - 9.0)
+          Asobi.ellipse(38.0, 24.0).colored(TREE_SHADE).move(right: 4.0, down: -6.0),
+          Asobi.circle(13.0).colored(TREE_FAR).move(right: -10.0, down: -7.0),
+          Asobi.ellipse(26.0, 28.0).colored(TREE_FAR).move(down: -11.0),
+          Asobi.circle(11.0).colored(TREE_FAR).move(right: 11.0, down: -6.0),
+          Asobi.ellipse(16.0, 12.0).colored(HILL_LIT).opacity(0.85).move(right: -5.0, down: -17.0)
         )
-        mound.scale(sc, from: [cx, cy + 8.0])
+        mound.scale(sc).move(right: cx, down: cy + 8.0)
       end
 
       poplars = [
@@ -274,13 +274,13 @@ module GardenLeekParallax
         [136.0, 68.0, 0.80], [176.0, 64.0, 1.05], [222.0, 60.0, 1.18]
       ].map do |sx, sy, sc|
         base = Studio.compose(
-          Asobi.circle(18.0).colored(SHRUB_DEEP).move(right: sx + 4.0, down: sy + 4.0),
-          Asobi.circle(17.0).colored(SHRUB_LIT).move(right: sx - 12.0, down: sy + 4.0),
-          Asobi.circle(20.0).colored(SHRUB_LIT).move(right: sx, down: sy - 4.0),
-          Asobi.circle(15.0).colored(SHRUB_LIT).move(right: sx + 14.0, down: sy + 5.0),
-          Asobi.circle(10.0).colored(HILL_LIT).move(right: sx - 5.0, down: sy - 11.0)
+          Asobi.circle(18.0).colored(SHRUB_DEEP).move(right: 4.0, down: 4.0),
+          Asobi.circle(17.0).colored(SHRUB_LIT).move(right: -12.0, down: 4.0),
+          Asobi.circle(20.0).colored(SHRUB_LIT).move(down: -4.0),
+          Asobi.circle(15.0).colored(SHRUB_LIT).move(right: 14.0, down: 5.0),
+          Asobi.circle(10.0).colored(HILL_LIT).move(right: -5.0, down: -11.0)
         )
-        base.scale(sc, from: [sx, sy])
+        base.scale(sc).move(right: sx, down: sy)
       end
 
       # Tiny pastel meadow wildflowers tucked along the lower shrubs & fence base.
