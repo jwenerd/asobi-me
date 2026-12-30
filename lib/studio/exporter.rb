@@ -67,16 +67,18 @@ module Studio
       outputs = []
       svg_opts = { on: shown.on, paper: shown.paper, grain: shown.grain }.compact
       is_motion = Asobi::Reel.motion?(shown.thing)
-      is_interactive = reel.is_a?(Hash) && (reel.key?("parts") || !Asobi::Sketch.song.nil?)
+      is_interactive = interactive_reel?(reel, song: Asobi::Sketch.song)
 
       if is_motion || is_interactive
         html_path = File.join(out_dir, "#{slug}.html")
         base_reel = if effect
                       apply_effect_to_reel(reel, effect)
-                    elsif reel.is_a?(Hash) && reel.key?("frames")
+                    elsif Asobi::Reel.reel?(reel)
                       reel
                     else
-                      Asobi::Reel.of(shown.thing, **shown.options, song: Asobi::Sketch.song)
+                      reel_opts = shown.options.merge(song: Asobi::Sketch.song)
+                      reel_opts[:sends] = Asobi::Sketch.sends if Asobi::Sketch.respond_to?(:sends)
+                      Asobi::Reel.of(shown.thing, **reel_opts)
                     end
         hoisted_reel, shared_defs = Studio::Materials::SvgComposer.extract_shared_media_defs(base_reel)
         html = Asobi::Reel.html(hoisted_reel, song: Asobi::Sketch.song)
@@ -228,6 +230,30 @@ module Studio
       dir = File.basename(File.dirname(path))
       base = File.basename(path, ".rb")
       base == "sketch" ? dir : base
+    end
+
+    def interactive_reel?(reel, song: nil)
+      return true unless song.nil?
+      return false unless reel.is_a?(Hash)
+      return true if reel.key?("parts") || reel.key?("song") || reel.key?("values") || reel.key?("sends")
+      return false unless reel["asobi"] == "canvas"
+
+      canvas_node_reacts?(reel["scene"]) ||
+        canvas_node_reacts?(reel["shared"]) ||
+        canvas_node_reacts?(reel["frames"])
+    end
+
+    def canvas_node_reacts?(node)
+      case node
+      when Array
+        return true if node.first == "react"
+
+        node.any? { |item| canvas_node_reacts?(item) }
+      when Hash
+        node.each_value.any? { |val| canvas_node_reacts?(val) }
+      else
+        false
+      end
     end
 
     def apply_effect_to_reel(reel, effect)

@@ -25,31 +25,33 @@ description: Write creative coding sketches, generative SVG art, and pure-functi
 
 - Coordinates are centered at `[0, 0]`, with positive `y` pointing down (`up:` subtracts `y`).
 - All parameters have sensible defaults (`circle` works with zero arguments).
+- **Canvas 2D default (`asobi >= 0.4.0`)**: standalone `.html` and live view render Canvas 2D Reels by default (60 fps, much smaller HTML); pass `renderer: :svg` only when SVG frames are required (this studio routes `Studio::Effects` and `Studio::Materials` sketches to `:svg` automatically).
+- **Retired in `asobi 0.3.0` (do NOT call)**: `moon`, `drop`, `cloud`, `gray` (helper — the color `:gray` stays), `grow`, `shrink`, and `Numeric#turn` / `turns`. Use `scale(...)`, plain degree angles, `hsl(...)` / `:gray`, or `Studio::Geometry.crescent_moon` / `Studio::Geometry.cloud` instead.
 - Motion durations (`spin(every: 6)`, `orbit(40, every: 6)`) must be **non-negative** (`>= 0`). To spin or orbit counter-clockwise, pass `clockwise: false` instead of a negative `every:`.
 - Do not call `array.to_art` and then `.in_fan`: `array.to_art` lays items out in a row first; build centered items (`petal(...).repeat(n).in_fan`) or arrange with `.in_ring(r)`.
+- `shift_color` and gradients interpolate in **Oklab** (`asobi >= 0.3.0`).
 
-## Reactions & Sound
+## Reactions, Values, Screen Effects & Sound
 
-- A reaction word comes right after a motion and says who turns its frames instead of the clock: `flower.pulse.when_clicked`, `flower.spin.while_hovered`, `flower.spin.when_pressed("a")`, `ring.pulse.on_beat` (the microphone) or `on_beat(:music)`.
-- `by` picks the frame from a value: `by(:mouse_x)`, `by(:mouse_y)`, `by(:mic)`, `by(:mic, :low)` (also `:mid`, `:high`, `:pitch`), `by(:music)`, `by(:music, :low)`.
-- The answer is still a picture: `dot.pulse.when_clicked.repeat(12).in_ring(60)` gives twelve dots that each react on their own.
-- `play "song.mp3"` is a top-level word like `show`: one song per sketch, looped, read from the sketch's folder (`volume: 0.5` to turn it down). `:music` means the sound asobi itself plays.
-- `sounding(sound)` comes right after `when_clicked`, `while_hovered`, `when_pressed` or `on_beat`, never after `by(...)` or a plain motion. Sounds: `:pop`, `:kick`, `:snare`, `:hat`, `:clap`, `:bell`, or a note such as `:c4`, `:cs4`, `"Bb3"`.
-- Browsers start sound and the microphone only after a click or key press on the picture. A saved `.html` still reacts and carries its song (up to 20 MB); a saved `.svg` shows the picture at rest.
-- `show art, controls: false` hides the buttons for projecting; in the player, `f` is full screen and `m` mutes.
+- A reaction word moves **only the motion word right before it** (`flower.spin.pulse.when_clicked` keeps spinning and pulses on click). Words: `when_clicked`, `while_hovered`, `when_hovered`, `when_pressed("a")`, `on_beat` (or `on_beat(:music)`), `on_osc("/kick")`.
+- `by` picks a value from `0` to `1`: `by(:mouse_x)`, `by(:mouse_y)`, `by(:slider, :size)`, `by(:mic[, :low|:mid|:high|:pitch])`, `by(:music[, :low|:mid|:high|:pitch])`, `by(:osc, "/bass", in: 0..127)`. Standalone `by(...)`, `on_beat`, `when_pressed("1", toggle: true)`, and `on_osc(...)` act as reactive values (Canvas renderer only).
+- `play "song.mp3"` plays one looped song per sketch (`volume: 0.5`); `send_osc "/addr", val` sends OSC from the live view.
+- `sounding(sound)` comes right after `when_clicked`, `while_hovered`, `when_hovered`, `when_pressed`, `on_beat`, or `on_osc`. Sounds: `:pop`, `:kick`, `:snare`, `:hat`, `:clap`, `:bell`, or a note such as `:c4`, `:cs4`, `"Bb3"`.
+- Screen effects (Canvas/WebGL): `show art, crt:, chromatic:, glitch:, pixelated:, feedback:` (accepts `true`, `0..1`, or reactive values).
+- `show art, controls: false` hides the buttons; in the player, `f` is full screen, `m` mutes, `p` pauses, and `l` shows the live sound/OSC meter.
 
-## Vocabulary (78 Words in 10 Groups)
+## Vocabulary (Core Groups — `asobi 0.5.3`)
 
-- **shapes** (22): `circle`, `ellipse`, `rect`, `square`, `triangle`, `polygon`, `star`, `line`, `text`, `path`, `arc`, `wave`, `ring`, `heart`, `petal`, `moon`, `drop`, `cloud`, `space`, `nothing`, `hsl`, `gray`
-- **combine** (7): `on`, `under`, `+`, `repeat`, `*`, `beside`, `above`
-- **change** (7): `move`, `rotate`, `scale`, `grow`, `shrink`, `mirror`, `flip`
-- **color** (4): `colored`, `outlined`, `stroke`, `opacity`
-- **effect** (5): `glowing`, `blurred`, `blended`, `shadowed`, `clipped_by`
-- **arrange** (8): `in_row`, `in_column`, `in_grid`, `in_ring`, `in_fan`, `in_spiral`, `scattered`, `change_each`
-- **to_art** (1): `to_art`
-- **motion** (12): `spin`, `pulse`, `sway`, `orbit`, `fade`, `bounce`, `drift`, `shift_color`, `one_by_one`, `trail`, `animate`, `at`
-- **react** (7): `when_clicked`, `while_hovered`, `when_pressed`, `on_beat`, `by`, `sounding`, `play`
-- **show** (5): `show`, `save`, `to_svg`, `bounds`, `turn`
+- **shapes / helpers**: `circle`, `ellipse`, `rect`, `square`, `triangle`, `polygon`, `star`, `line`, `text`, `path`, `arc`, `wave`, `ring`, `heart`, `petal`, `image`, `space`, `nothing`, `hsl`, `noise`, `bpm`, `beats`
+- **combine**: `on`, `under`, `+`, `repeat`, `*`, `beside`, `above`, `kaleidoscope`
+- **change**: `move`, `rotate`, `scale`, `mirror`, `flip`
+- **color**: `colored` (supports `all: true`), `outlined`, `stroke`, `opacity`
+- **effect**: `glowing`, `blurred`, `blended`, `shadowed`, `clipped_by`
+- **arrange**: `in_row`, `in_column`, `in_grid`, `in_ring`, `in_fan`, `in_spiral`, `scattered`, `change_each`
+- **to_art**: `to_art`
+- **motion**: `spin`, `pulse`, `sway`, `orbit`, `fade` (supports `from:`), `flash`, `bounce`, `drift`, `shift_color`, `one_by_one`, `trail`, `animate`, `at` (`beats:` / `ease:`)
+- **react / sound / osc**: `when_clicked`, `while_hovered`, `when_hovered`, `when_pressed`, `on_beat`, `on_osc`, `by`, `sounding`, `play`, `send_osc`
+- **show**: `show` (`renderer: :svg | :canvas`), `save`, `to_svg`, `bounds`
 
 ## Documentation Endpoints
 

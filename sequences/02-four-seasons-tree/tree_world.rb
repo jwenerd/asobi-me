@@ -348,7 +348,7 @@ module FourSeasonsTree
       arch_t = Ease.smoothstep(Ease.remap(cx, -90.0, 45.0, 0.0, 1.0))
       cy = Ease.lerp(-184.0, -126.0, arch_t) + Math.sin(pass_u * Ease::TAU * 2.0) * 2.5
 
-      body = Asobi.cloud(44.0).colored(state[:cloud_color]).move(right: cx, down: cy)
+      body = Geom.cloud(44.0).colored(state[:cloud_color]).move(right: cx, down: cy)
       face = kawaii_face(
         cx, cy + 1.4,
         scale: 0.72, mood: state[:cloud_mood], eye_dx: 5.5, cheek_dx: 8.6

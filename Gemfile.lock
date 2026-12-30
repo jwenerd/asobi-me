@@ -1,8 +1,9 @@
 GEM
   remote: https://rubygems.org/
   specs:
-    asobi (0.2.1)
+    asobi (0.5.3)
     ast (2.4.3)
+    drb (2.3.2)
     json (3.2.0)
     kramdown (2.6.1)
       rexml (>= 3.4.4)
@@ -10,7 +11,9 @@ GEM
       kramdown (~> 2.0)
     language_server-protocol (3.17.0.6)
     lint_roller (1.1.0)
-    minitest (5.27.0)
+    minitest (6.1.0)
+      drb (~> 2.0)
+      prism (>= 1.5, < 3)
     parallel (2.3.0)
     parser (3.3.14.0)
       ast (~> 2.4.1)
@@ -23,7 +26,8 @@ GEM
     rake (13.4.2)
     regexp_parser (2.13.4)
     rexml (3.4.5)
-    rouge (4.7.0)
+    rouge (5.1.0)
+      strscan (~> 3.1)
     rubocop (1.93.0)
       json (>= 2.3)
       language_server-protocol (~> 3.17.0.2)
@@ -48,6 +52,7 @@ GEM
       lint_roller (~> 1.1)
       rubocop (>= 1.72.1)
     ruby-progressbar (1.13.0)
+    strscan (3.2.1)
     unicode-display_width (3.3.0)
       unicode-emoji (~> 4.3)
     unicode-emoji (4.3.0)
@@ -58,12 +63,12 @@ PLATFORMS
   x86_64-linux
 
 DEPENDENCIES
-  asobi (~> 0.2.1)
+  asobi (~> 0.5.3)
   kramdown (~> 2.5)
   kramdown-parser-gfm (~> 1.1)
-  minitest (~> 5.25)
+  minitest (~> 6.0)
   rake (~> 13.2)
-  rouge (~> 4.5)
+  rouge (~> 5.0)
   rubocop (~> 1.75)
   rubocop-performance (~> 1.25)
   rubocop-rake (~> 0.7)

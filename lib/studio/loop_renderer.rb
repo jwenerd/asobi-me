@@ -167,8 +167,10 @@ module Studio
       ENV["ASOBI_LIVE"] = "0"
       Studio::Sketch.reset_stage!
 
-      reel = Asobi::Sketch.evaluate(source_path)
-      raise "Sketch error in #{source_path}: #{reel['error']}" if reel.is_a?(Hash) && reel["error"]
+      preview_reel = Asobi::Sketch.evaluate(source_path, preview: true)
+      if preview_reel.is_a?(Hash) && preview_reel["error"]
+        raise "Sketch error in #{source_path}: #{preview_reel['error']}"
+      end
 
       shown = Asobi::Sketch.shown
       raise "Sketch #{source_path} did not call `show`" unless shown
@@ -176,11 +178,13 @@ module Studio
       effect = Studio::Sketch.last_stage&.canvas_effect
 
       is_motion = Asobi::Reel.motion?(shown.thing)
-      is_interactive = reel.is_a?(Hash) && (reel.key?("parts") || !Asobi::Sketch.song.nil?)
+      is_interactive = Studio::Exporter.interactive_reel?(preview_reel, song: Asobi::Sketch.song)
 
       return { status: "skipped", reason: "interactive", kind: "sketch", slug:, key:, digest: } if is_interactive
       return { status: "skipped", reason: "static", kind: "sketch", slug:, key:, digest: } unless is_motion
 
+      reel_opts = shown.options.merge(renderer: :svg, song: Asobi::Sketch.song)
+      reel = Asobi::Reel.of(shown.thing, **reel_opts)
       frames = reel.fetch("frames")
       raise "Sketch #{source_path} produced no frames" if frames.nil? || frames.empty?
 

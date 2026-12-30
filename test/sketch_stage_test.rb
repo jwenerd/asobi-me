@@ -117,4 +117,21 @@ class SketchStageTest < Minitest::Test
     assert_equal 480, parsed[:canvas_height]
     assert_equal %w[botanical space], parsed[:collections].map(&:slug)
   end
+
+  def test_interactive_reel_detection_and_canvas_effect_svg_renderer
+    fx_stage = Studio::Sketch::Stage.new(preset: :square, canvas_effect: :paper)
+    assert_equal :svg, fx_stage.show_options[:renderer]
+
+    plain_stage = Studio::Sketch::Stage.new(preset: :square)
+    refute plain_stage.show_options.key?(:renderer)
+
+    plain_canvas = { "asobi" => "canvas", "scene" => ["group", [["draw", 0, 0]]] }
+    refute Studio::Exporter.interactive_reel?(plain_canvas)
+    assert Studio::Exporter.interactive_reel?(plain_canvas, song: Object.new)
+    assert Studio::Exporter.interactive_reel?(plain_canvas.merge("values" => { "sliders" => [] }))
+    assert Studio::Exporter.interactive_reel?(plain_canvas.merge("sends" => []))
+    assert Studio::Exporter.interactive_reel?({ "asobi" => "canvas", "scene" => ["react", {}, ["draw", 0, 0]] })
+    assert Studio::Exporter.interactive_reel?({ "frames" => ["<circle/>"], "parts" => {} })
+    refute Studio::Exporter.interactive_reel?({ "frames" => ["<circle/>"] })
+  end
 end

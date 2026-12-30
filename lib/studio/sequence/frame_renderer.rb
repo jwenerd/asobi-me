@@ -37,7 +37,7 @@ module Studio
             spec = Timeline.frame_spec(segment, idx)
             if segment.kind == :scene
               pic = segment.scene.render(spec[:t])
-              frag = Asobi::SVG.fragment(Asobi.art(pic))
+              frag = Asobi::SVG.with_photos(Asobi::SVG.fragment(Asobi.art(pic)))
               frag = Studio::Effects::SvgCompositor.apply_fragment(
                 frag,
                 effect,
@@ -59,7 +59,7 @@ module Studio
                 u:          spec[:u],
                 stage:
               )
-              frag = Asobi::SVG.fragment(Asobi.art(res.fetch(:picture)))
+              frag = Asobi::SVG.with_photos(Asobi::SVG.fragment(Asobi.art(res.fetch(:picture))))
               frag = Studio::Effects::SvgCompositor.apply_fragment(
                 frag,
                 effect,

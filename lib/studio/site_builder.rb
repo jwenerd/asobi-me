@@ -21,7 +21,11 @@ module Studio
     BULK_COMMIT_PIECE_LIMIT = 3
     OTHER_COLLECTION_SLUG = "other"
     OTHER_COLLECTION_NAME = "Other"
-    INTERACTIVE_SOURCE_RE = /\b(?:when_clicked|when_pressed|on_beat)\b|\.\s*by\s*\(|^\s*play\s+["']/
+    INTERACTIVE_SOURCE_RE = /
+      \b(?:when_clicked|while_hovered|when_hovered|when_pressed|on_beat|on_osc|send_osc)\b
+      |\.\s*by\s*\(
+      |^\s*play\s+["']
+    /x
     COLLECTIONS_LINE_RE = /^\s*(?:-\s+)?(?:\*\*)?Collections?(?::\*\*|\*\*:|:)\s*(.+)$/i
     IGNORED_COLLECTION_TOKENS = %w[none n/a - other].freeze
 

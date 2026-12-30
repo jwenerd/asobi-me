@@ -143,11 +143,11 @@ module Studio
       end
 
       def self.extract_shared_media_defs(reel)
-        return [reel, ""] unless reel.is_a?(Hash)
+        return [reel, ""] unless reel.is_a?(Hash) && reel["asobi"] != "canvas"
 
         shared = {}
         strip_images = lambda do |frag|
-          return frag unless frag.include?("mat-img-")
+          return frag unless frag.is_a?(String) && frag.include?("mat-img-")
 
           frag.gsub(MAT_IMAGE_RE) do |tag|
             shared[Regexp.last_match(1)] ||= tag

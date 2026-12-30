@@ -393,4 +393,62 @@ class MaterialsTest < Minitest::Test
       assert_includes preview_html, 'aria-hidden="true"'
     end
   end
+
+  def test_canvas_reel_noop_and_animated_texture_svg_fallback
+    canvas_reel = { "asobi" => "canvas", "frames" => [{ "items" => [] }] }
+    out_reel, shared = Studio::Materials::SvgComposer.extract_shared_media_defs(canvas_reel)
+    assert_equal canvas_reel, out_reel
+    assert_equal "", shared
+
+    cork_mat = Studio::Materials.texture(:cork_fine, tile_size: 100.0, seed: 77)
+    motion = Asobi.nothing.animate(every: 0.5) do |_pic, t|
+      Asobi.circle(30.0).move(right: Math.sin(Studio::Ease::TAU * t) * 10.0).with_material(cork_mat)
+    end
+    reel = Asobi::Reel.of(motion, fps: 4, paper: [200, 200])
+    assert_kind_of Array, reel["frames"]
+    assert_equal 2, reel["frames"].size
+    assert_includes reel["frames"].first, "mat-img-"
+  end
+
+  def test_memo_deferred_texture_images_stay_bounded_and_inject_once
+    stage = Studio::Stage.new(preset: :square, seed: 85)
+    mats = Array.new(10) do |idx|
+      Studio::Materials.texture(
+        :wool_felt,
+        color:     format("#%02x4488", 60 + idx * 16),
+        blend:     :soft_light,
+        tile_size: 92.0,
+        seed:      850 + idx
+      )
+    end
+    motion = Asobi.nothing.animate(every: 1.0) do |_pic, t|
+      layers = mats.each_with_index.map do |mat, idx|
+        stage.circle(cx: Math.sin(Studio::Ease::TAU * t + idx) * 20.0, cy: idx * 4.0, r: 24.0, fill: mat)
+      end
+      Studio.compose(*layers)
+    end
+
+    written_bytes = Asobi::Memo.during do
+      10.times do |idx|
+        Asobi::SVG.fragment(Asobi.art(motion.at(idx / 10.0)))
+      end
+      Asobi::Memo.shelf(:written)[:all]
+    end
+    assert_operator written_bytes, :<, 10 * 50_000
+
+    reel = Asobi::Reel.of(motion, fps: 10, paper: [360, 360])
+    frames = reel.fetch("frames")
+    assert_equal 10, frames.size
+    frames.each do |frame|
+      assert_equal 1, frame.scan("data:image/jpeg;base64,").size
+      assert_equal 1, frame.scan(/<image\b[^>]*\bid="mat-img-/).size
+    end
+
+    doc = REXML::Document.new(Asobi::SVG.document(motion.at(0.0), paper: [360, 360]))
+    assert_equal 1, doc.elements.to_a("//defs/image").size
+
+    composer = Studio::Materials::SvgComposer.new(width: 360, height: 360, view_box: [-180, -180, 360, 360])
+    composer.render_shape({ type: :circle, cx: 0, cy: 0, r: 40 }, material: mats.first)
+    assert_includes composer.defs_markup, '<image id="mat-img-'
+  end
 end

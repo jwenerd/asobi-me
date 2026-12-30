@@ -43,7 +43,9 @@ module Studio
 
       # Options forwarded directly to `Asobi::Sketch.show` / `Asobi::Reel`.
       def show_options
-        { on: @on, paper: @paper, grain: @raw_grain, controls: @controls }
+        opts = { on: @on, paper: @paper, grain: @raw_grain, controls: @controls }
+        opts[:renderer] = :svg if @canvas_effect
+        opts
       end
 
       private
