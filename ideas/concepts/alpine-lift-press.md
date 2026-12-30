@@ -6,7 +6,7 @@
 - **Project Seeds**:
   - Sketches: None active (all 4 shipped directly below)
   - Sequences: None yet
-- **Built Pieces**:
+- **Built Pieces**: ([Series manifest](../../series/alpine-lift-press/SERIES.md))
   - `sketches/136-alpine-summit-lift` — Steep snowy peak with diagonal cable & gliding red/mustard gondolas
   - `sketches/137-alpine-powder-glade` — Slow 360° turntable snow knoll with frosted pines, S-turn tracks & snowfall
   - `sketches/138-alpine-aframe-lodge` — Cozy timber A-frame chalet, glowing firepit & alpenglow chimney smoke

@@ -8,6 +8,7 @@ module Studio
   ROOT = File.expand_path("..", __dir__)
   SKETCHES_DIR = File.join(ROOT, "sketches")
   SEQUENCES_DIR = File.join(ROOT, "sequences")
+  SERIES_DIR = File.join(ROOT, "series")
   EXPORTS_DIR = File.join(ROOT, "exports")
   ASSETS_DIR = File.join(ROOT, "assets")
   TEMPLATES_DIR = File.join(ROOT, "templates")

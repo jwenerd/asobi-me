@@ -48,6 +48,9 @@
           <h1><span class="hl-underline"><%= h(entry.title) %></span></h1>
           <div class="badges">
             <span class="badge badge--sketch">sketch</span>
+            <% if series_membership -%>
+            <a class="badge badge--series" href="../../series/<%= h(series_membership.slug) %>/">series: <%= h(series_membership.title) %> (<%= series_membership.index %>/<%= series_membership.count %>)</a>
+            <% end -%>
             <% entry.collections.each do |col| -%>
             <a class="badge badge--collection" href="../../?collection=<%= h(col.slug) %>"><%= h(col.name) %></a>
             <% end -%>
@@ -95,7 +98,6 @@
             src="./art.html"
             title="<%= h(entry.title) %> interactive animation"
             allow="fullscreen; autoplay"
-            allowfullscreen
           ></iframe>
           <% else -%>
           <img
@@ -144,6 +146,24 @@
           </details>
           <% end -%>
         </section>
+
+        <% if series_membership -%>
+        <nav class="series-nav-strip" aria-label="Series navigation">
+          <div class="series-nav-side">
+            <% if series_membership.prev_entry -%>
+            <a href="../../<%= h(series_membership.prev_entry.url_path) %>">← Prev: <%= h(series_membership.prev_entry.title) %></a>
+            <% end -%>
+          </div>
+          <a class="series-nav-center" href="../../series/<%= h(series_membership.slug) %>/">
+            Series: <%= h(series_membership.title) %> (<%= series_membership.index %>/<%= series_membership.count %>)
+          </a>
+          <div class="series-nav-side series-nav-side--right">
+            <% if series_membership.next_entry -%>
+            <a href="../../<%= h(series_membership.next_entry.url_path) %>">Next: <%= h(series_membership.next_entry.title) %> →</a>
+            <% end -%>
+          </div>
+        </nav>
+        <% end -%>
 
         <% if prev_entry || next_entry -%>
         <nav class="viewer-nav" aria-label="Adjacent catalog entries">

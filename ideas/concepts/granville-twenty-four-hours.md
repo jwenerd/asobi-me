@@ -6,7 +6,7 @@
 - **Project Seeds**:
   - Sketches: None active (all 4 shipped directly below)
   - Sequences: None yet
-- **Built Pieces**:
+- **Built Pieces**: ([Series manifest](../../series/granville-24-hours/SERIES.md))
   - `sketches/128-granville-st-lukes-morning` — St. Luke's Greek Revival morning vignette
   - `sketches/129-granville-buxton-inn-noon` — Buxton Inn midday red-timbered porch
   - `sketches/130-granville-inn-sunset` — Granville Inn sandstone Tudor golden dusk

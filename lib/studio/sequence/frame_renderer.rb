@@ -17,6 +17,9 @@ module Studio
         lib/studio/sequence/video_renderer.rb
         lib/studio/sequence/preview_builder.rb
       ].freeze
+      EXCLUDED_STUDIO_PREFIXES = %w[
+        lib/studio/site_builder/
+      ].freeze
 
       module_function
 
@@ -132,6 +135,7 @@ module Studio
         Dir.glob(File.join(Studio::ROOT, "lib", "studio", "**", "*.rb")).each do |file|
           rel = file.sub("#{Studio::ROOT}/", "")
           next if EXCLUDED_STUDIO_FILES.include?(rel)
+          next if EXCLUDED_STUDIO_PREFIXES.any? { |prefix| rel.start_with?(prefix) }
 
           files << file
         end

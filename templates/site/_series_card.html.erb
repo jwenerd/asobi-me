@@ -1,0 +1,52 @@
+<% thumbs = entry.thumb_items(prefix: root_prefix) -%>
+<article
+  class="card card--series"
+  data-type="series"
+  data-collections="<%= h(entry.collection_filter_tokens) %>"
+  <%= hidden ? "hidden" : "" %>
+>
+  <div class="card-aperture series-card-collage" data-count="<%= thumbs.size %>">
+    <% thumbs.each do |thumb| -%>
+    <img
+      class="series-collage-thumb"
+      src="<%= h(thumb[:src]) %>"
+      <%= thumb[:wide] ? 'data-wide="true"' : "" %>
+      alt=""
+      loading="lazy"
+      decoding="async"
+    >
+    <% end -%>
+  </div>
+
+  <header>
+    <div class="card-index-row">
+      <span class="fig-num"><%= h(entry.plate_count_label.upcase) %></span>
+      <span class="badge badge--series">series</span>
+    </div>
+    <h2>
+      <a class="card-link" href="<%= h(href) %>"><span class="hl-underline--hover"><%= h(entry.title) %></span></a>
+    </h2>
+    <% unless entry.collections.empty? -%>
+    <div class="card-collections" aria-label="Collections">
+      <% entry.collections.each do |col| -%>
+      <% if chip_mode == :button -%>
+      <button
+        type="button"
+        class="card-collection-chip"
+        data-collection-trigger="<%= h(col.slug) %>"
+      ><%= h(col.name) %></button>
+      <% else -%>
+      <a class="card-collection-chip" href="<%= h(root_prefix) %>/?collection=<%= h(col.slug) %>&amp;type=series"><%= h(col.name) %></a>
+      <% end -%>
+      <% end -%>
+    </div>
+    <% end -%>
+  </header>
+
+  <p class="card-concept"><%= h(entry.concept.empty? ? "Cohesive multi-plate series rendered as a live polyptych." : entry.concept) %></p>
+
+  <footer>
+    <span><%= h(entry.footer_meta) %></span>
+    <span><%= h(entry.footer_date_label) %></span>
+  </footer>
+</article>

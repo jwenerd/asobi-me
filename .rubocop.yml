@@ -70,11 +70,13 @@ Style/OneClassPerFile:
   Exclude:
     - "sketches/**/*"
     - "sequences/**/*"
+    - "series/**/*.rb"
 
 Style/RedundantConstantBase:
   Exclude:
     - "sketches/**/*"
     - "sequences/**/*"
+    - "series/**/*.rb"
 
 Naming/MethodParameterName:
   AllowedNames:
@@ -99,6 +101,7 @@ Naming/MethodParameterName:
   Exclude:
     - "sketches/**/*"
     - "sequences/**/*"
+    - "series/**/*.rb"
 
 # `Array#sum` initializes with `0`, which breaks `Asobi::Picture#+` composition
 # (`shapes.reduce(:+)` is required when summing asobi pictures/motions).
@@ -106,13 +109,16 @@ Performance/Sum:
   Exclude:
     - "sketches/**/*"
     - "sequences/**/*"
+    - "series/**/*.rb"
 
 # Custom studio cops for `asobi` sketch conventions & runtime gotchas.
-# Scoped to `sketches/**/*` (sequences do not call top-level `show`, `rand`, or reactive `sounding`).
+# Scoped to `sketches/**/*` (and pure helper checks to `series/**/*.rb`; sequences and
+# shared series modules do not call top-level `show` or reactive `sounding`).
 Studio/TopLevelRandomInSketch:
   Enabled: true
   Include:
     - "sketches/**/*"
+    - "series/**/*.rb"
 
 Studio/SketchEndsWithShow:
   Enabled: true
@@ -123,11 +129,13 @@ Studio/ExplicitSeedOnScattered:
   Enabled: true
   Include:
     - "sketches/**/*"
+    - "series/**/*.rb"
 
 Studio/NonNegativeEvery:
   Enabled: true
   Include:
     - "sketches/**/*"
+    - "series/**/*.rb"
 
 Studio/SoundingAfterReaction:
   Enabled: true

@@ -2,6 +2,7 @@
 
 - **Slug**: `132-denver-red-rocks-morning`
 - **Collections**: Desert, Architecture, Voxel, Print
+- **Series**: Denver, CO — 24 Hours in the Mile High City
 - **Created**: 2026-12-30
 - **Status**: Active
 

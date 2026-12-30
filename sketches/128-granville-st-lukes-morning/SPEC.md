@@ -2,6 +2,7 @@
 
 - **Slug**: `128-granville-st-lukes-morning`
 - **Collections**: Architecture, Voxel, Print
+- **Series**: Granville, OH — 24 Hours on Broadway
 - **Created**: 2026-12-30
 - **Status**: Active
 

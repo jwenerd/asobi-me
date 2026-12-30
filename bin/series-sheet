@@ -1,0 +1,139 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "optparse"
+require "open3"
+require "tempfile"
+require "fileutils"
+require_relative "../lib/studio"
+
+options = { at: nil, allow_fallback: false, cols: nil, out: nil }
+
+parser = OptionParser.new do |o|
+  o.banner = "Usage: bin/series-sheet <series-slug> [--at SECONDS] [--allow-fallback] [--cols N] [--out PATH]"
+  o.on("--at SECONDS", Float, "Use `<slug>_at_Xs.svg` keyframe (fails if missing unless --allow-fallback)") do |s|
+    options[:at] = s
+  end
+  o.on("--allow-fallback", "Fall back to `<slug>.svg` (t=0) when --at keyframe is missing") do
+    options[:allow_fallback] = true
+  end
+  o.on("--cols N", Integer, "Grid column count (default: auto based on member count/aspect)") do |n|
+    options[:cols] = n
+  end
+  o.on("-o", "--out PATH", "Output PNG path (default: exports/series/<slug>/contact-sheet.png)") do |path|
+    options[:out] = File.expand_path(path)
+  end
+  o.on("-h", "--help", "Show help") do
+    puts o
+    exit 0
+  end
+end
+
+parser.parse!(ARGV)
+slug = ARGV.shift
+abort parser.banner if slug.nil? || slug.strip.empty?
+
+manifest_path = File.join(Studio::SERIES_DIR, slug, "SERIES.md")
+abort "Series manifest not found: #{manifest_path}" unless File.file?(manifest_path)
+
+series_text = File.read(manifest_path, encoding: "UTF-8")
+series_meta = Studio::SiteBuilder.parse_spec(series_text, slug:)
+member_slugs = Studio::SiteBuilder.parse_series_members(series_text)
+abort "No members listed under `## Members` in #{manifest_path}" if member_slugs.empty?
+
+items = member_slugs.each_with_index.map do |member_slug, idx|
+  sketch_dir = File.join(Studio::SKETCHES_DIR, member_slug)
+  sketch_path = File.join(sketch_dir, "sketch.rb")
+  spec_path = File.join(sketch_dir, "SPEC.md")
+  export_dir = File.join(Studio::EXPORTS_DIR, member_slug)
+
+  spec_text = File.file?(spec_path) ? File.read(spec_path, encoding: "UTF-8") : ""
+  source_code = File.file?(sketch_path) ? File.read(sketch_path, encoding: "UTF-8") : ""
+  meta = Studio::SiteBuilder.parse_spec(spec_text, slug: member_slug)
+
+  frame_label = nil
+  svg_path =
+    if options[:at]
+      at_path = File.join(export_dir, "#{member_slug}_at_#{format('%.2f', options[:at])}s.svg")
+      if File.file?(at_path)
+        frame_label = "@#{format('%.2f', options[:at])}s"
+        at_path
+      elsif options[:allow_fallback]
+        warn "[series-sheet] warning: missing #{at_path}; falling back to #{member_slug}.svg (t=0)"
+        frame_label = "t=0 (fallback)"
+        File.join(export_dir, "#{member_slug}.svg")
+      else
+        abort "Missing keyframe SVG for '#{member_slug}': #{at_path}. " \
+              "Export with `bin/export #{member_slug} --at #{options[:at]} --force` or pass --allow-fallback."
+      end
+    else
+      File.join(export_dir, "#{member_slug}.svg")
+    end
+
+  unless File.file?(svg_path)
+    abort "Missing exported SVG for '#{member_slug}': #{svg_path}. Run `bin/export #{member_slug}` first."
+  end
+
+  plate_match = member_slug.match(/\A(\d+)/)
+  plate = plate_match ? plate_match[1].rjust(2, "0") : "--"
+  w = meta[:canvas_width]
+  h = meta[:canvas_height]
+  aspect = w && h ? "#{w} / #{h}" : "1 / 1"
+
+  {
+    plate:,
+    index: idx + 1,
+    count: member_slugs.size,
+    slug: member_slug,
+    title: meta[:title],
+    dimensions: w && h ? "#{w}×#{h}" : nil,
+    aspectRatio: aspect,
+    aspectValue: w && h && h.positive? ? (Float(w) / h).round(2) : 1.0,
+    frameLabel: frame_label,
+    svgPath: svg_path,
+    palette: Studio::SiteBuilder.extract_palette_colors(source_code, spec_text)
+  }
+end
+
+mixed_aspect = items.map { |i| i[:aspectValue] }.uniq.size > 1
+default_cols =
+  if options[:cols]
+    options[:cols]
+  elsif items.all? { |i| i[:aspectValue] < 0.85 }
+    [items.size, 4].min
+  elsif items.size == 4 || items.size <= 2
+    2
+  else
+    3
+  end
+
+out_path = options[:out] || File.join(Studio::EXPORTS_DIR, "series", slug, "contact-sheet.png")
+any_fallback = options[:at] && items.any? { |i| i[:frameLabel] != "@#{format('%.2f', options[:at])}s" }
+subtitle = "#{items.size} plates · #{mixed_aspect ? 'mixed aspect' : items.first[:dimensions]}"
+subtitle += any_fallback ? " · mixed timestamps" : " · @#{format('%.2f', options[:at])}s" if options[:at]
+
+payload = {
+  title: series_meta[:title],
+  slug:,
+  subtitle:,
+  outPath: out_path,
+  columns: default_cols,
+  mixedAspect: mixed_aspect,
+  items:
+}
+
+Tempfile.create(["series-sheet-", ".json"]) do |tmp|
+  tmp.write(JSON.generate(payload))
+  tmp.flush
+
+  script = File.join(Studio::ROOT, "lib", "studio", "series_sheet.mjs")
+  stdout, stderr, status = Open3.capture3("node", script, tmp.path)
+  unless status.success?
+    warn stdout unless stdout.empty?
+    warn stderr unless stderr.empty?
+    abort "series-sheet failed with exit code #{status.exitstatus}"
+  end
+end
+
+puts "[series-sheet] #{out_path.sub("#{Studio::ROOT}/", '')}"

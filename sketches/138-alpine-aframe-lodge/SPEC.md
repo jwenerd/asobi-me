@@ -2,6 +2,7 @@
 
 - **Slug**: `138-alpine-aframe-lodge`
 - **Collections**: Winter, Architecture, Voxel, Print
+- **Series**: Alpine Lift Press
 - **Created**: 2026-12-30
 - **Status**: Active
 

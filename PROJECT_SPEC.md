@@ -248,7 +248,18 @@ Unlike p5.js or Processing, **`asobi` does not execute Ruby in the browser durin
 
 ---
 
-## 7. Reference Links
+## 7. Thematic Series (`series/`) & Live Polyptychs
+
+A **Series** groups 3–6 (soft cap ~8) standalone sketches sharing a cohesive theme, visual grammar, and progression axis without changing how individual sketches live in `sketches/<NN>-<slug>/`.
+
+- **Manifest (`series/<slug>/SERIES.md`)**: Authoritative ordered `## Members` list, shared spine, optional `Collections` (otherwise derived as union of members), and narrative.
+- **Optional Shared Kit (`series/<slug>/shared.rb`)**: Series-specific props/framing helpers namespaced under `module Series::<CamelSlug>` (tracked automatically by `Studio::Exporter.source_files_for` and CI's `pages.yml` cache key).
+- **Skills**: `series-grill` (spine-first interview writing `SERIES.md` + all member `SPEC.md`s) and `series-build` (anchor-first build + unified Chrome CDP contact sheet via `bin/series-sheet <slug>`).
+- **Static Gallery**: `Studio::SiteBuilder` generates `_site/series/index.html` and aspect-aware Live Polyptych pages at `_site/series/<slug>/index.html` with synchronized Pause-All / Resume-All / Sync-Restart via `AsobiPlayer.follow`, automatic SVG fallback on `prefers-reduced-motion: reduce`, a `series` tab on `index.html`, and Series badge + Prev/Next links on member sketch pages.
+
+---
+
+## 8. Reference Links
 
 - Official site: https://asobi.myura.me/
 - Step-by-step Guide: https://asobi.myura.me/guide

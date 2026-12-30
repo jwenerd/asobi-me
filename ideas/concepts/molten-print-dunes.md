@@ -6,7 +6,7 @@
 - **Project Seeds**:
   - Sketches: None active (all initial seeds shipped directly below)
   - Sequences: None yet
-- **Built Pieces**:
+- **Built Pieces**: ([Series manifest](../../series/molten-print-dunes/SERIES.md))
   - `sketches/117-velvet-slick-monolith` — Locked 3/4 isometric square diorama slice inside a cream risograph poster margin
   - `sketches/118-mustard-horizon-tide` — Low perspective widescreen horizon with a giant flat mustard sun-disc
   - `sketches/119-psych-dunes-turntable` — Full-bleed dark velvet plum vertical reel with slow hypnotic orbital camera drift

@@ -2,6 +2,7 @@
 
 - **Slug**: `121-monorail-canyon-horizon`
 - **Collections**: Desert, Space, Voxel, Print
+- **Series**: Desert-Retro Googie 24-Hour Suite
 - **Created**: 2026-12-30
 - **Status**: Active
 

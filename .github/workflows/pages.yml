@@ -44,7 +44,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: exports
-          key: asobi-exports-${{ hashFiles('Gemfile.lock', 'package-lock.json', 'lib/studio.rb', 'lib/studio/**/*.rb', '!lib/studio/site_builder.rb', '!lib/studio/loop_renderer.rb', '!lib/studio/sequence/video_renderer.rb', 'lib/studio/typography/*.mjs', 'templates/sequence/preview.html.erb', 'sketches/**', '!sketches/**/SPEC.md', 'sequences/**', '!sequences/**/SPEC.md', 'assets/**') }}
+          key: asobi-exports-${{ hashFiles('Gemfile.lock', 'package-lock.json', 'lib/studio.rb', 'lib/studio/**/*.rb', '!lib/studio/site_builder.rb', '!lib/studio/site_builder/**', '!lib/studio/loop_renderer.rb', '!lib/studio/sequence/video_renderer.rb', 'lib/studio/typography/*.mjs', 'templates/sequence/preview.html.erb', 'sketches/**', '!sketches/**/SPEC.md', 'sequences/**', '!sequences/**/SPEC.md', 'series/**/*.rb', 'assets/**') }}
           restore-keys: |
             asobi-exports-
 

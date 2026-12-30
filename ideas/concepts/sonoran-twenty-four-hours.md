@@ -6,7 +6,7 @@
 - **Project Seeds**:
   - Sketches: None active (all 4 shipped directly below)
   - Sequences: None yet
-- **Built Pieces**:
+- **Built Pieces**: ([Series manifest](../../series/sonoran-24-hours/SERIES.md))
   - `sketches/124-sonoran-dawn-ridge` — Rose-lavender dawn full-bleed 3D turntable
   - `sketches/125-sonoran-noon-heat-pass` — Bleached-aqua noon full-bleed 3D turntable
   - `sketches/126-sonoran-sunset-saguaros` — Plum-and-marigold sunset full-bleed 3D turntable

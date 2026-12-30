@@ -2,6 +2,7 @@
 
 - **Slug**: `124-sonoran-dawn-ridge`
 - **Collections**: Desert, Botanical, Voxel, Print, Motion
+- **Series**: Sonoran 24 Hours
 - **Created**: 2026-12-30
 - **Status**: Active
 

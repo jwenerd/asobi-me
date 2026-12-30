@@ -31,6 +31,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - Live preview: `bin/live <slug>` (uses `bundle exec asobi`)
 - Headless export (SVG / HTML for sketches, player / poster SVG for sequences): `bin/export <slug>` (or `bin/export` for all; supports `--force` and `--prune`)
 - Build static GitHub Pages gallery (`_site/`): `bin/build-site` (or `bundle exec rake site`)
+- Build series composite contact sheet PNG: `bin/series-sheet <series-slug> [--at SECONDS] [--cols N] [--out PATH]`
 - Lint / format Ruby files: `bin/rubocop` (or `bundle exec rake lint` / `bundle exec rake format`)
 - Convert browser recordings: `bin/convert-video <input.webm> --mp4 --gif`
 - Scaffold a new sequence: `bin/new-sequence <slug> [--preset reel|widescreen|square] [--collections "Name1, Name2"]`
@@ -47,6 +48,12 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
 - At the end of an interactive sketch build or iteration (after `bin/rubocop`, `bin/export`, and `SPEC.md` sync pass), launch `bin/live <slug>` as a background daemon (`IsDaemon: true`) so the browser preview opens for human review.
 - Keep `sketches/<slug>/SPEC.md` updated when changing a sketch's creative concept, collections, parameters, canvas dimensions, or export targets — its header fields (`# Title`, optional `Collections`, `Created`, `Status`, `Canvas / Paper`, `## Concept`) automatically populate the published GitHub Pages gallery cards.
 - Keep `exports/` and `_site/` gitignored; GitHub Actions (`.github/workflows/pages.yml`) builds and deploys `_site/` on pushes to `main`.
+
+## Series Rules (`series/`)
+- Use `.agents/skills/series-grill/SKILL.md` to plan cohesive 3–6 sketch themes (`series/<slug>/SERIES.md` + member `sketches/<NN>-<slug>/SPEC.md` files) and `.agents/skills/series-build/SKILL.md` to build anchor-first and QA with `bin/series-sheet <slug>`.
+- `series/<slug>/SERIES.md` `## Members` is the authoritative ordered list for `Studio::SiteBuilder` (missing/unexported members fail loudly on full builds; skipped under `--only`). Keep `- **Series**: <Series Title>` synced on each member's `SPEC.md`.
+- Optional `series/<slug>/shared.rb` kits must namespace helpers under `module Series::<CamelSlug>`. `Studio::Exporter.source_files_for` tracks `require_relative` paths into `series/` and `.github/workflows/pages.yml` hashes `series/**/*.rb`.
+- Dedicated Live Polyptych pages emit to `_site/series/<slug>/index.html` (plus `_site/series/index.html`) and sync Pause-All / Resume-All / Sync-Restart across iframes via the `postMessage` → `AsobiPlayer.follow` clock bridge injected in `Studio::SiteBuilder.write_gallery_html`. Auto-fallback to static SVGs triggers only on `prefers-reduced-motion: reduce`.
 
 ## Sequence Rules
 - Never run `bin/preview-sequence` without `--no-open` in headless/CI checks (it launches the system browser via `open` / `xdg-open`).

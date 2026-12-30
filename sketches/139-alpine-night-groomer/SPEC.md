@@ -2,6 +2,7 @@
 
 - **Slug**: `139-alpine-night-groomer`
 - **Collections**: Winter, Voxel, Print
+- **Series**: Alpine Lift Press
 - **Created**: 2026-12-30
 - **Status**: Active
 
