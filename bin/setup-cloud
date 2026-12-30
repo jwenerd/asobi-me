@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+WITH_INFRA=false
+for arg in "$@"; do
+  case "$arg" in
+    --with-infra) WITH_INFRA=true ;;
+    -h|--help)
+      echo "Usage: bin/setup-cloud [--with-infra]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $arg" >&2
+      exit 1
+      ;;
+  esac
+done
+
+REQUIRED_RUBY="$(tr -d '[:space:]' < .ruby-version)"
+
+ARCH="$(uname -m)"
+case "$ARCH" in
+  x86_64) ARCH_TAG="x86_64_linux" ;;
+  aarch64|arm64) ARCH_TAG="arm64_linux" ;;
+  *)
+    echo "Unsupported Linux architecture for prebuilt Ruby: $ARCH" >&2
+    exit 1
+    ;;
+esac
+
+RUBY_DIR="$HOME/.rubies/ruby-${REQUIRED_RUBY}"
+INSTALLED_RUBY=""
+if [[ -x "$RUBY_DIR/bin/ruby" ]]; then
+  INSTALLED_RUBY="$("$RUBY_DIR/bin/ruby" -e 'print RUBY_VERSION' 2>/dev/null || true)"
+fi
+
+if [[ "$INSTALLED_RUBY" != "$REQUIRED_RUBY" ]]; then
+  RUBY_URL="https://github.com/spinel-coop/rv-ruby/releases/download/rubies/ruby-${REQUIRED_RUBY}.${ARCH_TAG}.tar.gz"
+  TMP_DIR="$(mktemp -d)"
+  trap 'rm -rf "${TMP_DIR:-}"' EXIT
+
+  echo "Installing Ruby ${REQUIRED_RUBY} (${ARCH_TAG}) into ${RUBY_DIR}..."
+  curl -fsSL "$RUBY_URL" -o "$TMP_DIR/ruby.tar.gz"
+  rm -rf "$RUBY_DIR"
+  mkdir -p "$RUBY_DIR"
+  tar -xzf "$TMP_DIR/ruby.tar.gz" --strip-components=2 -C "$RUBY_DIR"
+  rm -rf "$TMP_DIR"
+  trap - EXIT
+
+  VERIFY_RUBY="$("$RUBY_DIR/bin/ruby" -e 'print RUBY_VERSION')"
+  if [[ "$VERIFY_RUBY" != "$REQUIRED_RUBY" ]]; then
+    echo "Expected Ruby ${REQUIRED_RUBY}, got ${VERIFY_RUBY}" >&2
+    exit 1
+  fi
+fi
+
+# Persist PATH and system TLS CA bundle for non-interactive shells that source ~/.bashrc.
+touch "$HOME/.bashrc"
+sed -i '/case \$- in/,/esac/d' "$HOME/.bashrc" 2>/dev/null || true
+
+PATH_LINE="export PATH=\"${RUBY_DIR}/bin:\$PATH\""
+grep -qxF "$PATH_LINE" "$HOME/.bashrc" || echo "$PATH_LINE" >> "$HOME/.bashrc"
+export PATH="${RUBY_DIR}/bin:$PATH"
+
+if [[ -f /etc/ssl/certs/ca-certificates.crt ]]; then
+  CERT_LINE='export SSL_CERT_FILE="${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}"'
+  grep -qxF "$CERT_LINE" "$HOME/.bashrc" || echo "$CERT_LINE" >> "$HOME/.bashrc"
+  export SSL_CERT_FILE="${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}"
+fi
+
+bundle check >/dev/null 2>&1 || bundle install --jobs=4
+
+if command -v node >/dev/null 2>&1 && command -v npm >/dev/null 2>&1; then
+  if [[ ! -f node_modules/.package-lock.json || package-lock.json -nt node_modules/.package-lock.json ]]; then
+    npm ci --no-audit --no-fund
+  fi
+  if [[ "$WITH_INFRA" == true && -f infra/webhook/package-lock.json && -f infra/worker/package-lock.json ]]; then
+    npm run setup:infra
+  fi
+fi
+
+if ! command -v ffmpeg >/dev/null 2>&1; then
+  sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg
+fi
+
+echo "Ruby:    $(ruby -v)"
+echo "Bundler: $(bundle -v)"
+echo "asobi:   $(bundle exec asobi --version)"
+if command -v node >/dev/null 2>&1; then
+  echo "Node:    $(node -v)"
+fi
+if command -v ffmpeg >/dev/null 2>&1; then
+  echo "ffmpeg:  $(ffmpeg -version | head -n 1)"
+fi
+for chrome in "${CHROME_BIN:-}" /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
+  if [[ -n "$chrome" && -x "$chrome" ]]; then
+    echo "Chrome:  $("$chrome" --version)"
+    break
+  fi
+done

@@ -26,6 +26,7 @@ This repository is a Ruby creative coding studio powered by the `asobi` gem (`>=
   ```sh
   source /opt/homebrew/opt/chruby/share/chruby/chruby.sh && chruby 3.4.1
   ```
+- In Antigravity cloud environments, `.agents/environment.json` runs `bash bin/setup-cloud` automatically on boot to install Ruby from `.ruby-version` into `~/.rubies/ruby-<ver>`, install locked gems (`bundle install`) and root npm packages (`npm ci`), and install `ffmpeg` for video rendering.
 - Scaffold a new sketch: `bin/new-sketch <slug> [--type generative|object|interactive] [--preset reel|widescreen|square|landscape|classic] [--collections "Name1, Name2"]`
 - Live preview: `bin/live <slug>` (uses `bundle exec asobi`)
 - Headless export (SVG / HTML for sketches, player / poster SVG for sequences): `bin/export <slug>` (or `bin/export` for all; supports `--force` and `--prune`)
