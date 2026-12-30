@@ -241,6 +241,89 @@ class PrimitivesTest < Minitest::Test
     assert_in_delta 44.0, cloud_box.width, 0.2
     assert_in_delta 0.0, cloud_box.cx, 0.2
     assert_in_delta 0.0, cloud_box.cy, 0.2
+
+    # rotate_around pivots an Asobi::Art around an arbitrary world point.
+    pivoted = Studio::Geometry.rotate_around(Asobi.circle(2).move(right: 10, down: 5), 90.0, [2.0, 5.0])
+    piv_box = pivoted.box(Asobi::IDENTITY)
+    assert_in_delta 2.0, piv_box.cx, 1e-6
+    assert_in_delta 13.0, piv_box.cy, 1e-6
+
+    # Two-bone FK & analytic IK.
+    fk_s, fk_e, fk_w = Studio::Geometry.fk_two_bone([10, 20], 30, 0, 20, 90)
+    assert_equal [10.0, 20.0], fk_s
+    assert_in_delta 40.0, fk_e[0], 1e-9
+    assert_in_delta 20.0, fk_e[1], 1e-9
+    assert_in_delta 40.0, fk_w[0], 1e-9
+    assert_in_delta 40.0, fk_w[1], 1e-9
+
+    ik_s, ik_e, ik_w = Studio::Geometry.ik_two_bone([0, 0], [30, 10], 20, 20, bend_sign: 1.0)
+    assert_equal [0.0, 0.0], ik_s
+    assert_in_delta 20.0, Math.hypot(ik_e[0] - ik_s[0], ik_e[1] - ik_s[1]), 1e-9
+    assert_in_delta 20.0, Math.hypot(ik_w[0] - ik_e[0], ik_w[1] - ik_e[1]), 1e-9
+    assert_in_delta 30.0, ik_w[0], 1e-6
+    assert_in_delta 10.0, ik_w[1], 1e-6
+
+    # Clamped out-of-reach & zero-distance targets must not produce NaNs.
+    _, far_e, far_w = Studio::Geometry.ik_two_bone([0, 0], [100, 0], 10, 15, bend_sign: -1.0)
+    assert_in_delta 25.0, far_w[0], 1e-3
+    assert far_e[0].finite? && far_e[1].finite?
+    _, zero_e, zero_w = Studio::Geometry.ik_two_bone([5, 5], [5, 5], 12, 8)
+    assert_in_delta 12.0, Math.hypot(zero_e[0] - 5.0, zero_e[1] - 5.0), 1e-9
+    assert_in_delta 8.0, Math.hypot(zero_w[0] - zero_e[0], zero_w[1] - zero_e[1]), 1e-9
+    assert_raises(ArgumentError) { Studio::Geometry.ik_two_bone([0, 0], [10, 0], 0, 10) }
+
+    # Deterministic jitter_points & stateless boil_points.
+    base_pts = [[0, 0], [10, 10]]
+    j1 = Studio::Geometry.jitter_points(base_pts, rng: ::Random.new(7), amp: 1.5)
+    j2 = Studio::Geometry.jitter_points(base_pts, rng: ::Random.new(7), amp: 1.5)
+    assert_equal j1, j2
+    assert(j1.zip(base_pts).all? { |(jx, jy), (bx, by)| (jx - bx).abs <= 1.5 && (jy - by).abs <= 1.5 })
+
+    b0 = Studio::Geometry.boil_points(base_pts, state: 0, id: 3, amp: 0.4)
+    b1 = Studio::Geometry.boil_points(base_pts, state: 1, id: 3, amp: 0.4)
+    b0_again = Studio::Geometry.boil_points(base_pts, state: 0, id: 3, amp: 0.4)
+    assert_equal b0, b0_again
+    refute_equal b0, b1
+    assert(b0.zip(base_pts).all? { |(jx, jy), (bx, by)| (jx - bx).abs <= 0.4 && (jy - by).abs <= 0.4 })
+  end
+
+  def test_pixel_grid_drawing_blitting_and_rle_to_art
+    grid = Studio::PixelGrid.new(8, 6, pixel_size: 4, background: "#000000")
+    assert_equal [-16.0, -12.0], grid.origin
+
+    grid.hline(1, 4, 0, "#ff0000")
+    grid.vline(2, 1, 3, "#00ff00")
+    grid.fill_rect(5, 2, 2, 2, "#0000ff")
+    grid.px(99, 99, "#ffffff") # out of bounds ignored
+    assert_nil grid[99, 99]
+    assert_equal "#ff0000", grid[1, 0]
+    assert_equal "#00ff00", grid[2, 2]
+    assert_equal "#0000ff", grid[6, 3]
+
+    # Reversed endpoints work seamlessly.
+    grid.hline(4, 2, 5, "#ff0000")
+    assert_equal "#ff0000", grid[3, 5]
+
+    grid.blit(["W.W", " W "], x: 0, y: 1, palette: { "W" => "#ffffff" })
+    assert_equal "#ffffff", grid[0, 1]
+    assert_equal "#000000", grid[1, 1]
+    assert_equal "#ffffff", grid[2, 1]
+    assert_equal "#ffffff", grid[1, 2]
+
+    art = grid.to_art
+    svg = art.to_svg
+    # One compound <path> per non-bg color (#ff0000, #00ff00, #0000ff, #ffffff).
+    assert_equal 4, svg.scan("<path").size
+    refute_includes svg, 'fill="#000000"'
+
+    # Including bg color emits all 5 layers.
+    assert_equal 5, grid.to_art(skip: nil).to_svg.scan("<path").size
+
+    # Empty grid (all bg) produces Asobi.nothing.
+    empty = Studio::PixelGrid.new(4, 4, background: "#111111")
+    assert_equal Asobi.nothing.to_svg, empty.to_art.to_svg
+    assert_raises(ArgumentError) { Studio::PixelGrid.new(0, 4) }
+    assert_raises(ArgumentError) { Studio::PixelGrid.new(4, 4, pixel_size: 0) }
   end
 
   def test_layout_and_stage_scene_shortcuts
@@ -295,6 +378,7 @@ class PrimitivesTest < Minitest::Test
       lib/studio/ease.rb
       lib/studio/geometry.rb
       lib/studio/layout.rb
+      lib/studio/pixel_grid.rb
       lib/studio/voxel.rb
       lib/studio/voxel/camera.rb
       lib/studio/voxel/face_projector.rb
