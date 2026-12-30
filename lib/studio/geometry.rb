@@ -44,6 +44,73 @@ module Studio
       end
     end
 
+    # Rotates an `Asobi::Art` clockwise by `deg` degrees around an arbitrary 2D `pivot` `[x, y]`.
+    def rotate_around(art, deg, pivot)
+      px = Float(pivot[0])
+      py = Float(pivot[1])
+      art.move(right: -px, down: -py).rotate(deg).move(right: px, down: py)
+    end
+
+    # Forward kinematics for a two-bone limb returning `[shoulder, elbow, wrist]` in screen-space degrees.
+    # `fore_deg` is an absolute angle matching `polar_point` conventions.
+    def fk_two_bone(shoulder, upper_len, upper_deg, fore_len, fore_deg)
+      sx = Float(shoulder[0])
+      sy = Float(shoulder[1])
+      elbow = polar_point(upper_len, upper_deg, origin: [sx, sy])
+      wrist = polar_point(fore_len, fore_deg, origin: elbow)
+      [[sx, sy], elbow, wrist]
+    end
+
+    # Analytic two-bone inverse kinematics returning `[shoulder, elbow, wrist]`.
+    # Clamps reach to avoid NaNs; `bend_sign: 1.0 / -1.0` selects the elbow bend side.
+    def ik_two_bone(shoulder, target, upper_len, fore_len, bend_sign: 1.0)
+      sx = Float(shoulder[0])
+      sy = Float(shoulder[1])
+      l1 = Float(upper_len)
+      l2 = Float(fore_len)
+      raise ArgumentError, "bone lengths must be positive" unless l1.positive? && l2.positive?
+
+      dx = Float(target[0]) - sx
+      dy = Float(target[1]) - sy
+      raw_dist = Math.hypot(dx, dy)
+      min_reach = (l1 - l2).abs + 1e-4
+      max_reach = l1 + l2 - 1e-4
+      dist = raw_dist.clamp(min_reach, max_reach)
+
+      base_angle = Math.atan2(dy, dx)
+      cos_a = ((l1 * l1) + (dist * dist) - (l2 * l2)) / (2.0 * l1 * dist)
+      angle_a = Math.acos(cos_a.clamp(-1.0, 1.0))
+      elbow_angle = base_angle + (Float(bend_sign) * angle_a)
+
+      elbow = [sx + Math.cos(elbow_angle) * l1, sy + Math.sin(elbow_angle) * l1]
+      wrist = if raw_dist > 1e-9
+                scale = dist / raw_dist
+                [sx + dx * scale, sy + dy * scale]
+              else
+                [sx + dist, sy]
+              end
+      [[sx, sy], elbow, wrist]
+    end
+
+    # Deterministically jitters each `[x, y]` vertex within `[-amp, amp]` using `rng`.
+    def jitter_points(points, rng:, amp: 1.0)
+      a = Float(amp)
+      points.map { |px, py| [Float(px) + rng.rand(-a..a), Float(py) + rng.rand(-a..a)] }
+    end
+
+    # Stateless deterministic line-boil vertex jitter for frame-stepped hand-drawn animation.
+    # Pair `state:` with `Studio::Ease.stepped_state(t, total_frames:, hold_frames:, states:)` for seamless loops.
+    def boil_points(points, state:, id: 0, amp: 0.3)
+      st = Float(state)
+      seed_id = Float(id)
+      a = Float(amp)
+      points.each_with_index.map do |(px, py), idx|
+        h1 = Math.sin(seed_id * 37.3 + idx * 19.7 + st * 91.1)
+        h2 = Math.cos(seed_id * 53.1 + idx * 29.3 + st * 67.9)
+        [Float(px) + h1 * a, Float(py) + h2 * a]
+      end
+    end
+
     # Samples `steps + 1` points along a circular or elliptical arc from `start_deg` to `end_deg`.
     def arc_points(radius_x, radius_y = radius_x, center: [0.0, 0.0], start_deg: 0.0, end_deg: 360.0, steps: 24)
       count = Integer(steps)

@@ -30,6 +30,7 @@ description: Write creative coding sketches, generative SVG art, and pure-functi
 - Motion durations (`spin(every: 6)`, `orbit(40, every: 6)`) must be **non-negative** (`>= 0`). To spin or orbit counter-clockwise, pass `clockwise: false` instead of a negative `every:`.
 - Do not call `array.to_art` and then `.in_fan`: `array.to_art` lays items out in a row first; build centered items (`petal(...).repeat(n).in_fan`) or arrange with `.in_ring(r)`.
 - `shift_color` and gradients interpolate in **Oklab** (`asobi >= 0.3.0`).
+- To fill and outline the same shape on a single node, chain `.colored(fill).stroke(color, width:)` instead of `shape.colored(fill) + shape.outlined(color, width:)` (which doubles SVG elements). Use `outlined` only for stroke-only shapes or when fill and stroke need separate opacity.
 
 ## Reactions, Values, Screen Effects & Sound
 
