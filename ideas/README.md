@@ -15,6 +15,7 @@ Enduring aesthetic worlds and interactive philosophies that can spawn multiple s
 | Concept | Themes & Focus | Active Seeds |
 | :--- | :--- | :--- |
 | [Ambient Botanical Landscapes](./concepts/ambient-botanical-landscapes.md) | 3-timescale nature (slow ambient pads = climate/light, delay pulses = depth waves, arpeggios = scale-tone micro-life) | 3 sketches · 1 sequence |
+| [Molten Print Dunes](./concepts/molten-print-dunes.md) | Psychedelic 60s/70s blacklight voxel column oceans with elevation contour bands and risograph screenprint finish | 3 built sketches (`117`–`119`) |
 
 ---
 
