@@ -16,6 +16,10 @@ Enduring aesthetic worlds and interactive philosophies that can spawn multiple s
 | :--- | :--- | :--- |
 | [Ambient Botanical Landscapes](./concepts/ambient-botanical-landscapes.md) | 3-timescale nature (slow ambient pads = climate/light, delay pulses = depth waves, arpeggios = scale-tone micro-life) | 3 sketches · 1 sequence |
 | [Molten Print Dunes](./concepts/molten-print-dunes.md) | Psychedelic 60s/70s blacklight voxel column oceans with elevation contour bands and risograph screenprint finish | 3 built sketches (`117`–`119`) |
+| [Sonoran 24 Hours](./concepts/sonoran-twenty-four-hours.md) | Borderless full-bleed risograph (`boil: 6`), rotating 3D `Studio::Voxel` saguaro & mountain dioramas across a full desert day | 4 built sketches (`124`–`127`) |
+| [Granville, OH — 24 Hours on Broadway](./concepts/granville-twenty-four-hours.md) | Borderless full-bleed risograph (`boil: 6`), locked 3D `Studio::Voxel` street scenes of historic Granville, Ohio across 24 hours | 4 built sketches (`128`–`131`) |
+| [Denver, CO — 24 Hours in the Mile High City](./concepts/denver-twenty-four-hours.md) | Borderless full-bleed risograph (`boil: 6`), locked 3D `Studio::Voxel` Denver landmarks incl. Red Rocks, Union Station, Cash Register skyline & Blucifer at DIA | 4 built sketches (`132`–`135`) |
+| [Alpine Lift Press](./concepts/alpine-lift-press.md) | Borderless full-bleed risograph (`boil: 6`), 3D `Studio::Voxel` ski mountain vignettes (gondola peak, powder glade, A-frame lodge & night snowcat) | 4 built sketches (`136`–`139`) |
 
 ---
 
