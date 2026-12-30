@@ -223,7 +223,7 @@ Custom transitions subclass `Studio::Sequence::Transition` in `sequences/<slug>/
 
 ### Caching & Known Caveats
 
-- **Per-segment SHA256 caching**: `PreviewBuilder` caches `.cache/<seg_id>_<digest>.json` and `VideoRenderer` caches `.cache/<seg_id>_<digest>.mkv` using `FrameRenderer.segment_digest` (which hashes `Gemfile.lock`, `lib/studio.rb`, `lib/studio/**/*.rb`, and `sequences/<slug>/**`). Changes to `chrome_rasterizer.mjs` or `templates/sequence/preview.html.erb` are not in the digest, so pass `--force` after editing them.
+- **Per-segment SHA256 caching**: `PreviewBuilder` caches `.cache/<seg_id>_<digest>.json` and `VideoRenderer` caches `.cache/<seg_id>_<digest>.mkv` using `FrameRenderer.segment_digest` (which hashes `Gemfile.lock`, `package-lock.json`, `lib/studio.rb`, rendering-only `lib/studio/**/*.rb`, `lib/studio/typography/*.mjs`, `assets/fonts/**`, `assets/textures/**`, and `sequences/<slug>/**/*.rb`). `PreviewBuilder` separately hashes `templates/sequence/preview.html.erb` and `preview_builder.rb`; `chrome_rasterizer.mjs` is not in the digest, so pass `--force` to `bin/render-sequence` after editing it.
 
 ---
 
