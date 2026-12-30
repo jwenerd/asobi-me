@@ -123,7 +123,7 @@ module SnowmanWave
     breath = 1.0 + Math.sin(t * Ease::TAU) * 0.04
     halo_outer = Asobi.circle(44.0 * breath).colored(MOON_PALE).opacity(0.05).move(right: mx, down: my)
     halo_inner = Asobi.circle(26.0 * breath).colored(MOON_PALE).opacity(0.10).move(right: mx, down: my)
-    crescent = Asobi.moon(34.0).colored(MOON_PALE).rotate(-18).glowing.move(right: mx, down: my)
+    crescent = Geom.crescent_moon(34.0).colored(MOON_PALE).rotate(-18).glowing.move(right: mx, down: my)
     halo_outer + halo_inner + crescent
   end
 

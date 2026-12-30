@@ -231,7 +231,7 @@ module SpringFlowerDance
     puff = 1.0 + (hop_u - 0.4) * 0.07
     tilt = Math.cos(pass_u * 3.0 * Ease::TAU) * 4.0
 
-    body = Asobi.cloud(44.0 * puff).colored(CLOUD_COLOR).rotate(tilt).move(right: cx, down: cy)
+    body = Geom.cloud(44.0 * puff).colored(CLOUD_COLOR).rotate(tilt).move(right: cx, down: cy)
     face = kawaii_face(cx, cy + 1.4, scale: 0.72 * puff, eye_dx: 5.5, cheek_dx: 8.6)
     body + face
   end

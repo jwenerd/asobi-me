@@ -86,8 +86,14 @@ module Studio
           drot = (boil_rng.rand - 0.5) * 18.0
         end
 
+        img_tag = %(<image id="#{img_id}" href="#{uri}" width="512" height="512" preserveAspectRatio="none"/>)
         defs = +""
-        defs << %(<image id="#{img_id}" href="#{uri}" width="512" height="512" preserveAspectRatio="none"/>)
+        if defined?(Asobi::Memo) && (shelf = Asobi::Memo.shelf(:studio_mat_images))
+          by_id = (shelf[:by_id] ||= {})
+          by_id[img_id] ||= img_tag
+        else
+          defs << img_tag
+        end
 
         desat_attr = ""
         if desaturate_active?

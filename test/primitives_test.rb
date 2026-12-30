@@ -227,6 +227,20 @@ class PrimitivesTest < Minitest::Test
     assert_equal 10, sampled_cmds.size
     assert_equal [0.0, 0.0], sampled_cmds.first
     assert_equal [0.0, 0.0], sampled_cmds.last
+
+    moon = Studio::Geometry.crescent_moon(34.0)
+    assert_instance_of Asobi::Path, moon
+    moon_box = moon.box(Asobi::IDENTITY)
+    assert_in_delta 34.0, moon_box.height, 0.2
+    assert_in_delta 0.0, moon_box.cx, 0.2
+    assert_in_delta 0.0, moon_box.cy, 0.2
+
+    cloud = Studio::Geometry.cloud(44.0)
+    assert_instance_of Asobi::Path, cloud
+    cloud_box = cloud.box(Asobi::IDENTITY)
+    assert_in_delta 44.0, cloud_box.width, 0.2
+    assert_in_delta 0.0, cloud_box.cx, 0.2
+    assert_in_delta 0.0, cloud_box.cy, 0.2
   end
 
   def test_layout_and_stage_scene_shortcuts

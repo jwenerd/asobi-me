@@ -352,5 +352,97 @@ module Studio
       end
     end
     private_class_method :ribbon_cap_points
+
+    CLOUD_BUMPS = [
+      [-0.62, -0.3, 0.3],
+      [-0.2, -0.45, 0.45],
+      [0.3, -0.38, 0.38],
+      [0.68, -0.28, 0.28]
+    ].freeze
+
+    # Crescent moon centered at `[0, 0]` scaled to `height: size` (ports retired `asobi 0.2.1` `moon`).
+    def crescent_moon(size = 20.0)
+      target = Float(size)
+      offset = 0.45
+      inner = 0.8
+      cross_x = (offset * offset + 1.0 - inner * inner) / (2.0 * offset)
+      tip = Math.asin(cross_x) * 180.0 / Math::PI
+      back = Math.asin((cross_x - offset) / inner) * 180.0 / Math::PI
+      tip_rad = deg_to_rad(tip)
+      raw = Asobi::Path.build do |pen|
+        pen.move(Math.sin(tip_rad), -Math.cos(tip_rad))
+        cubic_arc_to(pen, 0.0, 0.0, 1.0, tip, -180.0 - tip)
+        cubic_arc_to(pen, offset, 0.0, inner, 180.0 - back, 360.0 + back)
+        pen.close
+      end
+      fit_path(raw, height: target)
+    end
+
+    # Scalloped flat-bottom cloud centered at `[0, 0]` scaled to `width: size` (ports retired `asobi 0.2.1` `cloud`).
+    def cloud(size = 30.0)
+      target = Float(size)
+      cuts = CLOUD_BUMPS.each_cons(2).map { |left_bump, right_bump| upper_crossing(left_bump, right_bump) }
+      raw = Asobi::Path.build do |pen|
+        CLOUD_BUMPS.each_with_index do |(cx, cy, rad), idx|
+          from_deg = idx.zero? ? 180.0 : clock_angle_deg(cx, cy, *cuts[idx - 1])
+          to_deg = idx == CLOUD_BUMPS.size - 1 ? 180.0 : clock_angle_deg(cx, cy, *cuts[idx])
+          to_deg += 360.0 while to_deg <= from_deg
+          if idx.zero?
+            start_rad = deg_to_rad(from_deg)
+            pen.move(cx + rad * Math.sin(start_rad), cy - rad * Math.cos(start_rad))
+          end
+          cubic_arc_to(pen, cx, cy, rad, from_deg, to_deg)
+        end
+        pen.close
+      end
+      fit_path(raw, width: target)
+    end
+
+    def cubic_arc_to(pen, center_x, center_y, radius, from_deg, to_deg)
+      span = Float(to_deg) - Float(from_deg)
+      pieces = [(span.abs / 90.0 - 1e-9).ceil, 1].max
+      theta = deg_to_rad(span / pieces)
+      handle = 4.0 / 3.0 * Math.tan(theta / 4.0)
+      pieces.times do |idx|
+        a0 = deg_to_rad(Float(from_deg) + span / pieces * idx)
+        a1 = a0 + theta
+        pen.curve(
+          center_x + radius * (Math.sin(a0) + handle * Math.cos(a0)),
+          center_y + radius * (-Math.cos(a0) + handle * Math.sin(a0)),
+          center_x + radius * (Math.sin(a1) - handle * Math.cos(a1)),
+          center_y + radius * (-Math.cos(a1) - handle * Math.sin(a1)),
+          center_x + radius * Math.sin(a1),
+          center_y - radius * Math.cos(a1)
+        )
+      end
+    end
+    private_class_method :cubic_arc_to
+
+    def clock_angle_deg(center_x, center_y, pt_x, pt_y)
+      Math.atan2(pt_x - center_x, center_y - pt_y) * 180.0 / Math::PI
+    end
+    private_class_method :clock_angle_deg
+
+    def upper_crossing(bump_a, bump_b)
+      dx = bump_b[0] - bump_a[0]
+      dy = bump_b[1] - bump_a[1]
+      dist = Math.hypot(dx, dy)
+      along = (bump_a[2]**2 - bump_b[2]**2 + dist * dist) / (2.0 * dist)
+      height = Math.sqrt([bump_a[2]**2 - along**2, 0.0].max)
+      cand_a = [bump_a[0] + (along * dx - height * dy) / dist, bump_a[1] + (along * dy + height * dx) / dist]
+      cand_b = [bump_a[0] + (along * dx + height * dy) / dist, bump_a[1] + (along * dy - height * dx) / dist]
+      cand_a[1] < cand_b[1] ? cand_a : cand_b
+    end
+    private_class_method :upper_crossing
+
+    def fit_path(raw, width: nil, height: nil)
+      box = raw.box(Asobi::IDENTITY)
+      factor = width ? width / box.width : height / box.height
+      commands = raw.commands.map do |cmd, *coords|
+        [cmd, *coords.each_slice(2).flat_map { |px, py| [(px - box.cx) * factor, (py - box.cy) * factor] }]
+      end
+      Asobi::Path.new(commands:, fill_rule: raw.fill_rule)
+    end
+    private_class_method :fit_path
   end
 end
