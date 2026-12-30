@@ -2,6 +2,7 @@
 
 - **Slug**: `117-velvet-slick-monolith`
 - **Collections**: Psychedelic, Voxel, Print
+- **Series**: Molten Print Dunes
 - **Created**: 2026-12-30
 - **Status**: Active
 - **Canvas / Paper**: `[360, 360]`

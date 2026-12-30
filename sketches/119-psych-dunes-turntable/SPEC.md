@@ -2,6 +2,7 @@
 
 - **Slug**: `119-psych-dunes-turntable`
 - **Collections**: Psychedelic, Voxel, Print, Motion
+- **Series**: Molten Print Dunes
 - **Created**: 2026-12-30
 - **Status**: Active
 - **Canvas / Paper**: `[270, 480]`

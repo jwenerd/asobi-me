@@ -2,6 +2,7 @@
 
 - **Slug**: `135-denver-blucifer-night`
 - **Collections**: Architecture, Space, Voxel, Print
+- **Series**: Denver, CO — 24 Hours in the Mile High City
 - **Created**: 2026-12-30
 - **Status**: Active
 

@@ -2,6 +2,7 @@
 
 - **Slug**: `122-atomic-saucer-spire`
 - **Collections**: Desert, Space, Voxel, Print, Motion
+- **Series**: Desert-Retro Googie 24-Hour Suite
 - **Created**: 2026-12-30
 - **Status**: Active
 

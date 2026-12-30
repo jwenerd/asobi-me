@@ -2,6 +2,7 @@
 
 - **Slug**: `125-sonoran-noon-heat-pass`
 - **Collections**: Desert, Botanical, Voxel, Print, Motion
+- **Series**: Sonoran 24 Hours
 - **Created**: 2026-12-30
 - **Status**: Active
 

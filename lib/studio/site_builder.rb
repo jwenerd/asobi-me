@@ -246,7 +246,7 @@ module Studio
       end
     end
 
-    BuildResult = Data.define(:out_dir, :entries, :sketches, :sequences, :collections)
+    BuildResult = Data.define(:out_dir, :entries, :sketches, :sequences, :series, :collections)
 
     module_function
 
@@ -254,6 +254,7 @@ module Studio
       out_dir: Studio::SITE_DIR,
       sketches_dir: Studio::SKETCHES_DIR,
       sequences_dir: Studio::SEQUENCES_DIR,
+      series_dir: nil,
       exports_dir: Studio::EXPORTS_DIR,
       templates_dir: File.join(Studio::TEMPLATES_DIR, "site"),
       only_slug: nil,
@@ -261,6 +262,13 @@ module Studio
       repo_url: default_repo_url,
       now: Time.now
     )
+      series_dir ||=
+        if File.expand_path(sketches_dir) == File.expand_path(Studio::SKETCHES_DIR)
+          Studio::SERIES_DIR
+        else
+          File.join(File.dirname(sketches_dir), "series")
+        end
+
       sketch_paths = Dir.glob(File.join(sketches_dir, "*", "sketch.rb"))
       sequence_paths = Dir.glob(File.join(sequences_dir, "*", "sequence.rb"))
 
@@ -273,18 +281,30 @@ module Studio
         end
       end
 
-      git_times = collect_git_modified_times(sketches_dir:, sequences_dir:)
+      git_times = collect_git_modified_times(sketches_dir:, sequences_dir:, series_dir:)
       sketches = sketch_paths.map { |path| load_entry(path, exports_dir:, git_times:, now:) }
       sequences = sequence_paths.map { |path| load_sequence_entry(path, exports_dir:, git_times:, now:) }
 
-      entries = normalize_collection_names(sketches + sequences)
+      entries, canonical_collection_names = normalize_collection_names_with_map(sketches + sequences)
       sequences, sketches = entries.partition(&:sequence?)
       entries = entries.sort_by { |e| [e.modified_at_epoch, e.created || "", e.slug] }.reverse
+
+      sketches_by_slug = sketches.to_h { |s| [s.slug, s] }
+      series = load_series_entries(
+        series_dir:,
+        sketches_by_slug:,
+        canonical_collection_names:,
+        git_times:,
+        only_slug:,
+        now:
+      )
+      series_by_sketch_slug = build_series_membership_map(series, sketches_by_slug:)
 
       FileUtils.rm_rf(out_dir)
       FileUtils.mkdir_p(File.join(out_dir, "assets"))
       FileUtils.mkdir_p(File.join(out_dir, "sketches"))
       FileUtils.mkdir_p(File.join(out_dir, "sequences")) unless sequences.empty?
+      FileUtils.mkdir_p(File.join(out_dir, "series")) unless series.empty?
 
       # Prevent GitHub Pages from running Jekyll on the pre-built site.
       File.write(File.join(out_dir, ".nojekyll"), "", encoding: "UTF-8")
@@ -303,15 +323,45 @@ module Studio
       index_html = render_template(
         File.join(templates_dir, "index.html.erb"),
         entries:,
+        series:,
         collections:,
         named_collections:,
         other_collection:,
         has_sequences: !sequences.empty?,
+        has_series: !series.empty?,
         built_at:,
         media_manifest_url:,
         repo_url:
       )
       File.write(File.join(out_dir, "index.html"), index_html, encoding: "UTF-8")
+
+      # Render dedicated Series directory and live polyptych pages
+      unless series.empty?
+        series_index_html = render_template(
+          File.join(templates_dir, "series_index.html.erb"),
+          series:,
+          built_at:,
+          repo_url:
+        )
+        File.write(File.join(out_dir, "series", "index.html"), series_index_html, encoding: "UTF-8")
+
+        series.each_with_index do |series_entry, idx|
+          prev_series = idx.positive? ? series[idx - 1] : nil
+          next_series = idx < series.length - 1 ? series[idx + 1] : nil
+          dest_dir = File.join(out_dir, "series", series_entry.slug)
+          FileUtils.mkdir_p(dest_dir)
+
+          page_html = render_template(
+            File.join(templates_dir, "series.html.erb"),
+            entry: series_entry,
+            prev_series:,
+            next_series:,
+            built_at:,
+            repo_url:
+          )
+          File.write(File.join(dest_dir, "index.html"), page_html, encoding: "UTF-8")
+        end
+      end
 
       # Copy per-entry assets and render viewer shell pages
       entries.each_with_index do |entry, idx|
@@ -327,6 +377,7 @@ module Studio
           FileUtils.cp(File.join(export_dir, "preview.svg"), File.join(dest_dir, "preview.svg")) if entry.has_svg
 
           template_name = "sequence.html.erb"
+          extra_locals = {}
         else
           dest_dir = File.join(out_dir, "sketches", entry.slug)
           FileUtils.mkdir_p(dest_dir)
@@ -339,6 +390,7 @@ module Studio
           write_gallery_html(html_src, File.join(dest_dir, "art.html")) if entry.has_html
 
           template_name = "sketch.html.erb"
+          extra_locals = { series_membership: series_by_sketch_slug[entry.slug] }
         end
 
         page_html = render_template(
@@ -348,12 +400,13 @@ module Studio
           next_entry:,
           built_at:,
           media_manifest_url:,
-          repo_url:
+          repo_url:,
+          **extra_locals
         )
         File.write(File.join(dest_dir, "index.html"), page_html, encoding: "UTF-8")
       end
 
-      BuildResult.new(out_dir:, entries:, sketches:, sequences:, collections:)
+      BuildResult.new(out_dir:, entries:, sketches:, sequences:, series:, collections:)
     end
 
     def default_repo_url(env: ENV, repo_dir: Studio::ROOT)
@@ -513,6 +566,7 @@ module Studio
       {
         title:,
         collections: parse_collections(spec_text),
+        series: parse_series_label(spec_text),
         created:,
         created_raw:,
         updated:,
@@ -554,16 +608,25 @@ module Studio
     end
 
     # Pick one canonical display name per slug across all pieces and rebuild refs.
-    def normalize_collection_names(entries)
+    def build_canonical_collection_map(entries)
       spellings = Hash.new { |h, k| h[k] = Hash.new(0) }
       entries.each { |e| e.collections.each { |c| spellings[c.slug][c.name] += 1 } }
-      canonical = spellings.transform_values do |counts|
+      spellings.transform_values do |counts|
         best = counts.min_by { |name, n| [-n, name.match?(/[A-Z]/) ? 0 : 1, name] }.first
         best == best.downcase ? best.split(/(\s+)/).map(&:capitalize).join : best
       end
-      entries.map do |e|
+    end
+
+    def normalize_collection_names_with_map(entries)
+      canonical = build_canonical_collection_map(entries)
+      normalized = entries.map do |e|
         e.with(collections: e.collections.map { |c| CollectionRef.new(slug: c.slug, name: canonical[c.slug]) })
       end
+      [normalized, canonical]
+    end
+
+    def normalize_collection_names(entries)
+      normalize_collection_names_with_map(entries).first
     end
 
     def summarize_collections(entries)
@@ -634,15 +697,15 @@ module Studio
       parse_spec_timestamp(meta[:created_raw] || meta[:created], now:, end_of_day: false, allow_future: true)
     end
 
-    def collect_git_modified_times(sketches_dir:, sequences_dir:, bulk_limit: BULK_COMMIT_PIECE_LIMIT)
-      probe_dir = [sketches_dir, sequences_dir, File.dirname(sketches_dir)].find { |d| d && Dir.exist?(d) }
+    def collect_git_modified_times(sketches_dir:, sequences_dir:, series_dir: nil, bulk_limit: BULK_COMMIT_PIECE_LIMIT)
+      probe_dir = [sketches_dir, sequences_dir, series_dir, File.dirname(sketches_dir)].find { |d| d && Dir.exist?(d) }
       return {} unless probe_dir
 
       top_out, _err, status = Open3.capture3("git", "-C", probe_dir, "rev-parse", "--show-toplevel")
       return {} unless status.success?
 
       repo_root = File.realpath(top_out.strip)
-      rel_roots = [sketches_dir, sequences_dir].filter_map do |dir|
+      rel_roots = [sketches_dir, sequences_dir, series_dir].filter_map do |dir|
         next unless dir && Dir.exist?(dir)
 
         real = File.realpath(dir)
@@ -731,8 +794,15 @@ module Studio
     end
 
     PLAYER_MOUNT_PATTERN = 'AsobiPlayer.mount(document.getElementById("stage")).update('
-    PLAYER_MOUNT_GALLERY =
-      'AsobiPlayer.mount(document.getElementById("stage"), { controls: false, keys: false }).update('
+    PLAYER_MOUNT_GALLERY = <<~JS.strip
+      const __asobiGalleryPlayer = AsobiPlayer.mount(document.getElementById("stage"), { controls: false, keys: false });
+      window.addEventListener("message", function (event) {
+        if (event.source !== window.parent || event.origin !== window.location.origin) return;
+        const msg = event.data;
+        if (msg && msg.type === "clock" && msg.id === "series-wall") __asobiGalleryPlayer.follow(msg);
+      });
+      __asobiGalleryPlayer.update(
+    JS
 
     def write_gallery_html(src_path, dest_path)
       html = File.read(src_path, encoding: "UTF-8")
@@ -836,9 +906,10 @@ module Studio
 
     def rewrite_spec_link(url)
       case url
-      when %r{\A(\.\./[^/\s#?]+)/SPEC\.md\z}
+      when %r{\A(\.\./[^/\s#?]+)/SPEC\.md\z}, %r{\A(\.\./[^/\s#?]+)/SERIES\.md\z}
         "#{Regexp.last_match(1)}/"
-      when %r{\A(?:\.\./)+((?:sketches|sequences)/[^/\s#?]+)/SPEC\.md\z}
+      when %r{\A(?:\.\./)+((?:sketches|sequences)/[^/\s#?]+)/SPEC\.md\z},
+           %r{\A(?:\.\./)+(series/[^/\s#?]+)/SERIES\.md\z}
         "../../#{Regexp.last_match(1)}/"
       else
         url
@@ -856,14 +927,15 @@ module Studio
     end
 
     def render_template(template_path, **locals)
-      context = TemplateContext.new(locals)
+      context = TemplateContext.new(locals, File.dirname(template_path))
       template = File.read(template_path, encoding: "UTF-8")
       ERB.new(template, trim_mode: "-").result(context.template_binding)
     end
 
-    # Clean binding scope for ERB templates with HTML escaping helper.
+    # Clean binding scope for ERB templates with HTML escaping and partial helper.
     class TemplateContext
-      def initialize(locals)
+      def initialize(locals, template_dir = nil)
+        @template_dir = template_dir
         locals.each do |key, value|
           define_singleton_method(key) { value }
         end
@@ -873,9 +945,16 @@ module Studio
         CGI.escapeHTML(value.to_s)
       end
 
+      def render_partial(name, **locals)
+        path = File.join(@template_dir, "_#{name}.html.erb")
+        SiteBuilder.render_template(path, **locals)
+      end
+
       def template_binding
         binding
       end
     end
   end
 end
+
+require_relative "site_builder/series"

@@ -18,6 +18,9 @@
         <span>ASOBI-ME // COMPUTER GRAPHICS LAB CATALOG</span>
       </div>
       <div class="lab-bar-right">
+        <% if has_series -%>
+        <a class="lab-bar-link" href="./series/">SERIES (<%= series.size %>)</a>
+        <% end -%>
         <div class="coord-readout" aria-hidden="true">
           PEN_POS: <strong id="xy-readout">X 0000 · Y 0000</strong>
         </div>
@@ -56,13 +59,16 @@
       </div>
 
       <div class="studio-ledger" aria-label="Catalog summary">
-        <span>PLATES: <b id="plate-count"><%= entries.size.to_s.rjust(2, "0") %></b></span>
+        <span><span id="plate-count-label">PLATES</span>: <b id="plate-count"><%= entries.size.to_s.rjust(2, "0") %></b></span>
+        <% if has_series -%>
+        <span>SERIES: <b><%= series.size.to_s.rjust(2, "0") %></b></span>
+        <% end -%>
         <span>ORDER: <b>RECENT</b></span>
         <span>MODE: <b>PLAY</b></span>
       </div>
     </header>
 
-    <% if collections.any? || has_sequences -%>
+    <% if collections.any? || has_sequences || has_series -%>
     <div class="catalog-toolbar">
       <% if collections.any? -%>
       <nav class="collection-nav" aria-label="Filter catalog by collection">
@@ -113,11 +119,16 @@
       </nav>
       <% end -%>
 
-      <% if has_sequences -%>
+      <% if has_sequences || has_series -%>
       <div class="type-filter-group" role="group" aria-label="Filter by format">
         <button type="button" class="filter-pill" data-type-filter="all" aria-pressed="true">all</button>
         <button type="button" class="filter-pill" data-type-filter="sketch" aria-pressed="false">sketches</button>
+        <% if has_sequences -%>
         <button type="button" class="filter-pill" data-type-filter="sequence" aria-pressed="false">sequences</button>
+        <% end -%>
+        <% if has_series -%>
+        <button type="button" class="filter-pill" data-type-filter="series" aria-pressed="false">series</button>
+        <% end -%>
       </div>
       <% end -%>
     </div>
@@ -181,6 +192,10 @@
         </footer>
       </article>
       <% end -%>
+
+      <% series.each do |s| -%>
+      <%= render_partial("series_card", entry: s, root_prefix: ".", href: "./#{s.url_path}", chip_mode: :button, hidden: true) %>
+      <% end -%>
     </main>
 
     <div class="gallery-empty" id="gallery-empty" hidden role="status" aria-live="polite">
@@ -203,13 +218,14 @@
       const emptyState = document.getElementById("gallery-empty");
       const resetBtn = document.getElementById("reset-filters-btn");
       const plateCount = document.getElementById("plate-count");
+      const plateCountLabel = document.getElementById("plate-count-label");
       const dropdown = document.getElementById("collection-dropdown");
       const dropdownTrigger = document.getElementById("collection-dropdown-trigger");
       const chipTriggers = document.querySelectorAll(".card-collection-chip[data-collection-trigger]");
 
       const validCollections = new Set(["all"]);
       collectionButtons.forEach((btn) => validCollections.add(btn.dataset.collection));
-      const validTypes = new Set(["all", "sketch", "sequence"]);
+      const validTypes = new Set(["all", "sketch", "sequence", "series"]);
 
       const params = new URLSearchParams(window.location.search);
       const initialCollection = (params.get("collection") || "all").toLowerCase();
@@ -226,12 +242,21 @@
 
       const applyFilters = ({ syncUrl }) => {
         let visible = 0;
-        const total = cards.length;
+        const poolCards = Array.from(cards).filter((c) =>
+          state.type === "series"
+            ? c.dataset.type === "series"
+            : state.type === "all"
+              ? c.dataset.type !== "series"
+              : c.dataset.type === state.type
+        );
+        const poolTotal = poolCards.length;
 
         cards.forEach((card) => {
           const cardCols = (card.dataset.collections || "").split(/\s+/).filter(Boolean);
           const matchCol = state.collection === "all" || cardCols.includes(state.collection);
-          const matchType = state.type === "all" || card.dataset.type === state.type;
+          const matchType = state.type === "all"
+            ? card.dataset.type !== "series"
+            : card.dataset.type === state.type;
           const show = matchCol && matchType;
           card.hidden = !show;
           if (show) visible += 1;
@@ -239,16 +264,32 @@
 
         if (emptyState) emptyState.hidden = visible > 0;
 
+        if (plateCountLabel) {
+          plateCountLabel.textContent = state.type === "series"
+            ? "SHOWN"
+            : state.type === "sequence"
+              ? "SEQUENCES"
+              : "PLATES";
+        }
+
         if (plateCount) {
-          const totalStr = String(total).padStart(2, "0");
+          const totalStr = String(poolTotal).padStart(2, "0");
           const visibleStr = String(visible).padStart(2, "0");
-          plateCount.textContent = state.collection === "all" && state.type === "all"
+          plateCount.textContent = state.collection === "all" && (state.type === "all" || state.type === "series")
             ? totalStr
             : `${visibleStr} / ${totalStr}`;
         }
 
         collectionButtons.forEach((btn) => {
-          btn.setAttribute("aria-pressed", String(btn.dataset.collection === state.collection));
+          const slug = btn.dataset.collection;
+          const count = slug === "all"
+            ? poolTotal
+            : poolCards.filter((c) => (c.dataset.collections || "").split(/\s+/).includes(slug)).length;
+          const baseName = btn.querySelector("span:first-child")?.textContent || slug;
+          const countEl = btn.querySelector(".pill-count");
+          if (countEl) countEl.textContent = `(${count})`;
+          btn.dataset.label = `${baseName} (${count})`;
+          btn.setAttribute("aria-pressed", String(slug === state.collection));
         });
 
         typeButtons.forEach((btn) => {
@@ -265,7 +306,7 @@
             dropdownTrigger.textContent = `Collections: ${activeItem.dataset.label} ▾`;
           } else {
             delete dropdownTrigger.dataset.active;
-            dropdownTrigger.textContent = dropdownTrigger.dataset.defaultLabel;
+            dropdownTrigger.textContent = `Collections: All (${poolTotal}) ▾`;
           }
         }
 

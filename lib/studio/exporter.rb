@@ -15,13 +15,14 @@ module Studio
     ROOT = File.expand_path("../..", __dir__)
     IGNORED_ASSET_FILES = %w[.gitkeep .DS_Store].freeze
     IGNORED_SKETCH_FILES = %w[SPEC.md .DS_Store].freeze
-    RESERVED_EXPORT_DIRS = %w[sequences].freeze
+    RESERVED_EXPORT_DIRS = %w[sequences series].freeze
     EXCLUDED_LIB_FILES = %w[
       lib/studio/site_builder.rb
       lib/studio/loop_renderer.rb
     ].freeze
     EXCLUDED_LIB_PREFIXES = %w[
       lib/studio/sequence/
+      lib/studio/site_builder/
     ].freeze
 
     Result = Data.define(:slug, :sketch_path, :outputs, :cached)
@@ -165,29 +166,29 @@ module Studio
       sha.hexdigest
     end
 
-    def source_files_for(sketch_path)
+    def source_files_for(sketch_path, root: ROOT)
       sketch_dir = File.dirname(File.expand_path(sketch_path))
       files = []
 
       %w[Gemfile.lock package-lock.json].each do |name|
-        lockfile = File.join(ROOT, name)
+        lockfile = File.join(root, name)
         files << lockfile if File.file?(lockfile)
       end
 
-      studio_entry = File.join(ROOT, "lib", "studio.rb")
+      studio_entry = File.join(root, "lib", "studio.rb")
       files << studio_entry if File.file?(studio_entry)
 
-      Dir.glob(File.join(ROOT, "lib", "studio", "**", "*.rb")).each do |file|
-        rel = file.sub("#{ROOT}/", "")
+      Dir.glob(File.join(root, "lib", "studio", "**", "*.rb")).each do |file|
+        rel = file.sub("#{root}/", "")
         next if EXCLUDED_LIB_FILES.include?(rel)
         next if EXCLUDED_LIB_PREFIXES.any? { |prefix| rel.start_with?(prefix) }
 
         files << file
       end
 
-      files.concat(Dir.glob(File.join(ROOT, "lib", "studio", "typography", "*.mjs")))
+      files.concat(Dir.glob(File.join(root, "lib", "studio", "typography", "*.mjs")))
       files.concat(
-        Dir.glob(File.join(ROOT, "assets", "**", "*")).select do |f|
+        Dir.glob(File.join(root, "assets", "**", "*")).select do |f|
           File.file?(f) && !IGNORED_ASSET_FILES.include?(File.basename(f))
         end
       )
@@ -196,8 +197,45 @@ module Studio
           File.file?(f) && !IGNORED_SKETCH_FILES.include?(File.basename(f))
         end
       )
+      files.concat(series_dependencies_for(sketch_path, root:))
 
       files.select { |f| File.file?(f) }.uniq.sort
+    end
+
+    REQUIRE_RELATIVE_RE = /^\s*require_relative(?:\s+|\s*\(\s*)["']([^"']+)["']\s*\)?/
+
+    def series_dependencies_for(sketch_path, root: ROOT)
+      series_root = File.join(root, "series")
+      return [] unless Dir.exist?(series_root)
+
+      real_series_root = "#{File.realpath(series_root)}/"
+      visited = {}
+      queue = [File.expand_path(sketch_path)]
+      deps = []
+
+      while (current = queue.shift)
+        next unless File.file?(current)
+
+        real_current = File.realpath(current)
+        next if visited[real_current]
+
+        visited[real_current] = true
+        base_dir = File.dirname(real_current)
+
+        File.read(real_current, encoding: "UTF-8").scan(REQUIRE_RELATIVE_RE) do |match|
+          raw = match[0]
+          candidate = File.expand_path(raw.end_with?(".rb") ? raw : "#{raw}.rb", base_dir)
+          next unless File.file?(candidate)
+
+          real_candidate = File.realpath(candidate)
+          next unless real_candidate.start_with?(real_series_root)
+
+          deps << real_candidate
+          queue << real_candidate
+        end
+      end
+
+      deps.uniq
     end
 
     def read_valid_cache(meta_path, out_dir, expected_digest)

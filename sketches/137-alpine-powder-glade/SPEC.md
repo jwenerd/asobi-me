@@ -2,6 +2,7 @@
 
 - **Slug**: `137-alpine-powder-glade`
 - **Collections**: Winter, Voxel, Print, Motion
+- **Series**: Alpine Lift Press
 - **Created**: 2026-12-30
 - **Status**: Active
 

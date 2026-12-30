@@ -6,7 +6,7 @@
 - **Project Seeds**:
   - Sketches: None active (all 4 shipped directly below)
   - Sequences: None yet
-- **Built Pieces**:
+- **Built Pieces**: ([Series manifest](../../series/denver-24-hours/SERIES.md))
   - `sketches/132-denver-red-rocks-morning` — Red Rocks Amphitheatre foothills dawn
   - `sketches/133-denver-union-station-noon` — Union Station Beaux-Arts midday plaza
   - `sketches/134-denver-skyline-sunset` — Cash Register Building Front Range alpenglow

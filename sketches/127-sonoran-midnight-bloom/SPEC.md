@@ -2,6 +2,7 @@
 
 - **Slug**: `127-sonoran-midnight-bloom`
 - **Collections**: Desert, Botanical, Voxel, Print, Motion
+- **Series**: Sonoran 24 Hours
 - **Created**: 2026-12-30
 - **Status**: Active
 

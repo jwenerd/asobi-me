@@ -2,6 +2,7 @@
 
 - **Slug**: `118-mustard-horizon-tide`
 - **Collections**: Psychedelic, Voxel, Print
+- **Series**: Molten Print Dunes
 - **Created**: 2026-12-30
 - **Status**: Active
 - **Canvas / Paper**: `[480, 270]`
