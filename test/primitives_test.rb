@@ -98,6 +98,13 @@ class PrimitivesTest < Minitest::Test
     assert_equal [255, 0, 170], Studio::Color.hex_to_rgb("#f0a")
     assert_equal [17, 34, 51], Studio::Color.hex_to_rgb("#112233")
     assert_raises(ArgumentError) { Studio::Color.hex_to_rgb("xyz") }
+    assert_equal "#ff0000", Studio::Color.hsv_to_hex(0, 1.0, 1.0)
+    assert_equal "#ff0000", Studio::Color.hsv_to_hex(360, 1.0, 1.0)
+    assert_equal "#00ff00", Studio::Color.hsv_to_hex(120, 1.0, 1.0)
+    assert_equal "#0000ff", Studio::Color.hsv_to_hex(240, 1.0, 1.0)
+    assert_equal "#ffffff", Studio::Color.hsv_to_hex(45, 0.0, 1.0)
+    assert_equal "#000000", Studio::Color.hsv_to_hex(180, 1.0, 0.0)
+    assert_equal "#ff00ff", Studio::Color.hsv_to_hex(-60, 1.0, 1.0)
     assert_equal "#00ff80", Studio::Color.rgb_to_hex(-5, 300, 128)
 
     assert_equal "#ff4d6d", Studio::Color.lerp("#ff4d6d", "#00f5d4", 0.0)

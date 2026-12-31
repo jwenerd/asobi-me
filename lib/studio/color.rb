@@ -25,6 +25,27 @@ module Studio
       )
     end
 
+    # Converts HSV (`hue_deg` wrapped to `0..360`, `sat` in `0..1`, `val` in `0..1`) to `#rrggbb`.
+    def hsv_to_hex(hue_deg, sat, val)
+      h = (Float(hue_deg) % 360.0) / 60.0
+      s = Float(sat).clamp(0.0, 1.0)
+      v = Float(val).clamp(0.0, 1.0)
+      c = v * s
+      x = c * (1.0 - ((h % 2.0) - 1.0).abs)
+      m = v - c
+
+      r1, g1, b1 = case h.floor
+                   when 0 then [c, x, 0.0]
+                   when 1 then [x, c, 0.0]
+                   when 2 then [0.0, c, x]
+                   when 3 then [0.0, x, c]
+                   when 4 then [x, 0.0, c]
+                   else        [c, 0.0, x]
+                   end
+
+      rgb_to_hex((r1 + m) * 255.0, (g1 + m) * 255.0, (b1 + m) * 255.0)
+    end
+
     def srgb_to_linear(channel)
       c = Float(channel) / 255.0
       c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055)**2.4
