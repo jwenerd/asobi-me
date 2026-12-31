@@ -284,7 +284,7 @@ export async function runCloudWorker(params = null, { exitOnFailure = true } = {
         options: [
           "Reply again to retry this step.",
           "Comment `/fresh` with your message to start a clean Gemini session.",
-          "Comment `/fast` with your message if you want to retry with the faster model."
+          "Comment `/neon` with your message to retry with the higher-tier model, or `/fast` to use the faster model."
         ]
       })
     ]

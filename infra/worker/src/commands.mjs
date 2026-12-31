@@ -13,11 +13,14 @@ export function resolveModel({ jobType, modelOverride, env = process.env }) {
   if (override === "fast") {
     return env.FAST_MODEL || "gemini-4-hydrogen";
   }
+  if (override === "neon") {
+    return env.NEON_MODEL || "gemini-4-neon";
+  }
   if (override) {
     return override;
   }
   if (jobType === "build") {
-    return env.BUILD_MODEL || "gemini-4-neon";
+    return env.BUILD_MODEL || "gemini-4-helium";
   }
-  return env.CONCEPT_MODEL || "gemini-4-neon";
+  return env.CONCEPT_MODEL || "gemini-4-helium";
 }

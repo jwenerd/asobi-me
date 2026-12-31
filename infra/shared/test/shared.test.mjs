@@ -93,6 +93,28 @@ test("parseSlashCommands extracts modifiers, primary commands, and trailing pros
     resetSession: false,
     promptText: "Use warm amber"
   });
+
+  const neonBuild = parseSlashCommands("/neon\n/build sequence\nGo deeper on shading");
+  assert.deepEqual(neonBuild, {
+    command: "build",
+    buildTarget: "sequence",
+    bankKind: null,
+    skillName: null,
+    modelOverride: "neon",
+    resetSession: false,
+    promptText: "Go deeper on shading"
+  });
+
+  const inlineBuildNeon = parseSlashCommands("/build /neon");
+  assert.deepEqual(inlineBuildNeon, {
+    command: "build",
+    buildTarget: null,
+    bankKind: null,
+    skillName: null,
+    modelOverride: "neon",
+    resetSession: false,
+    promptText: ""
+  });
 });
 
 test("parseSlashCommands matches standalone commands anywhere outside code, comments, and quotes", () => {

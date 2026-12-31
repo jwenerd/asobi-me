@@ -14,7 +14,7 @@ const VALID_SKILLS = /^[a-z0-9][a-z0-9-]*$/;
 /**
  * Parses recognized slash commands from any standalone line in an Issue/PR comment or body,
  * ignoring Markdown fenced code blocks, HTML comments, and blockquotes.
- * Supports combining `/fast`, `/fresh`, or `/model <name>` with another command or normal prose,
+ * Supports combining `/fast`, `/neon`, `/fresh`, or `/model <name>` with another command or normal prose,
  * either across separate lines or on the same line, while preserving surrounding prose in `promptText`.
  *
  * @param {string | null | undefined} body
@@ -94,6 +94,11 @@ export function parseSlashCommands(body) {
 
         if (head === "/fast") {
           modelOverride = "fast";
+          rest = afterHead;
+          continue;
+        }
+        if (head === "/neon") {
+          modelOverride = "neon";
           rest = afterHead;
           continue;
         }

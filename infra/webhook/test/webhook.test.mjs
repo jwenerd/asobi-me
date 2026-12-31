@@ -64,6 +64,12 @@ test("parseSlashCommands extracts commands, model overrides, and remaining prose
   assert.equal(c6.command, "build");
   assert.equal(c6.buildTarget, null);
   assert.equal(c6.promptText, "Keep the 16s timing");
+
+  const c7 = parseSlashCommands("/neon\n/build sketch\nRefine lighting");
+  assert.equal(c7.modelOverride, "neon");
+  assert.equal(c7.command, "build");
+  assert.equal(c7.buildTarget, "sketch");
+  assert.equal(c7.promptText, "Refine lighting");
 });
 
 test("routeGitHubEvent routes Concept issues, /build upgrades, PR replies, locks, and PR close cleanup", () => {

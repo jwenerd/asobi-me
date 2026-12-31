@@ -67,6 +67,10 @@ resource "google_cloud_run_v2_service" "concept" {
         value = var.concept_model
       }
       env {
+        name  = "NEON_MODEL"
+        value = var.neon_model
+      }
+      env {
         name  = "FAST_MODEL"
         value = var.fast_model
       }
@@ -158,6 +162,10 @@ resource "google_cloud_run_v2_service" "build" {
       env {
         name  = "BUILD_MODEL"
         value = var.build_model
+      }
+      env {
+        name  = "NEON_MODEL"
+        value = var.neon_model
       }
       env {
         name  = "FAST_MODEL"

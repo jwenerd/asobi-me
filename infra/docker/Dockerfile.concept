@@ -23,11 +23,21 @@ RUN mkdir -p /root/.gemini && printf '%s\n' \
   '  "modelConfigs": {' \
   '    "customOverrides": [' \
   '      {' \
+  '        "match": { "model": "gemini-4-helium" },' \
+  '        "modelConfig": {' \
+  '          "generateContentConfig": {' \
+  '            "thinkingConfig": {' \
+  '              "thinkingLevel": "HIGH"' \
+  '            }' \
+  '          }' \
+  '        }' \
+  '      },' \
+  '      {' \
   '        "match": { "model": "gemini-4-neon" },' \
   '        "modelConfig": {' \
   '          "generateContentConfig": {' \
   '            "thinkingConfig": {' \
-  '              "thinkingLevel": "MEDIUM"' \
+  '              "thinkingLevel": "HIGH"' \
   '            }' \
   '          }' \
   '        }' \

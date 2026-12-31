@@ -61,26 +61,41 @@ import {
   StatusTracker
 } from "../src/status.mjs";
 
-test("resolveModel selects Pro defaults, FAST_MODEL on /fast, and explicit overrides", () => {
+test("resolveModel selects Helium defaults, NEON_MODEL on /neon, FAST_MODEL on /fast, and explicit overrides", () => {
   const env = {
-    CONCEPT_MODEL: "gemini-4-neon",
-    BUILD_MODEL: "gemini-4-neon",
+    CONCEPT_MODEL: "gemini-4-helium",
+    BUILD_MODEL: "gemini-4-helium",
+    NEON_MODEL: "gemini-4-neon",
     FAST_MODEL: "gemini-4-hydrogen"
   };
 
-  assert.equal(resolveModel({ jobType: "concept", modelOverride: "", env }), "gemini-4-neon");
-  assert.equal(resolveModel({ jobType: "build", modelOverride: "", env }), "gemini-4-neon");
+  assert.equal(resolveModel({ jobType: "concept", modelOverride: "", env }), "gemini-4-helium");
+  assert.equal(resolveModel({ jobType: "build", modelOverride: "", env }), "gemini-4-helium");
+  assert.equal(resolveModel({ jobType: "concept", modelOverride: "neon", env }), "gemini-4-neon");
+  assert.equal(resolveModel({ jobType: "build", modelOverride: "neon", env }), "gemini-4-neon");
   assert.equal(resolveModel({ jobType: "concept", modelOverride: "fast", env }), "gemini-4-hydrogen");
   assert.equal(resolveModel({ jobType: "build", modelOverride: "gemini-custom", env }), "gemini-custom");
+
+  // Built-in fallbacks when env vars are unset
+  assert.equal(resolveModel({ jobType: "concept", modelOverride: "", env: {} }), "gemini-4-helium");
+  assert.equal(resolveModel({ jobType: "build", modelOverride: "", env: {} }), "gemini-4-helium");
+  assert.equal(resolveModel({ jobType: "build", modelOverride: "neon", env: {} }), "gemini-4-neon");
+  assert.equal(resolveModel({ jobType: "concept", modelOverride: "fast", env: {} }), "gemini-4-hydrogen");
 });
 
-test("parseSlashCommands handles /build, /bank, /fast, /fresh, and /preview", () => {
+test("parseSlashCommands handles /build, /bank, /neon, /fast, /fresh, and /preview", () => {
   const res = parseSlashCommands("/fast\n/fresh\n/build sketch\nKeep strokes crisp");
   assert.equal(res.modelOverride, "fast");
   assert.equal(res.resetSession, true);
   assert.equal(res.command, "build");
   assert.equal(res.buildTarget, "sketch");
   assert.equal(res.promptText, "Keep strokes crisp");
+
+  const neonRes = parseSlashCommands("/neon\n/build sequence\nGo deeper");
+  assert.equal(neonRes.modelOverride, "neon");
+  assert.equal(neonRes.command, "build");
+  assert.equal(neonRes.buildTarget, "sequence");
+  assert.equal(neonRes.promptText, "Go deeper");
 });
 
 test("extractAttachmentUrls finds GitHub user-attachments and private-user-images URLs", () => {
@@ -570,6 +585,7 @@ test("concept and bare /build prompts avoid dual /build options when format is k
     repoDir: repoRoot
   });
   assert.match(knownSketchPrompt, /do NOT list separate `\/build sketch` and `\/build sequence` commands/);
+  assert.match(knownSketchPrompt, /`\/neon`/);
   assert.match(knownSketchPrompt, /use the faster model/);
 
   const undecidedPrompt = buildAgentPrompt({

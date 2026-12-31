@@ -24,11 +24,17 @@ variable "allowed_github_login" {
 variable "concept_model" {
   description = "Default Gemini model ID for the Concept Cloud Run Service."
   type        = string
-  default     = "gemini-4-neon"
+  default     = "gemini-4-helium"
 }
 
 variable "build_model" {
   description = "Default Gemini model ID for the Build Cloud Run Service."
+  type        = string
+  default     = "gemini-4-helium"
+}
+
+variable "neon_model" {
+  description = "Higher-tier Gemini model ID selected via /neon comments."
   type        = string
   default     = "gemini-4-neon"
 }

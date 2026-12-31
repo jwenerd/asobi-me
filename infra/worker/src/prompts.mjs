@@ -266,7 +266,7 @@ export function ensureUxFooter(markdown, { issueNumber, targetFormat = null }) {
       "Reply in this thread to refine the idea or answer the questions above.",
       "Comment `/bank` to save this concept to `ideas/` via PR without building code yet.",
       `Comment \`/build\` to build ${buildLabel} and open a live Draft PR preview.`,
-      "Prefix any reply or command with `/fast` to use the faster model."
+      "Prefix any reply or command with `/neon` for higher reasoning or `/fast` to use the faster model."
     ]
   });
   return `${markdown.trim()}\n\n${footer}`;
@@ -280,8 +280,8 @@ function buildTaskInstructions({ mode, bankKind = "", issue = {}, existingBranch
     const targetFormat = parseTargetFormat(issue?.body);
     const buildOptionRule =
       targetFormat === "sketch" || targetFormat === "sequence"
-        ? "- In `### Next steps / Options`, include: answering the questions, `/bank` (to save the idea to `ideas/`), `/build` (auto-detects the settled format from the thread — do NOT list separate `/build sketch` and `/build sequence` commands), and `/fast` (prefix any reply or command to use the faster model)."
-        : "- In `### Next steps / Options`, include: answering the questions, `/bank` (to save the idea to `ideas/`), `/build` (auto-detects the settled format once decided — only mention `/build sketch` or `/build sequence` if the target format is still undecided), and `/fast` (prefix any reply or command to use the faster model).";
+        ? "- In `### Next steps / Options`, include: answering the questions, `/bank` (to save the idea to `ideas/`), `/build` (auto-detects the settled format from the thread — do NOT list separate `/build sketch` and `/build sequence` commands), `/neon` (prefix any reply or command for higher reasoning), and `/fast` (prefix any reply or command to use the faster model)."
+        : "- In `### Next steps / Options`, include: answering the questions, `/bank` (to save the idea to `ideas/`), `/build` (auto-detects the settled format once decided — only mention `/build sketch` or `/build sequence` if the target format is still undecided), `/neon` (prefix any reply or command for higher reasoning), and `/fast` (prefix any reply or command to use the faster model).";
     return [
       "## Task: Concept Brainstorming & Grilling (Read-Only Repo)",
       "- Do NOT create or modify repository files on a concept turn; only read additional files if truly needed.",
