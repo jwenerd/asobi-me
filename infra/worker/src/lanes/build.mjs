@@ -330,7 +330,7 @@ export async function runBuildLane({
       options: [
         "Reply in this PR thread with visual/motion tweaks.",
         "Comment `/preview` to rebuild the HTML preview and PNG thumbnail.",
-        "Prefix any reply with `/fast` to use the faster model.",
+        "Prefix any reply with `/neon` for higher reasoning or `/fast` to use the faster model.",
         "Ready to publish? Mark Ready for Review and merge when satisfied."
       ]
     })
